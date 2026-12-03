@@ -2,7 +2,7 @@
 
 from urllib.parse import urlsplit
 
-from ai_integrations.security import is_loopback_http_url
+from teamboard_mcp.security import is_loopback_http_url
 from corsheaders.defaults import default_headers
 from django.core.exceptions import ImproperlyConfigured
 
@@ -32,7 +32,7 @@ MCP_LOCAL_FRONTEND_ORIGIN = base.FRONTEND_URL
 ALLOWED_HOSTS = [urlsplit(MCP_LOCAL_ISSUER).hostname]
 DEBUG = False
 ROOT_URLCONF = "config.mcp_local_urls"
-INSTALLED_APPS = [*base.INSTALLED_APPS, "oauth2_provider", "ai_integrations"]
+INSTALLED_APPS = [*base.INSTALLED_APPS, "oauth2_provider", "teamboard_mcp"]
 CORS_ALLOW_HEADERS = (*default_headers, "x-teamboard-ai-interaction")
 CORS_ALLOWED_ORIGINS = [base.FRONTEND_URL]
 

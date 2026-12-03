@@ -7,7 +7,7 @@ import ChatIcon from "@/components/chats/chat-icon";
 import ReportIcon from "@/components/reports/report-icon";
 import CalendarIcon from "@/components/calendar/calendar-icon";
 import Avatar from "@/components/ui/Avatar";
-import BrandMark from "@/components/ui/BrandMark";
+import BrandWordmark from "@/components/ui/BrandWordmark";
 import DesignIcon from "@/components/ui/DesignIcon";
 import { PreferencesControls } from "@/components/preferences-controls";
 import { RouteFeedback, RouteLoading } from "@/components/route-feedback";
@@ -34,8 +34,7 @@ function DashboardBrand() {
   const { locale, t } = useLocale();
   return (
     <Link href={websitePath("/", locale)} className={styles.brand} aria-label={t("Public website", "وب‌سایت تیم‌برد")}>
-      <span className={styles.brandMark}><BrandMark /></span>
-      <span>{t("TeamBoard", "تیم‌برد")}</span>
+      <BrandWordmark locale={locale} />
     </Link>
   );
 }
@@ -175,11 +174,13 @@ function NavItem({
 function WorkspaceNavigation({
   workspaceBase,
   pathname,
+  canManageInvitations,
   mobile = false,
 }: {
   mobile?: boolean;
   workspaceBase: string | null;
   pathname: string;
+  canManageInvitations?: boolean;
 }) {
   const { t } = useLocale();
   const { summary } = useChatUnread();
@@ -206,14 +207,15 @@ function WorkspaceNavigation({
       {mobile && dashboardItem}
       <NavItem href={workspaceBase ? `${workspaceBase}/chats` : null}
         label={t("Chats", "گفت‌وگوها")} active={pathname === `${workspaceBase}/chats`} icon={<ChatIcon />} trailing={<span className={styles.chatBadge}><ChatUnreadBadge count={summary.unread_count} /></span>} />
-      {!mobile && <WorkspaceManagementNavigation workspaceBase={workspaceBase} pathname={pathname} />}
+      {!mobile && <WorkspaceManagementNavigation workspaceBase={workspaceBase} pathname={pathname} canManageInvitations={canManageInvitations} />}
     </>
   );
 }
 
-function WorkspaceManagementNavigation({ workspaceBase, pathname }: {
+function WorkspaceManagementNavigation({ workspaceBase, pathname, canManageInvitations }: {
   workspaceBase: string | null;
   pathname: string;
+  canManageInvitations?: boolean;
 }) {
   const { t } = useLocale();
   return (
@@ -221,9 +223,12 @@ function WorkspaceManagementNavigation({ workspaceBase, pathname }: {
       <NavItem href={workspaceBase ? `${workspaceBase}/reports` : null}
         label={t("Reports", "گزارش‌ها")} active={pathname === `${workspaceBase}/reports`} icon={<ReportIcon />} />
       <NavItem href={workspaceBase ? `${workspaceBase}/members` : null}
-        label={t("People", "اعضا")}
-        active={pathname === `${workspaceBase}/members` || pathname === `${workspaceBase}/invitations`}
+        label={t("Members", "اعضا")}
+        active={pathname === `${workspaceBase}/members`}
         icon={<DesignIcon name="users" />} />
+      {workspaceBase && canManageInvitations && <NavItem href={`${workspaceBase}/invitations`}
+        label={t("Invitations", "دعوت‌ها")} active={pathname === `${workspaceBase}/invitations`}
+        icon={<svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="2.5" y="4.5" width="15" height="11" rx="2" stroke="currentColor" strokeWidth="1.5" /><path d="m3.5 6 6.5 5 6.5-5" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" /></svg>} />}
       <NavItem href={workspaceBase ? `${workspaceBase}/settings` : null}
         label={t("Settings", "تنظیمات")} active={pathname === `${workspaceBase}/settings`}
         icon={<DesignIcon name="settings" />} />
@@ -269,6 +274,7 @@ function DashboardShell({ children }: DashboardLayoutProps) {
   const [activeWorkspace, setActiveWorkspace] = useState<{
     userId: number;
     slug: string;
+    canManageInvitations: boolean;
   } | null>(null);
   const router = useRouter();
   const { user, accessToken, isAuthenticated, isLoading, sessionUnavailable, retrySession, logout } = useAuth();
@@ -279,6 +285,8 @@ function DashboardShell({ children }: DashboardLayoutProps) {
   const workspaceBase = slug
     ? "/dashboard/workspaces/" + encodeURIComponent(slug)
     : null;
+  const canManageInvitations = Boolean(activeWorkspace?.canManageInvitations &&
+    activeWorkspace.userId === userId && activeWorkspace.slug === slug);
 
   useEffect(() => {
     if (!accessToken || userId === undefined || dashboardEntry) return;
@@ -291,7 +299,10 @@ function DashboardShell({ children }: DashboardLayoutProps) {
     loadDashboardWorkspace(accessToken, routeSlug, savedSlug)
       .then((workspace) => {
         if (cancelled) return;
-        setActiveWorkspace(workspace ? { userId, slug: workspace.slug } : null);
+        setActiveWorkspace(workspace ? {
+          userId, slug: workspace.slug,
+          canManageInvitations: workspace.role === "owner" || workspace.role === "admin",
+        } : null);
         try {
           if (workspace) {sessionStorage.setItem(key, workspace.slug); localStorage.setItem(key, workspace.slug);}
           else {sessionStorage.removeItem(key); localStorage.removeItem(key);}
@@ -377,7 +388,7 @@ function DashboardShell({ children }: DashboardLayoutProps) {
           <nav className={styles.navigation} aria-label={t("Workspace", "فضای کاری")}>
             <div className={styles.sectionLabel}>{t("WORKSPACE", "فضای کاری")}</div>
 
-            <WorkspaceNavigation
+            <WorkspaceNavigation canManageInvitations={canManageInvitations}
               workspaceBase={workspaceBase}
               pathname={pathname}
             />
@@ -466,7 +477,7 @@ function DashboardShell({ children }: DashboardLayoutProps) {
                 <span aria-hidden="true">⌄</span>
               </summary>
               <nav className={styles.moreItems} aria-label={t("Workspace options", "گزینه‌های فضای کاری")}>
-                <WorkspaceManagementNavigation workspaceBase={workspaceBase} pathname={pathname} />
+                <WorkspaceManagementNavigation workspaceBase={workspaceBase} pathname={pathname} canManageInvitations={canManageInvitations} />
               </nav>
             </details>
           )}

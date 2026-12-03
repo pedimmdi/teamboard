@@ -58,6 +58,8 @@ List calls accept up to 20 rows per page and return `next_page` when another sup
 
 The access token lasts five minutes and the refresh window is eight hours after the paired access token expires. The consent record lasts ten minutes, is bound to an HTTP-only browser cookie, and is consumed after a decision. Token lookup uses a digest and verifies resource, scope, expiration, registered application and live account state. User-side revocation serializes with code exchange, refresh and mutations. A Redis failure stops a rate-limited MCP operation with a temporary-unavailable response. Responses omit bearer tokens, storage keys and invitation credentials.
 
+Transport limits use fixed one-minute windows: 240 calls per authenticated user, 2,400 per verified OAuth client, 60 anonymous requests per peer IP, and an overall ceiling of 12,000. A higher per-IP ingress cap protects token lookups. OAuth applies 120 requests per peer IP and an overall ceiling of 6,000. Code and refresh exchanges also have user and client ceilings after identifying the associated grant. The application uses the server-resolved peer address. Configure trusted forwarding at the ingress before enabling the HTTPS profile; arbitrary forwarded headers are never read from requests by the rate limiter.
+
 ## Configure the HTTPS profile in a hosted environment
 
 Use `DJANGO_SETTINGS_MODULE=config.mcp_settings` with the same ASGI application when an official HTTPS endpoint is available. This selects the application profile. TLS, trusted forwarding, infrastructure and the official deployment are managed separately.
@@ -79,7 +81,7 @@ From `config/`, with the disposable PostgreSQL configuration loaded:
 ```powershell
 python manage.py check --settings=config.mcp_local_settings
 python manage.py makemigrations --check --dry-run --settings=config.mcp_local_settings
-python -m pytest -q ai_integrations/tests --ds=config.mcp_local_settings
+python -m pytest -q teamboard_mcp/tests --ds=config.mcp_local_settings
 python -m pytest -q --ds=config.settings
 ```
 
@@ -97,4 +99,4 @@ The MCP browser fixture starts the actual Uvicorn backend and a built Next.js fr
 
 To run the optional pinned Inspector smoke check, set `E2E_MCP_INSPECTOR=1` and run `npm exec -- playwright test --config playwright.mcp.config.mjs`. The fixture exercises `tools/list` and `teamboard_whoami` over real HTTP using the short-lived browser test credential. If you install Inspector 2.5.0 separately, point `E2E_MCP_INSPECTOR_ENTRY` at its `mcp-inspector` JavaScript entry. See the [Inspector CLI reference](https://github.com/modelcontextprotocol/inspector/tree/main/clients/cli).
 
-Entry points are [ASGI](../config/config/mcp_local_asgi.py), [OAuth and consent](../config/ai_integrations/oauth.py), [read tools](../config/ai_integrations/tools.py), [write tools](../config/ai_integrations/write_tools.py), and [bilingual consent](../client/src/app/(auth)/ai/authorize/page.tsx). The [design notes](mcp-design.md) record the architecture, risk controls and outstanding live tests.
+Entry points are [ASGI](../config/config/mcp_local_asgi.py), [OAuth and consent](../config/teamboard_mcp/oauth.py), [read tools](../config/teamboard_mcp/tools.py), [write tools](../config/teamboard_mcp/write_tools.py), and [bilingual consent](../client/src/app/(auth)/ai/authorize/page.tsx). The [design notes](mcp-design.md) record the architecture, risk controls and outstanding live tests.

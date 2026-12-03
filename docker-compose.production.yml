@@ -11,6 +11,8 @@ services:
 
   backend:
     command: ["daphne", "-b", "0.0.0.0", "-p", "8000", "config.asgi:application"]
+    environment:
+      DJANGO_SETTINGS_MODULE: config.production_settings
     ports: !reset []
     expose: ["8000"]
     read_only: true
@@ -21,6 +23,8 @@ services:
       - private_chats:/app/private_chat_attachments
 
   worker:
+    environment:
+      DJANGO_SETTINGS_MODULE: config.production_settings
     read_only: true
     tmpfs: ["/tmp:rw,noexec,nosuid,size=64m"]
     volumes: !override
@@ -29,6 +33,8 @@ services:
       - private_chats:/app/private_chat_attachments
 
   beat:
+    environment:
+      DJANGO_SETTINGS_MODULE: config.production_settings
     read_only: true
     tmpfs: ["/tmp:rw,noexec,nosuid,size=64m"]
     volumes: !reset []

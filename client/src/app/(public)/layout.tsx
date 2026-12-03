@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { PublicAuth } from "@/components/website/public-auth";
-import BrandMark from "@/components/ui/BrandMark";
+import BrandWordmark from "@/components/ui/BrandWordmark";
 import { WebsitePreferences } from "@/components/website/website-preferences";
 import { getLocale } from "@/lib/server-preferences";
 import { websitePath } from "@/lib/website";
@@ -14,12 +14,11 @@ export default async function PublicLayout({ children }: { children: React.React
   const locale = await getLocale();
   const copy = websiteCopy[locale];
   const label = (page: (typeof footerLinks)[number]) => page === "mcp"
-    ? (locale === "fa" ? "اتصال هوش مصنوعی" : "AI integrations")
+    ? "MCP"
     : copy[page];
   const brand = (
     <Link href={websitePath("/", locale)} className={styles.brand}>
-      <span className={styles.mark}><BrandMark /></span>
-      <span>{locale === "fa" ? "تیم‌برد" : "TeamBoard"}</span>
+      <BrandWordmark locale={locale} />
     </Link>
   );
 

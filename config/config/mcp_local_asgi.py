@@ -4,6 +4,8 @@ import json
 import logging
 import os
 from contextlib import asynccontextmanager
+from contextvars import ContextVar
+from hmac import compare_digest
 from ipaddress import ip_address
 from time import perf_counter
 from urllib.parse import urlsplit
@@ -29,17 +31,18 @@ if settings.SETTINGS_MODULE not in {"config.mcp_local_settings", "config.mcp_set
         "Use an explicit TeamBoard MCP settings profile."
     )
 
-from ai_integrations.security import (
+from teamboard_mcp.security import (
     READ_SCOPE,
     allowed_client,
     allowed_scopes,
     digest,
+    rate_limit_ip,
     within_rate_limit,
 )
-from ai_integrations.tools import register_read_tools
+from teamboard_mcp.tools import register_read_tools
 from oauth2_provider.models import get_access_token_model
 
-logger = logging.getLogger("ai_integrations.transport")
+logger = logging.getLogger("teamboard_mcp.transport")
 
 
 async def log_tool_duration(context, call_next):
@@ -58,14 +61,23 @@ async def log_tool_duration(context, call_next):
         }))
 
 
+verified_request_token = ContextVar("verified_request_token", default=None)
+
+
 class LocalTokenVerifier:
+    async def verify_token(self, token):
+        verified = verified_request_token.get()
+        if verified is not None and compare_digest(token.encode(), verified.token.encode()):
+            return verified
+        return await self.lookup(token)
+
     @database_sync_to_async
-    def verify_token(self, token):
+    def lookup(self, token):
         if not 1 <= len(token) <= 512:
             return None
         stored = (
             get_access_token_model()
-            .objects.select_related("user", "application")
+            .objects.select_related("application")
             .filter(
                 token_checksum=digest(token),
                 expires__gt=timezone.now(),
@@ -152,8 +164,25 @@ async def _dispatch(mounted, scope, receive, send):
             )
         return
     if scope["type"] == "http" and scope["path"] == "/mcp":
+        token = None
         try:
-            allowed = await mcp_rate_limit("tools", 240)
+            peer = scope.get("client")
+            address = rate_limit_ip(peer[0] if peer else "")
+            admitted = await mcp_rate_limit("transport:ingress-ip", 2400, identity=address)
+            authorization = next((value for name, value in scope["headers"] if name == b"authorization"), b"")
+            scheme, _, credential = authorization.partition(b" ")
+            if admitted and scheme.lower() == b"bearer" and credential.isascii() and 1 <= len(credential) <= 512:
+                token = await LocalTokenVerifier().lookup(credential.decode("ascii"))
+            if not admitted:
+                allowed = False
+            elif token is None:
+                allowed = await mcp_rate_limit("transport:anonymous-ip", 60, identity=address)
+            else:
+                allowed = (
+                    await mcp_rate_limit("transport:user", 240, identity=token.subject)
+                    and await mcp_rate_limit("transport:client", 2400, identity=token.client_id)
+                )
+            allowed = allowed and await mcp_rate_limit("transport:global", 12000)
         except Exception:
             await JSONResponse(
                 {"detail": "MCP is temporarily unavailable."}, status_code=503
@@ -166,8 +195,11 @@ async def _dispatch(mounted, scope, receive, send):
                 headers={"Retry-After": "60"},
             )(scope, receive, send)
             return
-    if scope["type"] == "http" and scope["path"] == "/mcp":
-        await mounted(scope, receive, send)
+        marker = verified_request_token.set(token)
+        try:
+            await mounted(scope, receive, send)
+        finally:
+            verified_request_token.reset(marker)
     else:
         await teamboard_asgi(scope, receive, send)
 

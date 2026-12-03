@@ -4,7 +4,7 @@ import { useLocale } from "@/lib/preferences";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { PreferencesControls } from "@/components/preferences-controls";
-import BrandMark from "@/components/ui/BrandMark";
+import BrandWordmark from "@/components/ui/BrandWordmark";
 import styles from "./AuthShell.module.css";
 
 type AuthShellProps = {
@@ -17,8 +17,7 @@ export default function AuthShell({ children }: AuthShellProps) {
     <main className={styles.layout}>
       <aside className={styles.brandPanel}>
         <Link href={locale === "fa" ? "/fa" : "/"} className={styles.logo}>
-          <span className={styles.logoMark}><BrandMark /></span>
-          <span>{t("TeamBoard", "تیم‌برد")}</span>
+          <BrandWordmark locale={locale} />
         </Link>
 
         <div className={styles.brandContent}>

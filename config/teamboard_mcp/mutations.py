@@ -40,7 +40,7 @@ def run_idempotent(user, tool_name, key, arguments, authorize, operation):
     if token is None or token.subject != str(user.pk) or WRITE_SCOPE not in token.scopes:
         raise ToolError("FORBIDDEN: A TeamBoard write connection is required.")
     try:
-        allowed = within_rate_limit(f"write:{user.pk}", 30)
+        allowed = within_rate_limit("write:user", 30, identity=user.pk)
     except Exception:
         raise ToolError("TEMPORARILY_UNAVAILABLE: Try again later with the same key.") from None
     if not allowed:

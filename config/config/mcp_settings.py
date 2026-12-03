@@ -3,13 +3,14 @@
 import json
 from urllib.parse import urlsplit
 
-from ai_integrations.security import is_public_https_url
+from teamboard_mcp.security import is_public_https_url
 from corsheaders.defaults import default_headers
 from django.core.exceptions import ImproperlyConfigured
 
 from . import settings as base
 from .mcp_oauth_settings import OAUTH_LOGGING, oauth_settings
-from .settings import *  # noqa: F403
+from .production_logging import PRODUCTION_LOGGING
+from .production_settings import *  # noqa: F403
 
 MCP_LOCAL_ISSUER = base.env("TEAMBOARD_MCP_ISSUER")
 MCP_LOCAL_FRONTEND_ORIGIN = base.FRONTEND_URL
@@ -31,7 +32,7 @@ MCP_LOOPBACK_ONLY = False
 ALLOWED_HOSTS = [urlsplit(MCP_LOCAL_ISSUER).hostname]
 DEBUG = False
 ROOT_URLCONF = "config.mcp_local_urls"
-INSTALLED_APPS = [*base.INSTALLED_APPS, "oauth2_provider", "ai_integrations"]
+INSTALLED_APPS = [*base.INSTALLED_APPS, "oauth2_provider", "teamboard_mcp"]
 CORS_ALLOW_HEADERS = (*default_headers, "x-teamboard-ai-interaction")
 CORS_ALLOWED_ORIGINS = [MCP_LOCAL_FRONTEND_ORIGIN]
 CSRF_TRUSTED_ORIGINS = [MCP_LOCAL_FRONTEND_ORIGIN]
@@ -40,4 +41,8 @@ SESSION_COOKIE_SECURE = True
 CSRF_COOKIE_SECURE = True
 OAUTH2_PROVIDER = oauth_settings(MCP_LOCAL_ISSUER, ["https"], confidential=True)
 OAUTH2_PROVIDER["DCR_ENABLED"] = bool(MCP_CLIENT_CALLBACKS)
-LOGGING = OAUTH_LOGGING
+LOGGING = {
+    **PRODUCTION_LOGGING,
+    "handlers": {**PRODUCTION_LOGGING["handlers"], **OAUTH_LOGGING["handlers"]},
+    "loggers": {**PRODUCTION_LOGGING["loggers"], **OAUTH_LOGGING["loggers"]},
+}

@@ -33,6 +33,12 @@ test("direct messages update in two browsers and support private attachments on 
     });
     await outgoing.getByRole("button", { name: "Send message", exact: true }).click();
     await expect(incoming.getByText(text, { exact: true })).toBeVisible({ timeout: 10_000 });
+    const sentRow = outgoing.getByRole("article").filter({hasText: text});
+    const receivedRow = incoming.getByRole("article").filter({hasText: text});
+    await expect(sentRow).toHaveAttribute("data-own", "true");
+    await expect(sentRow).toHaveCSS("flex-direction", "row-reverse");
+    await expect(receivedRow).toHaveAttribute("data-own", "false");
+    await expect(receivedRow).toHaveCSS("flex-direction", "row");
     const avatar = incoming.getByRole("article").filter({hasText: text}).locator(":scope > span").first();
     await expect(avatar).toHaveCSS("width", "30px");
     await expect(avatar).toHaveCSS("height", "30px");

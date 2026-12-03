@@ -35,6 +35,7 @@ from .security import (
     allowed_scopes,
     digest,
     lock_account,
+    rate_limit_ip,
     within_rate_limit,
 )
 
@@ -87,15 +88,24 @@ class LocalOAuthValidator(OAuth2Validator):
         return allowed_client(client) and request.user.is_active and request.user.is_email_verified
 
 
+def oauth_limit(*limits):
+    try:
+        if all(within_rate_limit(bucket, limit, identity=identity) for bucket, limit, identity in limits):
+            return None
+    except Exception:
+        return oauth_error("temporarily_unavailable", 503)
+    response = oauth_error("temporarily_unavailable", 429)
+    response["Retry-After"] = "60"
+    return response
+
+
 class LocalOAuthEndpoint:
     def dispatch(self, request, *args, **kwargs):
-        try:
-            allowed = within_rate_limit("oauth", 120)
-        except Exception:
-            return oauth_error("temporarily_unavailable", 503)
-        if not allowed:
-            response = oauth_error("temporarily_unavailable", 429)
-            response["Retry-After"] = "60"
+        response = oauth_limit(
+            ("oauth:ip", 120, rate_limit_ip(request.META.get("REMOTE_ADDR", ""))),
+            ("oauth:global", 6000, ""),
+        )
+        if response is not None:
             return response
         response = super().dispatch(request, *args, **kwargs)
         response["Cache-Control"] = "no-store"
@@ -208,6 +218,11 @@ class LocalTokenView(LocalOAuthEndpoint, TokenView):
                 return oauth_error("invalid_scope")
         tokens = tokens.filter(application__client_id=request.POST.get("client_id"))
         account = tokens.values_list("user_id", flat=True).first()
+        if account is not None:
+            response = oauth_limit(("oauth:exchange-user", 120, account),
+                                   ("oauth:exchange-client", 1200, request.POST["client_id"]))
+            if response is not None:
+                return response
         # This is also the lock obtained when account settings revoke a connection.
         if account is None or not lock_account(account):
             return oauth_error("invalid_grant")

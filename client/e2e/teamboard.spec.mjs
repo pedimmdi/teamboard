@@ -219,12 +219,17 @@ test("sign in, create workspace, project and task, then discuss the task", async
   await page.getByRole("complementary", { name: "Conversations" }).getByRole("button", { name: project, exact: true }).click();
 
   await expect(page.getByRole("region", { name: project, exact: true }).getByText("Browser chat reply", { exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: project, exact: true }).getByRole("article").filter({hasText: "Browser chat reply"})).toHaveCSS("flex-direction", "row-reverse");
   await page.screenshot({path: "test-results/chats-mobile.png", fullPage: true});
   await page.setViewportSize({width: 1440, height: 900});
   await page.screenshot({path: "test-results/chats-desktop.png", fullPage: true});
   const workspaceNav = page.getByRole("navigation", {name: "Workspace navigation"});
-  await expect(workspaceNav.getByRole("link", {name: "Overview", exact: true})).toHaveCount(0);
-  await workspaceNav.getByRole("link", {name: "Settings", exact: true}).click();
+  await expect(workspaceNav).toHaveCount(0);
+  const sidebar = page.getByRole("navigation", {name: "Workspace", exact: true});
+  await expect(sidebar.getByRole("link", {name: "Members", exact: true})).toBeVisible();
+  await sidebar.getByRole("link", {name: "Invitations", exact: true}).click();
+  await expect(sidebar.getByRole("link", {name: "Invitations", exact: true})).toHaveAttribute("aria-current", "page");
+  await sidebar.getByRole("link", {name: "Settings", exact: true}).click();
   await expect(page.getByRole("heading", {name: "Workspace overview"})).toBeVisible();
   await page.goto(`/dashboard/workspaces/${createdWorkspace.slug}/projects`);
   await page.getByRole("button", {name: "List", exact: true}).click();

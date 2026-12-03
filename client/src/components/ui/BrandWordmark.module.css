@@ -1,0 +1,22 @@
+.wordmark {
+  display: inline-flex;
+  align-items: baseline;
+  gap: .07em;
+  color: inherit;
+  font-weight: 850;
+  line-height: 1.15;
+  letter-spacing: -.05em;
+  white-space: nowrap;
+}
+.wordmark:dir(rtl) { align-items: center; gap: .1em; letter-spacing: 0; }
+.mark {
+  display: inline-grid;
+  place-items: center;
+  inline-size: .79em;
+  block-size: .79em;
+  border-radius: .24em;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  flex: none;
+}
+.mark svg { inline-size: .74em; block-size: .74em; }

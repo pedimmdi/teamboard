@@ -66,6 +66,10 @@ export default function WorkspaceDashboardPage() {
           <h1>{ui("Dashboard")}</h1>
           <p><bdi>{data?.workspace_name ?? ui("Your workspace")}</bdi></p>
         </div>
+        <div className={styles.quickLinks}>
+          <Link href={`${base}/projects`}>{ui("Projects")}</Link>
+          <Link href={`${base}/calendar`}>{ui("Calendar")}</Link>
+        </div>
       </header>
       {error ? (
         <div role="alert" className={styles.card}>
@@ -89,8 +93,8 @@ export default function WorkspaceDashboardPage() {
               ["Due in 7 days", data.due_soon_tasks.count],
             ] as const).map(([label, count]) => (
               <div className={styles.metric} key={label}>
-                <span>{ui(label)}</span>
                 <strong>{formatNumber(count)}</strong>
+                <span>{ui(label)}</span>
               </div>
             ))}
           </div>

@@ -2,15 +2,12 @@
 
 import { useWorkspaceLocale } from "@/lib/workspace-locale";
 import { useEffect, useState, type ReactNode } from "react";
-import Avatar from "@/components/ui/Avatar";
-import Link from "next/link";
 import { useParams, usePathname } from "next/navigation";
 import { WorkspaceProvider } from "./workspace-context";
 
 import { ApiError, getWorkspace, type Workspace } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 
-import WorkspaceNav from "./workspace-nav";
 import styles from "./workspace-layout.module.css";
 
 type Props = {
@@ -74,10 +71,6 @@ export default function WorkspaceLayout({ children }: Props) {
   return (
     <div className={isProjects ? undefined : styles.page}>
       <div className={isProjects ? undefined : styles.content}>
-        {!isProjects && (
-          <Link href="/dashboard/workspaces" className={styles.backLink}>{ui("← Back to workspaces")}</Link>
-        )}
-
         {isLoading ? (
           <div className={styles.statusCard}>{ui("Loading workspace...")}</div>
         ) : error ? (
@@ -90,28 +83,14 @@ export default function WorkspaceLayout({ children }: Props) {
             >{ui("Try again")}</button>
           </div>
         ) : workspace ? (
-          <>
-            {!isProjects && (
-              <header className={styles.header}>
-                <Avatar className={styles.orgIcon} src={workspace.avatar} fallback={workspace.name.charAt(0).toUpperCase()} />
-
-                <div>
-                  <h1>{workspace.name}</h1>
-                </div>
-              </header>
-            )}
-
             <WorkspaceProvider
               workspace={workspace}
               updateWorkspace={setWorkspace}
             >
-              {!isProjects && <WorkspaceNav slug={slug} />}
-
               <div key={workspace.slug} className={styles.pageContent}>
                 {children}
               </div>
             </WorkspaceProvider>
-          </>
         ) : (
           <div className={styles.statusCard}>{ui("Workspace information is unavailable.")}</div>
         )}

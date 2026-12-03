@@ -24,7 +24,7 @@ from projects.services import create_project
 from tasks.models import Task
 from workspaces.models import Workspace, WorkspaceMembership
 
-from ai_integrations.tests.http import mcp_test_client
+from teamboard_mcp.tests.http import mcp_test_client
 
 
 class CommentReadTests(TransactionTestCase):

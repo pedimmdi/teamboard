@@ -1,5 +1,7 @@
 import hashlib
 import re
+import time
+from ipaddress import ip_address
 from urllib.parse import urlsplit
 
 from django.conf import settings
@@ -91,8 +93,18 @@ def allowed_client(application):
     return application.client_type in types and bool(redirects) and all(map(allowed_callback, redirects))
 
 
-def within_rate_limit(bucket, limit, *, backend=cache):
-    key = f"ai:local:{bucket}"
-    if backend.add(key, 1, timeout=60):
+def rate_limit_ip(value):
+    try:
+        address = ip_address(value)
+    except ValueError:
+        return "unknown"
+    return str(getattr(address, "ipv4_mapped", None) or address)
+
+
+def within_rate_limit(bucket, limit, *, identity="", backend=cache):
+    # Keep a finished window alive long enough for an in-flight atomic increment.
+    window = int(time.time()) // 60
+    key = f"mcp:rate:{bucket}:{window}:{digest(str(identity))}"
+    if backend.add(key, 1, timeout=120):
         return True
     return backend.incr(key) <= limit

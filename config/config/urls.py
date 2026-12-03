@@ -24,6 +24,7 @@ from drf_spectacular.views import (
     SpectacularRedocView,
     SpectacularSwaggerView,
 )
+from .health import liveness, readiness
 
 handler400 = "config.api_exceptions.bad_request"
 handler403 = "config.api_exceptions.permission_denied"
@@ -31,6 +32,8 @@ handler404 = "config.api_exceptions.page_not_found"
 handler500 = "config.api_exceptions.server_error"
 
 urlpatterns = [
+    path("health/live/", liveness, name="liveness"),
+    path("health/ready/", readiness, name="readiness"),
     path("admin/", admin.site.urls),
     path("api/v1/", include("config.api_v1_urls")),
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),

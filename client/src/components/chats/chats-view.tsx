@@ -88,7 +88,7 @@ export default function ChatsView({ slug, projectId }: { slug: string; projectId
   const query = search.toLowerCase();
   return (
     <section className={styles.chats} aria-label={ui("Chats")}>
-      <header className={styles.heading}><span className={styles.icon}><ChatIcon /></span><div><h2>{ui("Chats")}</h2><p>{ui("Conversations with your team")}</p></div></header>
+      <header className={styles.heading}><span className={styles.icon} aria-hidden="true"><ChatIcon /></span><div><h1>{ui("Chats")}</h1><p>{ui("Conversations with your team")}</p></div></header>
       {failed && <p className={styles.error} role="alert">{ui("Unable to refresh unread counts.")} <button onClick={refresh}>{ui("Retry unread counts")}</button></p>}
       {error && <div role="alert" className={styles.error}><p>{ui(error)}</p><button onClick={() => setRevision((value) => value + 1)}>{ui("Try again")}</button></div>}
       {!data ? !error && <p role="status">{ui("Loading chats…")}</p> : (

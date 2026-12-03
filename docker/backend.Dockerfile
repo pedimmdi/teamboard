@@ -1,13 +1,19 @@
+FROM python:3.14-slim AS dependencies
+
+WORKDIR /build
+COPY requirements.txt .
+RUN --mount=type=cache,target=/root/.cache/pip python -m venv /opt/venv \
+    && /opt/venv/bin/pip install -r requirements.txt
+
 FROM python:3.14-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
+ENV PATH="/opt/venv/bin:$PATH"
 
 WORKDIR /app
 
-COPY requirements.txt .
-
-RUN --mount=type=cache,target=/root/.cache/pip pip install -r requirements.txt
+COPY --from=dependencies /opt/venv /opt/venv
 
 COPY config/ .
 

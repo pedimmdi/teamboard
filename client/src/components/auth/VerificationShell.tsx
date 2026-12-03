@@ -4,7 +4,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { PreferencesControls } from "@/components/preferences-controls";
-import BrandMark from "@/components/ui/BrandMark";
+import BrandWordmark from "@/components/ui/BrandWordmark";
 import { useLocale } from "@/lib/preferences";
 import styles from "./VerificationShell.module.css";
 
@@ -15,14 +15,13 @@ type VerificationShellProps = {
 export default function VerificationShell({
   children,
 }: VerificationShellProps) {
-  const { locale, t } = useLocale();
+  const { locale } = useLocale();
   return (
     <main className={styles.page}>
       <div className={styles.container}>
         <header className={styles.header}>
           <Link href={locale === "fa" ? "/fa" : "/"} className={styles.brand}>
-            <span className={styles.brandMark}><BrandMark /></span>
-            <span>{t("TeamBoard", "تیم‌برد")}</span>
+            <BrandWordmark locale={locale} />
           </Link>
           <PreferencesControls compact />
         </header>

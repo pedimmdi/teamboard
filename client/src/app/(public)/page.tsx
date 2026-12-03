@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { PublicStart } from "@/components/website/public-auth";
 import PostList from "@/components/website/post-list";
-import BrandMark from "@/components/ui/BrandMark";
+import BrandWordmark from "@/components/ui/BrandWordmark";
 import { WebsiteIcon } from "@/components/website/website-icons";
 import { getLocale } from "@/lib/server-preferences";
 import { jsonLd, publicMetadata, siteUrl, websitePath, type WebsiteLocale } from "@/lib/website";
@@ -26,7 +26,7 @@ function WorkspacePreview({ locale }: { locale: WebsiteLocale }) {
       <figure className={styles.preview} role="img" aria-label={copy.preview}>
         <div aria-hidden="true">
           <div className={styles.previewBar}>
-            <span className={styles.previewBrand}><BrandMark /> {locale === "fa" ? "تیم‌برد" : "TeamBoard"}</span>
+            <span className={styles.previewBrand}><BrandWordmark locale={locale} /></span>
             <span className={styles.previewTeam}>{copy.previewTeam}</span>
             <div className={styles.people}><span>JD</span><span>AR</span><span>SL</span></div>
           </div>

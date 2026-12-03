@@ -9,12 +9,13 @@ export default function OpenGraphImage() {
     (
       <div style={{ display: "flex", flexDirection: "column", justifyContent: "center", width: "100%", height: "100%", padding: 82, color: "#effbf6", background: "#153631" }}>
         <div style={{ display: "flex", alignItems: "center", fontSize: 30, marginBottom: 44 }}>
-          <div style={{ display: "flex", alignItems: "flex-end", gap: 4, padding: 10, marginRight: 15, borderRadius: 11, background: "#9ee5c8" }}>
-            <div style={{ width: 6, height: 15, borderRadius: 2, background: "#153631" }} />
-            <div style={{ width: 6, height: 23, borderRadius: 2, background: "#153631" }} />
-            <div style={{ width: 6, height: 18, borderRadius: 2, background: "#153631" }} />
+          teamb
+          <div style={{ display: "flex", padding: 4, margin: "0 2px", borderRadius: 7, background: "#9ee5c8" }}>
+            <svg width="20" height="20" viewBox="0 0 22 22">
+              <path d="m5 11 4 4 8-8" fill="none" stroke="#153631" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
           </div>
-          TeamBoard
+          ard
         </div>
         <div style={{ fontSize: 98, fontWeight: 700, lineHeight: 1.05, letterSpacing: -6 }}>Plan work.</div>
         <div style={{ fontSize: 98, fontWeight: 700, lineHeight: 1.05, letterSpacing: -6, color: "#9ee5c8" }}>Ship together.</div>

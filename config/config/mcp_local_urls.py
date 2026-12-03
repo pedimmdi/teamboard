@@ -1,12 +1,12 @@
-from ai_integrations.approvals import TaskDeletionApprovalView
-from ai_integrations.connections import ConnectionListView, RevokeConnectionsView
-from ai_integrations.oauth import (
+from teamboard_mcp.approvals import TaskDeletionApprovalView
+from teamboard_mcp.connections import ConnectionListView, RevokeConnectionsView
+from teamboard_mcp.oauth import (
     ConsentView,
     LocalAuthorizeView,
     LocalRevokeView,
     LocalTokenView,
 )
-from ai_integrations.registration import ClientRegistrationView
+from teamboard_mcp.registration import ClientRegistrationView
 from django.urls import include, path
 from oauth2_provider.urls import metadata_urlpatterns
 

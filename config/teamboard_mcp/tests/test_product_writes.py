@@ -25,7 +25,7 @@ from projects.services import create_project
 from tasks.models import Task
 from workspaces.models import Workspace, WorkspaceInvitation, WorkspaceMembership
 
-from ai_integrations.tests.http import mcp_test_client
+from teamboard_mcp.tests.http import mcp_test_client
 
 PASSWORD = "MCP writes test password 2026!"
 

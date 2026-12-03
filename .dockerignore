@@ -3,8 +3,8 @@
 .github/
 
 # Environment
-.env
-.env.*
+**/.env
+**/.env.*
 !.env.example
 
 # Python
@@ -30,6 +30,8 @@ config/private_attachments/
 client/node_modules/
 client/.next/
 client/.turbo/
+client/public/fonts/iransansx/
+client/public/fonts/*IRANSans*
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*

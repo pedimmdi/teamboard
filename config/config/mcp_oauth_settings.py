@@ -1,4 +1,4 @@
-from ai_integrations.security import MCP_SCOPES, READ_SCOPE, REFRESH_IDLE_SECONDS
+from teamboard_mcp.security import MCP_SCOPES, READ_SCOPE, REFRESH_IDLE_SECONDS
 
 OAUTH_LOGGING = {
     "version": 1,
@@ -11,7 +11,7 @@ OAUTH_LOGGING = {
         "oauth2_provider": {"level": "WARNING"},
         "oauthlib": {"level": "WARNING"},
         "mcp": {"handlers": ["mcp_sdk_suppressed"], "propagate": False},
-        "ai_integrations": {"handlers": ["mcp_events"], "level": "INFO", "propagate": False},
+        "teamboard_mcp": {"handlers": ["mcp_events"], "level": "INFO", "propagate": False},
     },
 }
 
@@ -44,5 +44,5 @@ def oauth_settings(issuer, schemes, *, confidential=False):
         "OAUTH2_TOKEN_ENDPOINT_AUTH_METHODS_SUPPORTED": ["none", "client_secret_post"] if confidential else ["none"],
         "OAUTH2_PROTECTED_RESOURCE_IDENTIFIER": issuer + "/mcp",
         "OAUTH2_PROTECTED_RESOURCE_AUTHORIZATION_SERVERS": [issuer],
-        "OAUTH2_VALIDATOR_CLASS": "ai_integrations.oauth.LocalOAuthValidator",
+        "OAUTH2_VALIDATOR_CLASS": "teamboard_mcp.oauth.LocalOAuthValidator",
     }

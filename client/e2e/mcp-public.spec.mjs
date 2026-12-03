@@ -4,6 +4,9 @@ test("public MCP guides have bilingual SEO, usable FAQ, and no invented server U
   const response = await page.goto("/mcp");
   expect(response.status()).toBe(200);
   await expect(page.getByRole("heading", { name: "AI integrations with MCP" })).toBeVisible();
+  await expect(page.getByRole("banner").getByRole("link", { name: "MCP", exact: true })).toBeVisible();
+  expect(response.headers()["x-frame-options"]).toBe("DENY");
+  expect(response.headers()["content-security-policy"]).toContain("frame-ancestors 'none'");
   await expect(page.getByRole("heading", { name: "Local preview" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Copy URL" })).toHaveCount(0);
   await expect(page.locator("link[rel=canonical]")).toHaveAttribute("href", /\/mcp$/);

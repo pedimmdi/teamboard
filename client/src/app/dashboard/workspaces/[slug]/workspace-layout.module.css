@@ -13,51 +13,6 @@
   gap: 24px;
 }
 
-.backLink {
-  width: fit-content;
-  color: var(--primary);
-  font-size: 14px;
-  font-weight: 500;
-  text-decoration: none;
-}
-
-.backLink:hover {
-  text-decoration: underline;
-}
-
-.header {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: clamp(18px, 3vw, 30px);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-}
-
-.orgIcon {
-  width: 56px;
-  height: 56px;
-  flex: 0 0 56px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 12px;
-  background: var(--primary-soft);
-  color: var(--primary);
-  font-size: 20px;
-  font-weight: 600;
-}
-
-.header h1 {
-  margin: 0;
-  color: var(--foreground);
-  font-size: clamp(24px, 3vw, 36px);
-  font-weight: 700;
-  line-height: 1.3;
-  overflow-wrap: anywhere;
-}
-
 .pageContent {
   min-width: 0;
 }

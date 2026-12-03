@@ -24,8 +24,8 @@ from oauth2_provider.models import (
 )
 from workspaces.models import Workspace, WorkspaceMembership
 
-from ai_integrations.oauth import BROWSER_COOKIE
-from ai_integrations.tests.http import mcp_test_client
+from teamboard_mcp.oauth import BROWSER_COOKIE
+from teamboard_mcp.tests.http import mcp_test_client
 from config import mcp_local_asgi
 
 CALLBACK = "http://127.0.0.1:6274/callback"

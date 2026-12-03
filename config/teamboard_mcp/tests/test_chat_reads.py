@@ -20,7 +20,7 @@ from oauth2_provider.models import (
 )
 from workspaces.models import Workspace, WorkspaceMembership
 
-from ai_integrations.tests.http import mcp_test_client
+from teamboard_mcp.tests.http import mcp_test_client
 
 
 @pytest.mark.django_db(transaction=True)

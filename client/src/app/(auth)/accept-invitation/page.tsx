@@ -14,7 +14,7 @@ import {
 } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { PreferencesControls } from "@/components/preferences-controls";
-import BrandMark from "@/components/ui/BrandMark";
+import BrandWordmark from "@/components/ui/BrandWordmark";
 import { clearInvitationReturn, saveInvitationReturn } from "@/lib/invitation-return";
 
 import styles from "./accept-invitation.module.css";
@@ -22,12 +22,11 @@ import styles from "./accept-invitation.module.css";
 type InvitationStatus = "ready" | "success" | "error";
 
 function Brand() {
-  const { locale, t } = useLocale();
+  const { locale } = useLocale();
   return (
     <header className={styles.header}>
       <Link href={locale === "fa" ? "/fa" : "/"} className={styles.brand}>
-        <span className={styles.brandMark}><BrandMark /></span>
-        <span>{t("TeamBoard", "تیم‌برد")}</span>
+        <BrandWordmark locale={locale} />
       </Link>
       <PreferencesControls compact />
     </header>

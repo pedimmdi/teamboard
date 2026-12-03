@@ -1,7 +1,7 @@
 from django.core.management.base import BaseCommand, CommandError
 from oauth2_provider.models import get_application_model
 
-from ai_integrations.security import is_loopback_http_url
+from teamboard_mcp.security import is_loopback_http_url
 
 
 class Command(BaseCommand):
