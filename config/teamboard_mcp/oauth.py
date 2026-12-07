@@ -10,6 +10,7 @@ from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.views import View
 from django.views.decorators.csrf import csrf_exempt
+from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serializer
 from oauth2_provider.exceptions import OAuthToolkitError
 from oauth2_provider.models import (
     get_access_token_model,
@@ -21,6 +22,7 @@ from oauth2_provider.oauth2_validators import OAuth2Validator
 from oauth2_provider.views import RevokeTokenView, TokenView
 from oauth2_provider.views.mixins import OAuthLibMixin
 from oauthlib.common import add_params_to_uri
+from rest_framework import serializers
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.parsers import JSONParser
 from rest_framework.permissions import IsAuthenticated
@@ -264,8 +266,14 @@ class ConsentView(OAuthLibMixin, APIView):
         return response
 
     def find_interaction(self, request):
+        origin = request.headers.get("Origin")
+        same_origin_read = (
+            request.method == "GET" and not origin
+            and request.headers.get("Sec-Fetch-Site") == "same-origin"
+            and request.build_absolute_uri("/").rstrip("/") == settings.MCP_LOCAL_FRONTEND_ORIGIN
+        )
         if (
-            request.headers.get("Origin") != settings.MCP_LOCAL_FRONTEND_ORIGIN
+            (origin != settings.MCP_LOCAL_FRONTEND_ORIGIN and not same_origin_read)
             or not request.user.is_email_verified
         ):
             raise PermissionDenied()
@@ -291,6 +299,12 @@ class ConsentView(OAuthLibMixin, APIView):
             raise NotFound("This authorization request has expired.")
         return interaction
 
+    @extend_schema(parameters=[OpenApiParameter("X-TeamBoard-AI-Interaction", str, OpenApiParameter.HEADER, required=True)], responses=inline_serializer(
+        name="MCPConsent", fields={
+            "client_name": serializers.CharField(), "account_email": serializers.EmailField(),
+            "scopes": serializers.ListField(child=serializers.CharField()), "callback": serializers.URLField(),
+        },
+    ))
     @transaction.atomic
     def get(self, request):
         interaction = self.find_interaction(request)
@@ -313,6 +327,11 @@ class ConsentView(OAuthLibMixin, APIView):
             }
         )
 
+    @extend_schema(
+        parameters=[OpenApiParameter("X-TeamBoard-AI-Interaction", str, OpenApiParameter.HEADER, required=True)],
+        request=inline_serializer(name="MCPConsentDecision", fields={"allow": serializers.BooleanField()}),
+        responses=inline_serializer(name="MCPConsentRedirect", fields={"redirect_url": serializers.URLField()}),
+    )
     @transaction.atomic
     def post(self, request):
         if (

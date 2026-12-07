@@ -21,6 +21,7 @@ from django.conf import settings
 # The browser matrix shares one loopback IP and restores sessions on full reloads.
 # Production auth limits are exercised by the API suites.
 settings.REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"].update({"login": "120/min", "token_refresh": "240/min"})
+settings.ACCOUNT_EMAIL_THROTTLE_LIMITS["login"] = (120, 900)
 django.setup()
 call_command("migrate", interactive=False)
 from django.contrib.auth import get_user_model

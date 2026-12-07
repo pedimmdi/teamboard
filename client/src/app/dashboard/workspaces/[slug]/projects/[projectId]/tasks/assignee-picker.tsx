@@ -3,8 +3,8 @@
 import { useWorkspaceLocale } from "@/lib/workspace-locale";
 import { useEffect, useId, useRef, useState } from "react";
 import type { ProjectMember } from "@/lib/api";
-import TaskIcon from "./task-icons";
 import Avatar from "@/components/ui/Avatar";
+import DesignIcon from "@/components/ui/DesignIcon";
 import styles from "./tasks.module.css";
 
 export default function AssigneePicker({
@@ -132,7 +132,7 @@ export default function AssigneePicker({
         <span>
           {filter ? (value ? ui("Assignee · {0}", label) : ui("Assignee")) : label}
         </span>
-        <TaskIcon name="chevron-down" />
+        <DesignIcon name="chevron-down" />
       </button>
       {open && (
         <>

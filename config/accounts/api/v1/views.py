@@ -3,7 +3,7 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 from accounts.models import UserSession
-from accounts.throttling import AvatarUploadThrottle
+from accounts.throttling import AccountRateThrottle, AvatarUploadThrottle
 from rest_framework import generics, permissions, status, serializers
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -11,7 +11,6 @@ from rest_framework_simplejwt.token_blacklist.models import (
     BlacklistedToken,
     OutstandingToken,
 )
-from rest_framework.throttling import ScopedRateThrottle
 from rest_framework_simplejwt.views import (
     TokenObtainPairView,
     TokenRefreshView,
@@ -57,7 +56,7 @@ def invalidate_user_sessions(user):
 class RegisterView(generics.CreateAPIView):
     serializer_class = RegisterSerializer
     permission_classes = [permissions.AllowAny]
-    throttle_classes = [ScopedRateThrottle]
+    throttle_classes = [AccountRateThrottle]
     throttle_scope = "register"
 
     def create(self, request, *args, **kwargs):
@@ -73,7 +72,7 @@ class RegisterView(generics.CreateAPIView):
 
 class LoginView(TokenObtainPairView):
     serializer_class = LoginSerializer
-    throttle_classes = [ScopedRateThrottle]
+    throttle_classes = [AccountRateThrottle]
     throttle_scope = "login"
 
     def post(self, request, *args, **kwargs):
@@ -105,10 +104,13 @@ class LoginView(TokenObtainPairView):
 
 class RefreshTokenView(TokenRefreshView):
     serializer_class = SessionRefreshTokenSerializer
-    throttle_classes = [ScopedRateThrottle]
+    throttle_classes = [AccountRateThrottle]
     throttle_scope = "token_refresh"
 
     def post(self, request, *args, **kwargs):
+        origin = request.headers.get("Origin")
+        if origin is not None and origin != settings.FRONTEND_URL:
+            return Response({"detail": "Request origin is not allowed."}, status=status.HTTP_403_FORBIDDEN)
         refresh_token = request.COOKIES.get(
             settings.REFRESH_TOKEN_COOKIE_NAME
         )
@@ -173,7 +175,7 @@ class CurrentUserView(generics.RetrieveUpdateAPIView):
 
 class ChangePasswordView(APIView):
     permission_classes = [permissions.IsAuthenticated]
-    throttle_classes = [ScopedRateThrottle]
+    throttle_classes = [AccountRateThrottle]
     throttle_scope = "password_change"
 
     @extend_schema(
@@ -221,7 +223,7 @@ class ChangePasswordView(APIView):
 
 class LogoutView(APIView):
     permission_classes = [permissions.IsAuthenticated]
-    throttle_classes = [ScopedRateThrottle]
+    throttle_classes = [AccountRateThrottle]
     throttle_scope = "logout"
 
     @extend_schema(
@@ -271,7 +273,7 @@ class LogoutView(APIView):
 
 class PasswordResetRequestView(APIView):
     permission_classes = [permissions.AllowAny]
-    throttle_classes = [ScopedRateThrottle]
+    throttle_classes = [AccountRateThrottle]
     throttle_scope = "password_reset"
 
     @extend_schema(
@@ -314,7 +316,7 @@ class PasswordResetRequestView(APIView):
 
 class PasswordResetConfirmView(APIView):
     permission_classes = [permissions.AllowAny]
-    throttle_classes = [ScopedRateThrottle]
+    throttle_classes = [AccountRateThrottle]
     throttle_scope = "password_reset_confirm"
 
     @extend_schema(
@@ -359,7 +361,7 @@ class PasswordResetConfirmView(APIView):
 
 class EmailVerificationView(APIView):
     permission_classes = [permissions.AllowAny]
-    throttle_classes = [ScopedRateThrottle]
+    throttle_classes = [AccountRateThrottle]
     throttle_scope = "email_verification"
 
     @extend_schema(
@@ -399,7 +401,7 @@ class EmailVerificationView(APIView):
 
 class ResendVerificationEmailView(APIView):
     permission_classes = [permissions.AllowAny]
-    throttle_classes = [ScopedRateThrottle]
+    throttle_classes = [AccountRateThrottle]
     throttle_scope = "email_resend"
 
     @extend_schema(

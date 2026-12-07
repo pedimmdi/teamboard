@@ -1,5 +1,6 @@
 "use client";
 
+import DesignIcon from "@/components/ui/DesignIcon";
 import { useWorkspaceLocale } from "@/lib/workspace-locale";
 import { useEffect, useId, useRef, useState } from "react";
 import type { ProjectMember } from "@/lib/api";
@@ -93,7 +94,7 @@ export default function MemberActions({
         aria-controls={open ? id : undefined}
         onClick={() => setOpen((value) => !value)}
       >
-        ···
+        <DesignIcon name="more-horizontal" />
       </button>
       {open && (
         <>

@@ -34,8 +34,8 @@
 .messageActions button { background: transparent; border: 0; font-size: 11px; padding: 3px 6px; min-height: 28px; }
 button.replyPreview { display: block; width: 100%; text-align: start; border: 0; border-inline-start: 3px solid var(--primary); background: var(--surface-subtle); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 6px; font-size: 12px; }
 button.attachment { display: block; margin: 5px 0; overflow-wrap: anywhere; max-width: 100%; color: var(--primary-hover); }
-.composer { padding: 12px; border-top: 1px solid var(--border); background: var(--surface-subtle); }
-.composer textarea { resize: vertical; max-height: 160px; }
+.composer { padding: 12px; border-top: 1px solid var(--border); background: var(--surface); }
+.composer textarea { resize: vertical; max-height: 160px; background: var(--surface-subtle); color: var(--foreground); }
 .composerActions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 7px; }
 .composerActions small { flex: 1; color: var(--muted); font-size: 11px; }
 button.primary { color: var(--primary-foreground); background: var(--primary); border-color: var(--primary); }

@@ -10,6 +10,7 @@ from .production_logging import PRODUCTION_LOGGING
 from .settings import *  # noqa: F403
 
 DEBUG = False
+STRICT_BACKEND_CSP = True
 ALLOWED_HOSTS = base.env.list("ALLOWED_HOSTS")
 if not ALLOWED_HOSTS or any(
     not re.fullmatch(r"[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?\.[a-z][a-z0-9-]+", host)
@@ -24,6 +25,9 @@ if origin.scheme != "https" or not origin.hostname or origin.netloc != origin.ho
 
 CORS_ALLOWED_ORIGINS = [base.FRONTEND_URL]
 CSRF_TRUSTED_ORIGINS = [base.FRONTEND_URL]
+EMAIL_BACKEND = base.env("EMAIL_BACKEND", default="django.core.mail.backends.smtp.EmailBackend")
+if EMAIL_BACKEND == "django.core.mail.backends.console.EmailBackend":
+    raise ImproperlyConfigured("Use an SMTP backend in production instead of logging private emails.")
 SECURE_SSL_REDIRECT = True
 SECURE_REDIRECT_EXEMPT = [r"^health/(live|ready)/$"]
 SECURE_HSTS_SECONDS = base.env.int("SECURE_HSTS_SECONDS", default=31536000)

@@ -1,3 +1,4 @@
+import { headers } from "next/headers";
 import Link from "next/link";
 import { Suspense } from "react";
 import { PublicStart } from "@/components/website/public-auth";
@@ -71,6 +72,7 @@ export default async function Home() {
   return (
     <>
       <script
+        nonce={(await headers()).get("x-nonce") ?? undefined}
         type="application/ld+json"
         dangerouslySetInnerHTML={{
           __html: jsonLd({

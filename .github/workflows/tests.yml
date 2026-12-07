@@ -75,6 +75,7 @@ jobs:
           python -m coverage run -m pytest -v
           python manage.py check --settings=config.mcp_local_settings
           python manage.py makemigrations --check --dry-run --settings=config.mcp_local_settings
+          python manage.py spectacular --validate --fail-on-warn --file /tmp/schema-mcp.yml --settings=config.mcp_local_settings
           python -m pytest -q teamboard_mcp/tests --ds=config.mcp_local_settings
 
       - name: Check coverage of core backend apps
@@ -202,6 +203,7 @@ jobs:
       POSTGRES_HOST: 127.0.0.1
       E2E_PASSWORD: Browser-test-password-2026!
       REFRESH_TOKEN_COOKIE_SECURE: "False"
+      TEAMBOARD_STRICT_CSP: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

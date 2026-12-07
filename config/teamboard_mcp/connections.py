@@ -6,6 +6,7 @@ from django.contrib.postgres.aggregates import ArrayAgg
 from django.db import transaction
 from django.db.models import Min, Q
 from django.utils import timezone
+from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view, inline_serializer
 from oauth2_provider.models import (
     get_access_token_model,
     get_application_model,
@@ -13,6 +14,7 @@ from oauth2_provider.models import (
     get_refresh_token_model,
 )
 from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework import serializers
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -34,6 +36,16 @@ class ConnectionView(APIView):
 
 
 class ConnectionListView(ConnectionView):
+    @extend_schema(parameters=[OpenApiParameter("page", int)], responses=inline_serializer(
+        name="MCPConnectionPage", fields={
+            "results": inline_serializer(name="MCPConnection", many=True, fields={
+                "id": serializers.IntegerField(), "name": serializers.CharField(),
+                "scopes": serializers.ListField(child=serializers.CharField()),
+                "current_grant_at": serializers.DateTimeField(),
+            }),
+            "next_page": serializers.IntegerField(allow_null=True),
+        },
+    ))
     def get(self, request):
         try:
             page = int(request.query_params.get("page", 1))
@@ -72,6 +84,7 @@ class ConnectionListView(ConnectionView):
 
 
 class RevokeConnectionsView(ConnectionView):
+    @extend_schema(operation_id="mcp_revoke_all_connections", request=None, responses={204: None})
     @transaction.atomic
     def post(self, request, connection_id=None):
         user = request.user
@@ -99,3 +112,8 @@ class RevokeConnectionsView(ConnectionView):
         access.delete()
         logger.info("AI connections revoked", extra={"actor_id": user.pk, "connection_id": connection_id})
         return Response(status=204)
+
+
+@extend_schema_view(post=extend_schema(operation_id="mcp_revoke_connection", request=None, responses={204: None}))
+class RevokeConnectionView(RevokeConnectionsView):
+    pass

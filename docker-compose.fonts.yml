@@ -1,0 +1,11 @@
+services:
+  frontend:
+    environment:
+      IRANSANSX_WEBFONT: "1"
+    volumes:
+      - type: bind
+        source: ${TEAMBOARD_IRANSANSX_DIR:?Set the path to the licensed Iranian webfont assets}
+        target: /app/public/fonts/iransansx
+        read_only: true
+        bind:
+          create_host_path: false

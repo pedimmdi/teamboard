@@ -1,45 +1,162 @@
-# Backend infrastructure deployment overlay. Use an external TLS reverse proxy.
-# Apply migrations as a release step before starting backend/worker/beat.
+x-service-logging: &logging
+  driver: local
+  options: {max-size: "10m", max-file: "3"}
+
+x-backend-environment: &backend-env
+  DJANGO_SETTINGS_MODULE: config.production_settings
+  POSTGRES_HOST: db
+  POSTGRES_PORT: "5432"
+  REDIS_URL: redis://redis:6379/0
+  REDIS_CACHE_URL: redis://redis:6379/1
+  CELERY_BROKER_URL: redis://redis:6379/2
+  TEAMBOARD_ENABLE_MCP: ${TEAMBOARD_ENABLE_MCP:-0}
+  TEAMBOARD_PROXY_CIDR: ${TEAMBOARD_PROXY_CIDR:-172.30.47.0/28}
+  TRUST_REVERSE_PROXY: "False"
+
+x-backend-volumes: &uploads
+  - media_data:/app/media
+  - private_comments:/app/private_attachments
+  - private_chats:/app/private_chat_attachments
+
 services:
+  db:
+    image: postgres:17-alpine@sha256:18cfe3ef5e6815560c98237d6216d1e5119702fb0f3894c8785dd58b8bbe5d73
+    env_file: !override ["${APP_ENV_FILE:-.env.production}"]
+    ports: !reset []
+    networks: [data]
+    logging: *logging
+    mem_limit: ${POSTGRES_MEMORY_LIMIT:-1g}
+
   redis:
     ports: !reset []
+    networks: [data]
     command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec", "--maxmemory", "${REDIS_MAXMEMORY:-256mb}", "--maxmemory-policy", "noeviction"]
-    deploy:
-      resources:
-        limits:
-          memory: 768M
+    logging: *logging
+    mem_limit: ${REDIS_MEMORY_LIMIT:-768m}
+
+  migrate:
+    image: teamboard-backend:${TEAMBOARD_IMAGE_TAG:-local}
+    pull_policy: never
+    env_file: ["${APP_ENV_FILE:-.env.production}"]
+    environment: *backend-env
+    entrypoint: ["/usr/local/bin/teamboard-production"]
+    command: ["python", "manage.py", "migrate", "--noinput"]
+    networks: [data]
+    read_only: true
+    tmpfs: ["/tmp:rw,noexec,nosuid,size=64m"]
+    volumes: *uploads
+    logging: *logging
+    depends_on:
+      db: {condition: service_healthy}
 
   backend:
-    command: ["daphne", "-b", "0.0.0.0", "-p", "8000", "config.asgi:application"]
-    environment:
-      DJANGO_SETTINGS_MODULE: config.production_settings
+    image: teamboard-backend:${TEAMBOARD_IMAGE_TAG:-local}
+    env_file: !override ["${APP_ENV_FILE:-.env.production}"]
+    environment: *backend-env
+    command: ["/usr/local/bin/teamboard-production"]
     ports: !reset []
-    expose: ["8000"]
+    networks: [api, data]
     read_only: true
     tmpfs: ["/tmp:rw,noexec,nosuid,size=64m"]
     volumes: !override
       - media_data:/app/media
       - private_comments:/app/private_attachments
       - private_chats:/app/private_chat_attachments
+    logging: *logging
+    mem_limit: ${BACKEND_MEMORY_LIMIT:-768m}
+    depends_on:
+      migrate: {condition: service_completed_successfully}
 
   worker:
-    environment:
-      DJANGO_SETTINGS_MODULE: config.production_settings
+    image: teamboard-backend:${TEAMBOARD_IMAGE_TAG:-local}
+    pull_policy: never
+    build: !reset null
+    env_file: !override ["${APP_ENV_FILE:-.env.production}"]
+    environment: *backend-env
+    entrypoint: ["/usr/local/bin/teamboard-production"]
+    networks: [data, outbound]
     read_only: true
     tmpfs: ["/tmp:rw,noexec,nosuid,size=64m"]
     volumes: !override
       - media_data:/app/media
       - private_comments:/app/private_attachments
       - private_chats:/app/private_chat_attachments
+    logging: *logging
+    mem_limit: ${WORKER_MEMORY_LIMIT:-768m}
 
   beat:
-    environment:
-      DJANGO_SETTINGS_MODULE: config.production_settings
+    image: teamboard-backend:${TEAMBOARD_IMAGE_TAG:-local}
+    pull_policy: never
+    build: !reset null
+    env_file: !override ["${APP_ENV_FILE:-.env.production}"]
+    environment: *backend-env
+    entrypoint: ["/usr/local/bin/teamboard-production"]
+    networks: [data]
     read_only: true
     tmpfs: ["/tmp:rw,noexec,nosuid,size=64m"]
     volumes: !reset []
+    logging: *logging
+    mem_limit: ${BEAT_MEMORY_LIMIT:-256m}
+
+  frontend:
+    image: teamboard-frontend:${TEAMBOARD_IMAGE_TAG:-local}
+    build:
+      dockerfile: docker/frontend.production.Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: https://${TEAMBOARD_SITE_ADDRESS:?Set TEAMBOARD_SITE_ADDRESS to the website hostname}
+        NEXT_PUBLIC_SITE_URL: https://${TEAMBOARD_SITE_ADDRESS:?Set TEAMBOARD_SITE_ADDRESS to the website hostname}
+    environment: !override
+      WEBSITE_API_URL: http://gateway:8081
+      TEAMBOARD_STRICT_CSP: "1"
+      TEAMBOARD_MCP_PUBLIC_URL: ${TEAMBOARD_MCP_PUBLIC_URL:-}
+    ports: !reset []
+    networks: [edge]
+    read_only: true
+    tmpfs: ["/tmp:rw,noexec,nosuid,size=64m"]
+    volumes: !override ["next_cache:/app/.next/cache"]
+    logging: *logging
+    mem_limit: ${FRONTEND_MEMORY_LIMIT:-768m}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/login').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  gateway:
+    image: teamboard-gateway:${TEAMBOARD_IMAGE_TAG:-local}
+    build: {context: ., dockerfile: docker/backend.Dockerfile, target: gateway}
+    restart: unless-stopped
+    environment:
+      TEAMBOARD_SITE_ADDRESS: ${TEAMBOARD_SITE_ADDRESS:?Set TEAMBOARD_SITE_ADDRESS to the website hostname}
+      TEAMBOARD_TLS_DIRECTIVE: ${TEAMBOARD_TLS_DIRECTIVE:-}
+      SECURE_HSTS_SECONDS: ${SECURE_HSTS_SECONDS:-31536000}
+    networks: [edge, api]
+    ports:
+      - "${TEAMBOARD_HTTP_BIND:-80}:80"
+      - "${TEAMBOARD_HTTPS_BIND:-443}:443"
+    volumes: ["caddy_data:/data", "caddy_config:/config", "media_data:/srv/media:ro"]
+    logging: *logging
+    mem_limit: ${GATEWAY_MEMORY_LIMIT:-256m}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8081/health/gateway/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+networks:
+  edge:
+  outbound:
+  data: {internal: true}
+  api:
+    internal: true
+    ipam:
+      config: [{subnet: "${TEAMBOARD_PROXY_CIDR:-172.30.47.0/28}"}]
 
 volumes:
   media_data:
   private_comments:
   private_chats:
+  next_cache:
+  caddy_data:
+  caddy_config:

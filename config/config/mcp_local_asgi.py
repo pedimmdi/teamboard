@@ -150,6 +150,9 @@ async def _dispatch(mounted, scope, receive, send):
     if scope["type"] == "lifespan":
         await mounted(scope, receive, send)
         return
+    if not settings.MCP_LOOPBACK_ONLY and scope["type"] == "http" and scope["path"] in {"/health/live/", "/health/ready/"}:
+        await teamboard_asgi(scope, receive, send)
+        return
     if settings.MCP_LOOPBACK_ONLY:
         peer = scope.get("client")
         allowed = peer is not None and ip_address(peer[0]).is_loopback

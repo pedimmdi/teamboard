@@ -11,6 +11,6 @@ export function validateChatFiles(files: File[]) {
   if (files.length > 5) return "Attach at most five files.";
   if (files.some((file) => file.size === 0 || file.size > 5 * 1024 * 1024)) return "Each file must be nonempty and at most 5 MB.";
   if (files.reduce((size, file) => size + file.size, 0) > 20 * 1024 * 1024) return "Attachments must total at most 20 MB.";
-  if (files.some((file) => !/\.(txt|png|jpe?g)$/i.test(file.name))) return "Choose TXT, PNG or JPEG files.";
+  if (files.some((file) => !/\.(pdf|csv|txt|png|jpe?g)$/i.test(file.name))) return "Choose PDF, CSV, TXT, PNG or JPEG files.";
   return "";
 }

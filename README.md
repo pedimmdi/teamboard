@@ -13,6 +13,7 @@ See the [MCP guide](docs/mcp-local.md) for the optional integration, its read an
 - **Plan projects** on a Kanban board or list. Search and filter tasks, assign teammates, track priorities and due dates, comment with mentions and attachments, and set private reminders.
 - **Review the workspace dashboard** for today's tasks, overdue work, upcoming deadlines and follow-up. The browser remembers your last accessible workspace.
 - **Coordinate with calendars, chats and reports.** Browse month, week and day views, use direct or project conversations with unread counts, and export filtered reports to CSV.
+- **Connect an MCP client** with OAuth and explicit sharing scopes. Review and revoke active connections in dashboard security settings. See [client compatibility](docs/mcp-clients.md).
 - **Choose English or Persian and light or dark mode.** The first visit uses English light. Persian uses right-to-left layouts and a Saturday-start Solar Hijri calendar. Calendar times can be displayed in UTC, the browser's timezone, or Iran time. Persian defaults to Iran time and shows the Tehran clock. Timed events retain their UTC instant, and due dates and all-day events retain their civil date.
 
 ## Start locally
@@ -51,7 +52,7 @@ Register through the web app. With the default console email backend, the verifi
 
 For native frontend development, keep Django and its services running, stop the Compose frontend, then run `npm ci` and `npm run dev` from `client/`. If Windows reserves port 8000, select a free `BACKEND_PORT` and update `NEXT_PUBLIC_API_URL` before recreating the services.
 
-After pulling a release, run `docker compose up -d --build`. Apply any outstanding migrations before serving the new frontend. Check with `docker compose exec backend python manage.py migrate --check`. If Docker still uses an old frontend dependency volume, run `docker compose exec frontend npm ci` and restart that service.
+Update the local development stack with `docker compose up -d --build`. Check its migration state with `docker compose exec backend python manage.py migrate --check`. Follow the [Production deployment guide](docs/deployment.md) for releases on a server.
 
 ### Persian font
 
@@ -79,6 +80,10 @@ Public pages render on the server with language alternates, canonical links and 
 | Projects | `workspaces/<slug>/projects/` |
 | Tasks | `workspaces/<slug>/projects/<project_id>/tasks/` |
 | Task comments and reminders | `workspaces/<slug>/projects/<project_id>/tasks/<task_id>/comments/` and `reminders/` |
+| Calendar, reports and workspace dashboard | `workspaces/<slug>/calendar/`, `workspaces/<slug>/reports/` and `workspaces/<slug>/dashboard/` |
+| Direct and project chats | `workspaces/<slug>/chats/` and `workspaces/<slug>/projects/<project_id>/chat/` |
+| Notifications | `notifications/` |
+| MCP connections and consent | `ai/` when MCP is enabled. Streamable HTTP uses `/mcp`. |
 | Public website | `website/blog/`, `website/contact/`, `website/sitemap/` and `website/policy/` |
 
 The frontend authenticates with bearer access tokens and an HTTP-only refresh cookie. Workspace Owners and Admins can manage project access. Project Managers manage their projects. Project Members can work on tasks and discussions they can access.
@@ -93,7 +98,7 @@ Reports support UTC daily and Monday-start weekly buckets, project rankings, per
 
 ## Deployment and operations
 
-- Run the frontend as a production Next.js build. Use the [infrastructure guide](docs/infrastructure.md) for the non-root Django overlay, Redis, Celery worker, Beat, TLS and release steps. Set explicit allowed hosts, secure cookies and SMTP settings.
+- Follow the [Production deployment guide](docs/deployment.md) for the Next.js build, Caddy HTTPS, MCP, licensed font mounting, backups and rollbacks. The [infrastructure guide](docs/infrastructure.md) details Redis, Celery, logging and recovery.
 - Back up PostgreSQL, avatars and both private attachment stores together. Mount the same media and private file volumes into the API and worker. Keep private attachments outside publicly served media.
 - Verification, invitation, and lifecycle jobs use a PostgreSQL outbox. The worker retries transient failures and one Beat recovers due jobs. Run `python manage.py recover_background_jobs` to trigger recovery manually.
 - Avatar cleanup jobs commit with the change that retired the file. Workers check references before deleting. Run `python manage.py cleanup_avatar_files` to preview generated orphan files at least 24 hours old. Use `--apply` to queue those files for retryable cleanup. For comments and chats use their respective cleanup commands and follow the [storage recovery procedure](docs/infrastructure.md).
