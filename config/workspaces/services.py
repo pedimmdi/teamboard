@@ -2,7 +2,7 @@ import hashlib
 from datetime import timedelta
 from django.contrib.auth import get_user_model
 from django.conf import settings
-from background.services import enqueue_email as send_mail
+from background.email_templates import enqueue_branded_email
 from accounts.email_codes import code_digest, make_code
 from django.db import IntegrityError, transaction
 from django.utils import timezone
@@ -51,20 +51,17 @@ def send_workspace_invitation_email(
     invitation_id=None,
     token_hash=None,
 ):
-    message = (
-        f"You have been invited to join {workspace_name} "
-        "on TeamBoard.\n\n"
-        f"Invitation code / کد دعوت\n\n{code}\n\n"
-        "Sign in to TeamBoard with this email, then choose Accept an invitation from the workspaces list. The code expires in 30 minutes.\n"
-        "با همین ایمیل وارد تیم‌برد شوید و در فهرست فضاهای کاری «پذیرش دعوت» را انتخاب کنید. کد تا ۳۰ دقیقه معتبر است."
-    )
-
-    send_mail(
-        subject=f"Invitation to join {workspace_name} on TeamBoard",
-        message=message,
-        from_email=settings.DEFAULT_FROM_EMAIL,
-        recipient_list=[email],
-        fail_silently=False,
+    subject_name = " ".join(workspace_name.splitlines())
+    enqueue_branded_email(
+        f"Invitation to join {subject_name} on TeamBoard", settings.DEFAULT_FROM_EMAIL, [email], code=code,
+        en=(
+            "You're invited to a workspace",
+            f"You've been invited to join {workspace_name}. Sign in to TeamBoard with this email, then choose Accept an invitation in Workspaces. The code expires in 30 minutes.",
+        ),
+        fa=(
+            "به یک فضای کاری دعوت شده‌اید",
+            f"برای عضویت در «{workspace_name}» با همین ایمیل وارد تیم‌برد شوید و در فهرست فضاهای کاری «پذیرش دعوت» را انتخاب کنید. کد تا ۳۰ دقیقه معتبر است.",
+        ),
         guard={"kind": "invitation", "invitation_id": str(invitation_id), "token_hash": token_hash} if invitation_id else None,
     )
 

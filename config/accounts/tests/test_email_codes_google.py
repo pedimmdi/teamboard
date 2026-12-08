@@ -24,8 +24,16 @@ class CodeTests(TestCase):
                 issue_email_code(user, "verification")
                 issue_email_code(user, "verification")
         self.assertEqual(len(mail.outbox), 1)
-        self.assertIn("\n01234\n", mail.outbox[0].body)
-        self.assertNotIn("https://", mail.outbox[0].body)
+        message = mail.outbox[0]
+        self.assertIn("\n01234\n", message.body)
+        self.assertNotIn("https://", message.body)
+        self.assertEqual(message.message().get_content_type(), "multipart/alternative")
+        html, mime_type = message.alternatives[0]
+        self.assertEqual(mime_type, "text/html")
+        self.assertIn('lang="fa" dir="rtl"', html)
+        self.assertIn(">01234</p>", html)
+        self.assertNotIn("11379", html)
+        self.assertNotIn("href=", html)
         self.assertNotEqual(EmailCode.objects.get().digest, "01234")
         client = APIClient()
         url = reverse("accounts_api_v1:email_verify")
@@ -36,6 +44,21 @@ class CodeTests(TestCase):
         self.assertEqual(client.post(url, payload, format="json").status_code, 400)
         user.refresh_from_db()
         self.assertTrue(user.is_email_verified)
+
+    @override_settings(FRONTEND_URL="https://teamboard.example.com")
+    def test_password_reset_email_has_branded_html_and_a_plain_code(self):
+        user = User.objects.create_user(email="reset@example.com", is_email_verified=True)
+        with patch("accounts.email_codes.make_code", return_value="01234"), self.captureOnCommitCallbacks(execute=True):
+            issue_email_code(user, "password_reset")
+
+        message = mail.outbox[0]
+        html = message.alternatives[0].content
+        self.assertIn("Reset your password", html)
+        self.assertIn("گذرواژه‌تان را بازنشانی کنید", html)
+        self.assertIn('src="https://teamboard.example.com/email/teamboard-mark.png"', html)
+        self.assertIn(">01234</p>", html)
+        self.assertIn("\n01234\n", message.body)
+        self.assertNotIn("href=", html)
 
     def test_five_wrong_attempts_exhaust_code(self):
         user = User.objects.create_user(email="lock@example.com")

@@ -18,12 +18,23 @@ class ContactDeliveryTests(TestCase):
         with self.captureOnCommitCallbacks(execute=True):
             message = create_contact_message(name="Ada", email="visitor@example.com", subject="Help", message="Private request")
             reply_id = uuid4()
-            self.assertTrue(queue_contact_reply(message=message, reply_id=reply_id, body="Here is the answer."))
+            reply_text = "سلام،\nنسخهٔ <draft> آماده است."
+            self.assertTrue(queue_contact_reply(message=message, reply_id=reply_id, body=reply_text))
             self.assertFalse(queue_contact_reply(message=message, reply_id=reply_id, body="Duplicate submission."))
         notice, reply = mail.outbox
         self.assertEqual((notice.from_email, notice.to), ("no-reply@example.com", ["owner@example.com"]))
         self.assertNotIn("Private request", notice.body)
+        notice_html = notice.alternatives[0].content
+        self.assertIn(f'/admin/website/contactmessage/{message.pk}/change/"', notice_html)
+        self.assertNotIn("Private request", notice_html)
         self.assertEqual((reply.from_email, reply.to), ("support@example.com", [message.email]))
+        self.assertIn(reply_text, reply.body)
+        reply_html = reply.alternatives[0].content
+        self.assertIn('dir="auto"', reply_html)
+        self.assertIn("&lt;draft&gt;", reply_html)
+        self.assertIn("<br", reply_html)
+        self.assertNotIn("<draft>", reply_html)
+        self.assertNotIn("href=", reply_html)
         self.assertNotIn("owner@example.com", reply.message().as_string())
         self.assertEqual(ContactReply.objects.get(pk=reply_id).status, "sent")
 
@@ -32,7 +43,7 @@ class ContactDeliveryTests(TestCase):
         reply_id = uuid4()
         queue_contact_reply(message=message, reply_id=reply_id, body="Try again.")
         job = BackgroundJob.objects.get(payload__guard__kind="contact_reply")
-        with patch("background.execution.EmailMessage.send", side_effect=OSError):
+        with patch("background.execution.EmailMultiAlternatives.send", side_effect=OSError):
             self.assertEqual(execute_job(job.pk), "retry")
         self.assertEqual(ContactReply.objects.get(pk=reply_id).status, "retrying")
         BackgroundJob.objects.filter(pk=job.pk).update(available_at=timezone.now() - timedelta(seconds=1))

@@ -3,9 +3,10 @@ import logging
 from billiard.exceptions import SoftTimeLimitExceeded
 from datetime import timedelta
 from smtplib import SMTPException, SMTPRecipientsRefused, SMTPResponseException, SMTPNotSupportedError
-from django.core.mail import EmailMessage
+from django.core.mail import EmailMultiAlternatives
 from django.db import transaction
 from django.utils import timezone
+from .email_templates import render_html_email
 from .models import BackgroundJob
 
 logger = logging.getLogger(__name__)
@@ -47,7 +48,13 @@ def perform(job):
         data = job.payload
         if not email_is_current(data):
             return
-        if EmailMessage(data["subject"], data["body"], data["from_email"], data["to"], headers={"Message-ID": f"<{job.pk}@teamboard.local>"}).send(fail_silently=False) != 1:
+        message = EmailMultiAlternatives(
+            data["subject"], data["body"], data["from_email"], data["to"],
+            headers={"Message-ID": f"<{job.pk}@teamboard.local>"},
+        )
+        if presentation := data.get("presentation"):
+            message.attach_alternative(render_html_email(presentation), "text/html")
+        if message.send(fail_silently=False) != 1:
             raise OSError("Email backend did not accept the message")
     elif job.kind == BackgroundJob.Kind.COMMENT_FILE:
         from comments.models import CommentAttachment

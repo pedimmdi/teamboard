@@ -45,6 +45,7 @@ class BackgroundJobTests(TestCase):
         self.assertEqual(execute_job(job.pk), "done")
         self.assertEqual(len(mail.outbox), 1)
         self.assertEqual(mail.outbox[0].extra_headers["Message-ID"], f"<{job.pk}@teamboard.local>")
+        self.assertEqual(mail.outbox[0].message().get_content_type(), "text/plain")
         job.refresh_from_db()
         self.assertEqual(job.attempts, 1)
         self.assertEqual(job.payload, {})
@@ -52,7 +53,7 @@ class BackgroundJobTests(TestCase):
 
     def test_transient_failure_is_persisted_and_retry_succeeds(self):
         job = self.email()
-        with patch("background.execution.EmailMessage.send", side_effect=SMTPServerDisconnected("private server detail")):
+        with patch("background.execution.EmailMultiAlternatives.send", side_effect=SMTPServerDisconnected("private server detail")):
             with self.assertLogs("background.execution") as logs:
                 self.assertEqual(execute_job(job.pk), "retry")
         self.assertNotIn("private server detail", " ".join(logs.output))
@@ -69,7 +70,7 @@ class BackgroundJobTests(TestCase):
     def test_smtp_status_codes_distinguish_temporary_and_permanent_failure(self):
         for code, expected in ((450, "retry"), (550, "done")):
             job = self.email()
-            with patch("background.execution.EmailMessage.send", side_effect=SMTPDataError(code, b"private")):
+            with patch("background.execution.EmailMultiAlternatives.send", side_effect=SMTPDataError(code, b"private")):
                 self.assertEqual(execute_job(job.pk), expected)
             job.refresh_from_db()
             self.assertEqual(job.state, "pending" if code == 450 else "failed")
@@ -79,7 +80,7 @@ class BackgroundJobTests(TestCase):
     def test_retry_budget_and_expiry_remove_sensitive_payloads(self):
         job = self.email()
         BackgroundJob.objects.filter(pk=job.pk).update(attempts=MAX_ATTEMPTS - 1)
-        with patch("background.execution.EmailMessage.send", side_effect=OSError):
+        with patch("background.execution.EmailMultiAlternatives.send", side_effect=OSError):
             execute_job(job.pk)
         job.refresh_from_db()
         self.assertEqual(job.state, "failed")

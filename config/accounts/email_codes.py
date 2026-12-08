@@ -10,7 +10,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework.exceptions import ValidationError
 
 from accounts.models import EmailCode, User
-from background.services import enqueue_email
+from background.email_templates import enqueue_branded_email
 
 CODE_LIFETIME = timedelta(minutes=10)
 INVALID_CODE = "Invalid or expired code. Request a new code and try again."
@@ -42,10 +42,13 @@ def issue_email_code(user, purpose):
     })
     verify = purpose == "verification"
     subject = "TeamBoard email verification code" if verify else "TeamBoard password reset code"
-    step = "Verify email" if verify else "Reset password"
-    enqueue_email(subject, f"TeamBoard code / کد تیم‌برد\n\n{code}\n\nEnter this code on the {step} screen within 10 minutes.\nاین کد را تا ۱۰ دقیقه در صفحه مربوط در تیم‌برد وارد کنید. اگر درخواستی ندادید، این پیام را نادیده بگیرید.", settings.DEFAULT_FROM_EMAIL, [user.email], guard={
-        "kind": "email_code", "id": current.pk, "digest": current.digest,
-    })
+    title_en, title_fa = ("Verify your email", "ایمیل‌تان را تأیید کنید") if verify else ("Reset your password", "گذرواژه‌تان را بازنشانی کنید")
+    enqueue_branded_email(
+        subject, settings.DEFAULT_FROM_EMAIL, [user.email], code=code,
+        en=(title_en, "Enter this code on the TeamBoard screen within 10 minutes. If you did not request it, you can ignore this email."),
+        fa=(title_fa, "این کد را تا ۱۰ دقیقه در صفحهٔ مربوط در تیم‌برد وارد کنید. اگر درخواستی نداده‌اید، این ایمیل را نادیده بگیرید."),
+        guard={"kind": "email_code", "id": current.pk, "digest": current.digest},
+    )
 
 
 def check_email_code(user, purpose, code):

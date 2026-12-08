@@ -856,7 +856,16 @@ class WorkspaceManagementAPITests(APITestCase):
             len(invitation.token_hash),
             64,
         )
-        self.assertNotIn(invitation.token_hash, mail.outbox[0].body)
+        message = mail.outbox[0]
+        code = next(line for line in message.body.splitlines() if line.isascii() and line.isdigit())
+        html, mime_type = message.alternatives[0]
+        self.assertEqual(mime_type, "text/html")
+        self.assertIn(f">{code}</p>", html)
+        self.assertIn("به یک فضای کاری دعوت شده‌اید", html)
+        self.assertIn("30 minutes", html)
+        self.assertNotIn("href=", html)
+        self.assertNotIn(invitation.token_hash, html)
+        self.assertNotIn(invitation.token_hash, message.body)
 
     @override_settings(
         EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
