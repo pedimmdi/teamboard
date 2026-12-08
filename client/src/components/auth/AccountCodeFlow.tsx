@@ -7,7 +7,8 @@ import { ApiError, confirmAccountCode, requestPasswordReset, resendVerificationE
 import { localizeAccountMessage } from "@/lib/account-message";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
-import VerificationShell from "./VerificationShell";
+import { WebsiteIcon } from "@/components/website/website-icons";
+import AuthShell from "./AuthShell";
 import VerificationStatus from "./VerificationStatus";
 import PasswordField from "./PasswordField";
 import CodeField from "./CodeField";
@@ -58,19 +59,26 @@ export default function AccountCodeFlow({ mode, initialEmail = "" }: { mode: "ve
     });
   }
 
-  if (stage === "done") return <VerificationShell><VerificationStatus tone="success"
+  if (stage === "done") return <AuthShell><VerificationStatus tone="success"
     title={verify ? t("Email verified", "ایمیل تأیید شد") : t("Password updated", "گذرواژه تغییر کرد")}
     description={t("You can now sign in to TeamBoard.", "اکنون می‌توانید وارد تیم‌برد شوید.")}>
-    <Link href="/login">{t("Sign in", "ورود")}</Link></VerificationStatus></VerificationShell>;
+    <Link className={styles.continueLink} href="/login">{t("Sign in", "ورود")}</Link></VerificationStatus></AuthShell>;
 
-  return <VerificationShell><VerificationStatus tone="info"
-    title={verify ? t("Verify your email", "ایمیل‌تان را تأیید کنید") : t("Reset your password", "گذرواژه را بازنشانی کنید")}
-    description={stage === "email" ? t("Enter your email to request a five-digit code.", "ایمیل‌تان را وارد کنید تا کد پنج‌رقمی بگیرید.") : <>
-      {t("Enter the five-digit code sent to", "کد پنج‌رقمی ارسال‌شده به این نشانی را وارد کنید")}{" "}<bdi>{email}</bdi>.
-    </>}>
+  return <AuthShell>
+    <header className={styles.header}>
+      <span className={styles.headerIcon}><WebsiteIcon name={verify ? "inbox" : "lock"} width="23" height="23" /></span>
+      <h1>{verify ? t("Verify your email", "ایمیل‌تان را تأیید کنید") : t("Reset your password", "گذرواژه را بازنشانی کنید")}</h1>
+      <p>{stage === "email"
+        ? t("Enter your email to request a five-digit code.", "ایمیل‌تان را وارد کنید تا کد پنج‌رقمی بگیرید.")
+        : t("Enter the five-digit code sent to this address.", "کد پنج‌رقمی ارسال‌شده به این نشانی را وارد کنید.")}</p>
+    </header>
     <form className={styles.flow} onSubmit={onSubmit}>
       {stage === "email" ? <Input id="code-email" type="email" autoComplete="email" label={t("Email address", "نشانی ایمیل")} value={email} onChange={(event) => setEmail(event.target.value)} required /> : <>
-        <CodeField label={t("Five-digit code", "کد پنج‌رقمی")} value={code} onChange={setCode} />
+        <div className={styles.recipient}>
+          <bdi>{email.trim()}</bdi>
+          <Button className={styles.textButton} type="button" disabled={busy} onClick={() => { setStage("email"); setError(""); }}>{t("Change email", "تغییر ایمیل")}</Button>
+        </div>
+        <CodeField label={t("Five-digit code", "کد پنج‌رقمی")} value={code} onChange={setCode} autoFocus />
         {!verify && <>
           <PasswordField id="new-password" name="new_password" label={t("New password", "گذرواژه جدید")} autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} required />
           <PasswordField id="password-confirm" name="password_confirm" label={t("Confirm password", "تکرار گذرواژه")} autoComplete="new-password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} required />
@@ -78,15 +86,15 @@ export default function AccountCodeFlow({ mode, initialEmail = "" }: { mode: "ve
         <p className={styles.hint}>{t("Codes expire after 10 minutes. Check spam if needed.", "کد پس از ۱۰ دقیقه منقضی می‌شود. در صورت نیاز پوشهٔ هرزنامه را بررسی کنید.")}</p>
       </>}
       {error && <p className={styles.error} role="alert">{localizeAccountMessage(locale, error, "درخواست انجام نشد. دوباره تلاش کنید.")}</p>}
-      <Button type="submit" loading={busy} disabled={stage === "code" && code.length !== 5}>
-        {stage === "email" ? t("Send code", "ارسال کد") : verify ? t("Verify and continue", "تأیید و ادامه") : t("Reset password", "بازنشانی گذرواژه")}</Button>
+      <Button className={styles.submit} type="submit" loading={busy} disabled={stage === "code" && code.length !== 5}>
+        {stage === "email" ? t("Send code", "ارسال کد") : verify ? t("Verify and continue", "تأیید و ادامه") : t("Reset password", "بازنشانی گذرواژه")}
+      </Button>
       <div className={styles.actions}>
-        <Link href="/login">{t("Back to sign in", "بازگشت به ورود")}</Link>
-        {stage === "code" && <Button type="button" disabled={busy || remaining > 0} onClick={() => void submit(send)}>
+        <Link className={styles.backLink} href="/login"><WebsiteIcon name="arrow" width="16" height="16" />{t("Back to sign in", "بازگشت به ورود")}</Link>
+        {stage === "code" && <Button className={styles.textButton} type="button" disabled={busy || remaining > 0} onClick={() => void submit(send)}>
           {remaining ? `${t("Resend in", "ارسال دوباره تا")} ${formatNumber(remaining)} ${t("s", "ثانیه")}` : t("Resend code", "ارسال دوبارهٔ کد")}
         </Button>}
-        {stage === "code" && <Button type="button" disabled={busy} onClick={() => { setStage("email"); setError(""); }}>{t("Change email", "تغییر ایمیل")}</Button>}
       </div>
     </form>
-  </VerificationStatus></VerificationShell>;
+  </AuthShell>;
 }

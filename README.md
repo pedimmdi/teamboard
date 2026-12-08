@@ -18,6 +18,16 @@ See the [MCP guide](docs/mcp-local.md) for the optional integration, its read an
 - **Connect an MCP client** with OAuth and explicit sharing scopes. Review and revoke active connections in dashboard security settings. See [client compatibility](docs/mcp-clients.md).
 - **Choose English or Persian and light or dark mode.** The first visit uses English light. Persian uses right-to-left layouts and a Saturday-start Solar Hijri calendar. Calendar times can be displayed in UTC, the browser's timezone, or Iran time. Persian defaults to Iran time and shows the Tehran clock. Timed events retain their UTC instant, and due dates and all-day events retain their civil date.
 
+## Screenshots
+
+**Workspace dashboard in English, light theme.** Review your current tasks and upcoming deadlines at a glance.
+
+![TeamBoard workspace dashboard with task summaries, upcoming deadlines and workspace navigation](docs/screenshots/workspace-dashboard.jpg)
+
+**Project task board in Persian, dark theme.** Follow tasks across status columns in the right-to-left interface.
+
+![برد تسک‌های تیم‌برد در محیط راست‌چین فارسی با تم تیره و ستون‌های وضعیت](docs/screenshots/task-board-fa.jpg)
+
 ## Start locally
 
 Install Docker with Compose v2. Copy the environment template, set local values for `SECRET_KEY` and `POSTGRES_PASSWORD`, and launch the services.
@@ -154,6 +164,8 @@ The application is distributed under the [MIT License](LICENSE). Bundled open fo
 ## معرفی فارسی
 
 تیم‌برد ابزار رایگان و متن‌باز مدیریت کار تیمی است. در [نسخهٔ آنلاین](https://teamboardapp.ir) می‌توانید پروژه و تسک بسازید، گفتگو و فایل خصوصی داشته باشید، کارها را در تقویم ببینید و از گزارش‌ها و یادآوری‌ها استفاده کنید. رابط فارسی راست‌چین، تقویم شمسی و تم روشن و تیره دارد. [راهنمای اتصال به هوش مصنوعی](https://teamboardapp.ir/fa/mcp) وضعیت اتصال MCP را نشان می‌دهد.
+
+[تصاویر محصول](#screenshots) نمای داشبورد انگلیسی و برد فارسی را نشان می‌دهند.
 
 برای اجرای محلی، Docker و Compose را نصب کنید، `.env.example` را به `.env` کپی کنید و `SECRET_KEY` و `POSTGRES_PASSWORD` را تنظیم کنید. سپس `docker compose up -d --build` را از ریشهٔ مخزن اجرا کنید. سایت روی `localhost:3000` در دسترس است. [معماری](docs/architecture.md) · [استقرار و بازیابی](docs/deployment.md)
 
