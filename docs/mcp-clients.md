@@ -18,6 +18,8 @@ The official connection URL is `https://teamboardapp.ir/mcp` once the rollout en
 
 [ChatGPT connection settings](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt) · [ChatGPT OAuth integration](https://developers.openai.com/plugins/build/auth)
 
+ChatGPT can include an optional `ui_locales` parameter on `/oauth/authorize/`, for example `en-US en`. TeamBoard accepts one space-separated list of language tags up to 256 characters and uses the first supported language (`en` or `fa`) as a temporary browser default when no language is set. A well-formed list with unsupported languages uses the normal default. Malformed or repeated values return `invalid_request`. The language hint stays in the UI and has no effect on the registered callback, PKCE, resource, state or scopes. [OpenID Connect authorization request](https://openid.net/specs/openid-connect-core-1_0.html#AuthRequest)
+
 ## Claude
 
 1. In Customize → Connectors, choose **Add custom connector**. Managed accounts may require a workspace owner to add it first.

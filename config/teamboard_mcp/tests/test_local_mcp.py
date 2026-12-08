@@ -180,13 +180,43 @@ class LocalMcpFlowTests(TransactionTestCase):
             {"code_challenge_method": "plain"},
             {"resource": settings.MCP_LOCAL_ISSUER + "/different"},
             {"scope": "teamboard.write"},
+            {"state": ["first", "second"]},
+            {"unexpected": "en"},
         ):
             with self.subTest(changes=changes):
                 response = self.browser.get(
-                    "/oauth/authorize/", {**self.authorize, **changes}
+                    "/oauth/authorize/", {**self.authorize, "ui_locales": "fa-IR", **changes}
                 )
                 self.assertEqual(response.status_code, 400)
                 self.assertFalse(response.has_header("Location"))
+                self.assertNotIn("teamboard-locale", response.cookies)
+
+    def test_authorization_uses_supported_ui_locale_as_a_default(self):
+        response = self.browser.get("/oauth/authorize/", {**self.authorize, "ui_locales": "fr-CA FA-IR en-US"})
+        self.assertEqual(response.status_code, 302, response.content)
+        self.assertEqual(response.cookies["teamboard-locale"].value, "fa")
+        self.assertEqual(int(response.cookies["teamboard-locale"]["max-age"]), 600)
+        self.assertEqual(response.cookies["teamboard-locale"]["samesite"], "Lax")
+
+        response = self.browser.get("/oauth/authorize/", {**self.authorize, "ui_locales": "en-US"})
+        self.assertEqual(response.status_code, 302, response.content)
+        self.assertNotIn("teamboard-locale", response.cookies)
+        self.assertEqual(self.browser.cookies["teamboard-locale"].value, "fa")
+
+        self.browser.cookies.clear()
+        response = self.browser.get("/oauth/authorize/", {**self.authorize, "ui_locales": "fr-CA zh-Hant-TW"})
+        self.assertEqual(response.status_code, 302, response.content)
+        self.assertNotIn("teamboard-locale", response.cookies)
+
+    def test_authorization_rejects_malformed_or_repeated_ui_locales(self):
+        for value in ("", "  ", "fa_IR", "fa/en", "fa\ten", "fa\nen", "fa-%", "fa-" + "a" * 254, ["en", "fa"]):
+            with self.subTest(value=value):
+                response = self.browser.get("/oauth/authorize/", {**self.authorize, "ui_locales": value})
+                self.assertEqual(response.status_code, 400)
+                self.assertEqual(response.json(), {"error": "invalid_request"})
+                self.assertFalse(response.has_header("Location"))
+                self.assertNotIn(BROWSER_COOKIE, response.cookies)
+                self.assertNotIn("teamboard-locale", response.cookies)
 
     def test_real_login_oauth_mcp_tenant_isolation_refresh_and_revocation(self):
         self.authorize["scope"] = "teamboard.read offline_access"
