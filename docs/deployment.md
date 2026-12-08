@@ -21,9 +21,19 @@ The one-shot `migrate` service must succeed before the API starts. The API healt
 
 To enable public MCP, set `TEAMBOARD_ENABLE_MCP=1`, `TEAMBOARD_MCP_ISSUER=https://your-host` and `TEAMBOARD_MCP_PUBLIC_URL=https://your-host/mcp`. Set `TEAMBOARD_MCP_ALLOWED_CALLBACKS` to a JSON object of exact verified redirect URLs and labels for dynamic registration. Discovery and transports use the same host as the website. `GET /mcp` serves the integration guide in browsers. Protocol requests go to Django's MCP ASGI wrapper. Check the [MCP guide](mcp-local.md) for scopes and supported clients, and verify consent, expiry and revocation on the chosen host.
 
+The production overlay enables the browser consent and account pages with the same `TEAMBOARD_ENABLE_MCP` switch. `https://teamboardapp.ir` defaults to the documented stable ChatGPT and Claude callbacks when no explicit JSON allowlist is configured. An explicit JSON object replaces these defaults. Confirm the exact callback shown by each client. Test both discovery routes from outside the hosting network, then test consent, token refresh and a tool call through the actual provider before announcing availability. `offline_access` is an optional consent scope. Refresh tokens rotate and follow the existing idle lifetime.
+
 Run Django management commands in the deployed profile with `docker compose exec backend /usr/local/bin/teamboard-production python manage.py <command>`, using the same Compose files and environment as startup.
 
 Install the licensed archive with `python client/scripts/install-persian-font.py /path/to/IRANSansX.zip`. Copy the generated `client/public/fonts/iransansx` directory to a private server path and set `TEAMBOARD_IRANSANSX_DIR` to that absolute path. Add `-f docker-compose.fonts.yml` to the Compose commands everywhere you manage this stack. The frontend mounts the generated webfonts read-only and serves them to Persian readers. The licensed files stay outside Git and image layers. Deploy only the files and domains covered by your webfont license. The default installation uses Vazirmatn.
+
+## Mail and Google sign-in
+
+Use the existing SMTP account with verified sender addresses in Mailerino. Set `DEFAULT_FROM_EMAIL=no-reply@teamboardapp.ir` for automatic account, invitation and internal notification mail. Set `CONTACT_NOTIFY_EMAIL` to the private operator address and `CONTACT_SUPPORT_FROM_EMAIL=support@teamboardapp.ir` to enable replies in Django Admin under **Website → Contact messages**. Replies keep their text, delivery state and timestamps with the original submission. The Celery outbox retries temporary SMTP failures. Its stable message IDs and database locks prevent duplicate local jobs. A provider can still accept a message just before the worker loses its database connection, so exact-once delivery depends on the SMTP provider.
+
+New verification and password-reset emails contain a five-digit code valid for 10 minutes. A resend replaces the old code. Invitation codes are valid for 30 minutes and require signing in with the invited, verified address. Existing links already in users’ inboxes follow the legacy expiry rules. Clear old pending link-based mail or let it expire at the cutover if needed.
+
+Register a Google OAuth **Web application** with the exact callback `https://teamboardapp.ir/api/v1/accounts/google/callback/`. Set `GOOGLE_OAUTH_CLIENT_ID` and `GOOGLE_OAUTH_CLIENT_SECRET` in `.env.production`. Only the client ID is passed to the frontend. The application uses a browser-bound state, PKCE, a nonce and signed ID-token validation. Accounts created through Google are associated with Google's subject identifier. Verified active TeamBoard accounts using Gmail may connect to the same verified Google mailbox. Other existing password accounts keep their existing sign-in method. New verified accounts use Gmail or Google Workspace identities.
 
 ## Upgrade, backup and rollback
 

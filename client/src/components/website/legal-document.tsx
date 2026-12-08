@@ -25,6 +25,10 @@ export async function LegalDocument({ page }: { page: LegalPage }) {
       {copy[`${page}Sections`].map(([title, body]) => (
         <section key={title}><h2>{title}</h2><p>{typeof body === "function" ? body(days) : body}</p></section>
       ))}
+      {page === "privacy" && <section>
+        <h2>{locale === "fa" ? "پردازش اطلاعات توسط سرویس‌های هوش مصنوعی" : "Data shared with AI providers"}</h2>
+        <p>{locale === "fa" ? "اگر اتصال MCP را فعال کنید، اطلاعاتی که ابزار در محدودهٔ مجوز حساب‌تان درخواست می‌کند ممکن است برای پردازش به ارائه‌دهندهٔ هوش مصنوعی منتقل شود. شیوهٔ پردازش و نگهداری پس از انتقال تابع سیاست حریم خصوصی همان ارائه‌دهنده است. دسترسی آینده را می‌توانید از تنظیمات امنیت تیم‌برد قطع کنید." : "If you connect an AI provider through MCP, the data requested by its tools within your account permissions may be transferred to that provider for processing. The provider’s privacy terms govern its processing and retention. You can revoke future access in TeamBoard’s security settings."}</p>
+      </section>}
       <Link className={styles.textLink} href={websitePath(page === "privacy" ? "/contact" : "/privacy", locale)}>{page === "privacy" ? copy.contact : copy.privacy}</Link>
     </article>
   );

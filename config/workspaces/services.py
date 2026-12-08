@@ -1,9 +1,9 @@
 import hashlib
-import secrets
 from datetime import timedelta
 from django.contrib.auth import get_user_model
 from django.conf import settings
 from background.services import enqueue_email as send_mail
+from accounts.email_codes import code_digest, make_code
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
@@ -13,6 +13,7 @@ from notifications.events import notify_workspace_invited
 
 
 INVITATION_EXPIRY_DAYS = 7
+INVITATION_CODE_LIFETIME = timedelta(minutes=30)
 
 
 def create_workspace(*, actor, **fields):
@@ -33,22 +34,29 @@ def hash_invitation_token(token):
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
+def new_invitation_code(email):
+    for _ in range(10):
+        code = make_code()
+        digest = code_digest(email, "invitation", code)
+        if not WorkspaceInvitation.objects.filter(token_hash=digest).exists():
+            return code, digest
+    raise ValidationError({"email": "Unable to issue an invitation code. Try again."})
+
+
 def send_workspace_invitation_email(
     *,
     email,
     workspace_name,
-    invitation_url,
+    code,
     invitation_id=None,
     token_hash=None,
 ):
     message = (
         f"You have been invited to join {workspace_name} "
         "on TeamBoard.\n\n"
-        "To accept the invitation, open this link:\n"
-        f"{invitation_url}\n\n"
-        f"This invitation expires in {INVITATION_EXPIRY_DAYS} days. "
-        "If you were not expecting this invitation, you can ignore "
-        "this email."
+        f"Invitation code / کد دعوت\n\n{code}\n\n"
+        "Sign in to TeamBoard with this email, then choose Accept an invitation from the workspaces list. The code expires in 30 minutes.\n"
+        "با همین ایمیل وارد تیم‌برد شوید و در فهرست فضاهای کاری «پذیرش دعوت» را انتخاب کنید. کد تا ۳۰ دقیقه معتبر است."
     )
 
     send_mail(
@@ -105,14 +113,14 @@ def create_workspace_invitation(
                     )
                 })
 
-            raw_token = secrets.token_urlsafe(32)
-            token_hash = hash_invitation_token(raw_token)
+            code, token_hash = new_invitation_code(email)
 
             invitation = WorkspaceInvitation.objects.create(
                 workspace=workspace,
                 email=email,
                 invited_by=invited_by,
                 token_hash=token_hash,
+                code_expires_at=now + INVITATION_CODE_LIFETIME,
                 expires_at=now + timedelta(
                     days=INVITATION_EXPIRY_DAYS
                 ),
@@ -131,16 +139,10 @@ def create_workspace_invitation(
                     recipient=recipient,
                 )
 
-            invitation_url = (
-                f"{settings.FRONTEND_URL.rstrip('/')}"
-                "/accept-invitation/"
-                f"?token={raw_token}"
-            )
-
             send_workspace_invitation_email(
                 email=email,
                 workspace_name=workspace.name,
-                invitation_url=invitation_url,
+                code=code,
                 invitation_id=invitation.pk,
                 token_hash=invitation.token_hash,
             )
@@ -167,11 +169,12 @@ def create_workspace_invitation(
 
 
 def accept_workspace_invitation(*, user, token=None, invitation_id=None):
-    lookup = (
-        {"token_hash": hash_invitation_token(token)}
-        if token is not None
-        else {"pk": invitation_id, "email__iexact": user.email.strip()}
-    )
+    lookup = {"pk": invitation_id, "email__iexact": user.email.strip()}
+    if token is not None:
+        if len(token) == 5 and token.isascii() and token.isdecimal():
+            lookup = {"token_hash": code_digest(user.email.strip().lower(), "invitation", token), "code_expires_at__gt": timezone.now()}
+        else:
+            lookup = {"token_hash": hash_invitation_token(token)}
     expired = False
 
     with transaction.atomic():
@@ -315,9 +318,8 @@ def resend_workspace_invitation(
             )
         })
 
-    raw_token = secrets.token_urlsafe(32)
-
-    invitation.token_hash = hash_invitation_token(raw_token)
+    code, invitation.token_hash = new_invitation_code(invitation.email)
+    invitation.code_expires_at = now + INVITATION_CODE_LIFETIME
     invitation.status = WorkspaceInvitation.Status.PENDING
     invitation.expires_at = now + timedelta(
         days=INVITATION_EXPIRY_DAYS,
@@ -327,21 +329,17 @@ def resend_workspace_invitation(
     invitation.save(
         update_fields=[
             "token_hash",
+            "code_expires_at",
             "status",
             "expires_at",
             "invited_by",
         ]
     )
 
-    invitation_url = (
-        f"{settings.FRONTEND_URL.rstrip('/')}/accept-invitation/"
-        f"?token={raw_token}"
-    )
-
     send_workspace_invitation_email(
         email=invitation.email,
         workspace_name=workspace.name,
-        invitation_url=invitation_url,
+        code=code,
         invitation_id=invitation.pk,
         token_hash=invitation.token_hash,
     )

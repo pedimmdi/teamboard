@@ -3,7 +3,9 @@
 
 import { useLocale } from "@/lib/preferences";
 import { localizeAccountMessage } from "@/lib/account-message";
-import { FormEvent, useState } from "react";
+import { FormEvent, Suspense, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import AccountCodeFlow from "@/components/auth/AccountCodeFlow";
 import Link from "next/link";
 
 import AuthShell from "@/components/auth/AuthShell";
@@ -13,8 +15,9 @@ import { confirmPasswordReset } from "@/lib/api";
 
 import styles from "./reset-password.module.css";
 
-export default function ResetPasswordPage() {
+function ResetPasswordContent() {
   const { locale, t } = useLocale();
+  const search = useSearchParams();
   const [password, setPassword] = useState("");
   const [passwordConfirm, setPasswordConfirm] = useState("");
   const [error, setError] = useState("");
@@ -80,6 +83,8 @@ export default function ResetPasswordPage() {
       setLoading(false);
     }
   }
+
+  if (!search.get("uid") || !search.get("token")) return <AccountCodeFlow mode="reset" />;
 
   return (
     <AuthShell>
@@ -163,4 +168,8 @@ export default function ResetPasswordPage() {
       )}
     </AuthShell>
   );
+}
+
+export default function ResetPasswordPage() {
+  return <Suspense fallback={null}><ResetPasswordContent /></Suspense>;
 }

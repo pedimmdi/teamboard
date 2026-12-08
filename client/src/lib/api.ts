@@ -1,5 +1,7 @@
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+
+export const googleSignInUrl = `${API_URL}/api/v1/accounts/google/start/`;
 const INITIAL_READ_TIMEOUT = 10_000;
 
 type ApiOptions = RequestInit & {
@@ -396,6 +398,13 @@ export function confirmPasswordReset(
   );
 }
 
+export function confirmAccountCode(mode: "verify" | "reset", email: string, code: string, password?: string, confirmation?: string) {
+  return apiFetch<{ detail: string }>(mode === "verify" ? "/api/v1/accounts/email/verify/" : "/api/v1/accounts/password/reset/confirm/", {
+    method: "POST",
+    body: JSON.stringify({ email, code, new_password: password, password_confirm: confirmation }),
+  });
+}
+
 export function verifyEmail(
   uid: string,
   token: string,
@@ -479,8 +488,8 @@ export function revokeOtherSessions(token: string) {
 
 
 export type UpdateProfileInput = {
-  first_name: string;
-  last_name: string;
+  first_name?: string;
+  last_name?: string;
   avatar?: File | null;
 };
 
@@ -491,8 +500,8 @@ export function updateCurrentUser(
   let body: string | FormData = JSON.stringify(data);
   if (data.avatar instanceof File) {
     body = new FormData();
-    body.set("first_name", data.first_name);
-    body.set("last_name", data.last_name);
+    if (data.first_name !== undefined) body.set("first_name", data.first_name);
+    if (data.last_name !== undefined) body.set("last_name", data.last_name);
     body.set("avatar", data.avatar);
   }
   return apiFetch<CurrentUser>("/api/v1/accounts/me/", {

@@ -1,4 +1,5 @@
 "use client";
+import { prepareProfileAvatar } from "@/lib/prepare-profile-avatar";
 
 import { useLocale } from "@/lib/preferences";
 import { localizeAccountMessage } from "@/lib/account-message";
@@ -33,6 +34,7 @@ function ProfileForm({
   const [avatar, setAvatar] = useState<File | null | undefined>();
   const [preview, setPreview] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const avatarUpload = useRef<{ file: File; prepared: Promise<File> } | null>(null);
 
   useEffect(() => {
     return () => {
@@ -70,7 +72,8 @@ function ProfileForm({
     const normalizedFirstName = firstName.trim();
     const normalizedLastName = lastName.trim();
 
-    if (!normalizedFirstName || !normalizedLastName) {
+    const namesChanged = normalizedFirstName !== user.first_name || normalizedLastName !== user.last_name;
+    if (namesChanged && (!normalizedFirstName || !normalizedLastName)) {
       setErrorMessage(t("First name and last name are required.", "نام و نام خانوادگی را وارد کنید."));
       return;
     }
@@ -78,10 +81,11 @@ function ProfileForm({
     setIsSaving(true);
 
     try {
+      const pending = avatarUpload.current;
+      const image = pending && pending.file === avatar ? await pending.prepared : avatar;
       const updatedUser = await updateCurrentUser(accessToken, {
-        first_name: normalizedFirstName,
-        last_name: normalizedLastName,
-        ...(avatar !== undefined ? { avatar } : {}),
+        ...(namesChanged ? { first_name: normalizedFirstName, last_name: normalizedLastName } : {}),
+        ...(image !== undefined ? { avatar: image } : {}),
       });
 
       updateUser(updatedUser);
@@ -158,6 +162,7 @@ function ProfileForm({
               setSuccessMessage("");
               setAvatar(file);
               setPreview(URL.createObjectURL(file));
+              avatarUpload.current = { file, prepared: prepareProfileAvatar(file) };
             }}
           />
           <button

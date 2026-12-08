@@ -108,7 +108,9 @@ services:
     environment: !override
       WEBSITE_API_URL: http://gateway:8081
       TEAMBOARD_STRICT_CSP: "1"
-      TEAMBOARD_MCP_PUBLIC_URL: ${TEAMBOARD_MCP_PUBLIC_URL:-}
+      TEAMBOARD_MCP_UI: ${TEAMBOARD_ENABLE_MCP:-0}
+      TEAMBOARD_MCP_PUBLIC_URL: ${TEAMBOARD_MCP_PUBLIC_URL:-https://${TEAMBOARD_SITE_ADDRESS}/mcp}
+      GOOGLE_OAUTH_CLIENT_ID: ${GOOGLE_OAUTH_CLIENT_ID:-}
     ports: !reset []
     networks: [edge]
     read_only: true

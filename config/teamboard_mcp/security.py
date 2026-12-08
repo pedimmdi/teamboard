@@ -12,10 +12,12 @@ from django.db import connection
 READ_SCOPE = "teamboard.read"
 WRITE_SCOPE = "teamboard.write"
 SENSITIVE_SCOPE = "teamboard.sensitive"
+OFFLINE_SCOPE = "offline_access"
 MCP_SCOPES = {
     READ_SCOPE: "Read TeamBoard records you can access",
     WRITE_SCOPE: "Create and edit TeamBoard records you can manage",
     SENSITIVE_SCOPE: "Request sensitive actions for manual approval in TeamBoard",
+    OFFLINE_SCOPE: "Keep the connection active between conversations",
 }
 REFRESH_IDLE_SECONDS = 8 * 60 * 60
 LOOPBACK_HOSTS = {"localhost", "127.0.0.1", "::1"}

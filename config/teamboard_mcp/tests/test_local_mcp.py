@@ -189,6 +189,7 @@ class LocalMcpFlowTests(TransactionTestCase):
                 self.assertFalse(response.has_header("Location"))
 
     def test_real_login_oauth_mcp_tenant_isolation_refresh_and_revocation(self):
+        self.authorize["scope"] = "teamboard.read offline_access"
         visible = Workspace.objects.create(name="Visible fixture")
         private = Workspace.objects.create(name="Private fixture")
         WorkspaceMembership.objects.create(
@@ -329,6 +330,7 @@ class LocalMcpFlowTests(TransactionTestCase):
         )
         self.assertEqual(renewed.status_code, 200, renewed.json().get("error"))
         self.assertNotEqual(renewed.json()["refresh_token"], access["refresh_token"])
+        self.assertIn("offline_access", renewed.json()["scope"].split())
         self.assertEqual(
             self.oauth_post(
                 {

@@ -1,6 +1,6 @@
 # Connecting TeamBoard to AI clients
 
-The steps below apply once the official TeamBoard HTTPS address is published. Verify the exact redirect URI in the platform before adding it to TeamBoard's OAuth callback policy. The local TeamBoard tests exercise OAuth, PKCE, scopes and revocation. Hosted compatibility is pending access to the official endpoint and eligible accounts.
+The official connection URL is `https://teamboardapp.ir/mcp` once the rollout enables discovery. Verify the exact redirect URI in the platform before adding it to TeamBoard's OAuth callback policy. The tests exercise OAuth, PKCE, scopes, refresh and revocation. Confirm the hosted flow separately in eligible ChatGPT and Claude accounts.
 
 | Client surface | Documented availability | Connection path | Current verification |
 | --- | --- | --- | --- |

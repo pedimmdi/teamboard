@@ -62,6 +62,22 @@ class Profile(AvatarCleanupMixin, models.Model):
         return self.user.email
 
 
+class EmailCode(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    purpose = models.CharField(max_length=16)
+    digest = models.CharField(max_length=64)
+    expires_at = models.DateTimeField()
+    attempts_left = models.PositiveSmallIntegerField(default=5)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["user", "purpose"], name="accounts_one_email_code_per_purpose")]
+
+
+class GoogleIdentity(models.Model):
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    subject = models.CharField(max_length=255, unique=True)
+
+
 class UserSession(models.Model):
     id = models.UUIDField(
         primary_key=True,

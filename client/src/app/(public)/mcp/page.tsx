@@ -6,7 +6,7 @@ import { getMcpPublicUrl, mcpPageCopy, mcpProviders } from "@/lib/mcp-public";
 import { publicMetadata, websitePath } from "@/lib/website";
 import styles from "../website.module.css";
 
-const localGuide = "https://github.com/pedimmdi/teamboard/blob/main/docs/mcp-local.md";
+const connectionGuide = "https://github.com/pedimmdi/teamboard/blob/main/docs/mcp-clients.md";
 
 export async function generateMetadata() {
   const locale = await getLocale();
@@ -17,7 +17,7 @@ export async function generateMetadata() {
 export default async function McpPage() {
   const locale = await getLocale();
   const copy = mcpPageCopy[locale];
-  const url = getMcpPublicUrl(process.env.TEAMBOARD_MCP_PUBLIC_URL);
+  const url = process.env.TEAMBOARD_MCP_UI === "1" ? getMcpPublicUrl(process.env.TEAMBOARD_MCP_PUBLIC_URL) : null;
   return (
     <article>
       <header className={styles.masthead}>
@@ -26,17 +26,16 @@ export default async function McpPage() {
           <p>{copy.lead}</p>
           <div className={styles.mcpActions}>
             <Link className={styles.primary} href="#setup">{copy.seeSetup}</Link>
-            <Link className={styles.secondary} href={localGuide}>{copy.developerGuide}</Link>
+            <Link className={styles.secondary} href={connectionGuide}>{copy.developerGuide}</Link>
           </div>
         </div>
       </header>
 
       <div className={styles.section}>
         <section className={styles.mcpCard} aria-labelledby="mcp-address">
-          <h2 id="mcp-address">{url ? copy.serverUrl : copy.preview}</h2>
-          <p>{url ? copy.endpointDescription : copy.previewDescription}</p>
+          <h2 id="mcp-address">{url ? copy.serverUrl : locale === "fa" ? "وضعیت اتصال" : "Connection status"}</h2>
+          <p>{url ? copy.endpointDescription : locale === "fa" ? "اتصال MCP در این استقرار هنوز فعال نشده است." : "MCP connections are awaiting activation on this deployment."}</p>
           {url && <McpUrlCopy url={url} labels={copy.copy} />}
-          <p>{copy.unverified}</p>
         </section>
 
         <section className={styles.mcpGroup} aria-labelledby="mcp-prompts">

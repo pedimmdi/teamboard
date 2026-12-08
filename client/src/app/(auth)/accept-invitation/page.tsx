@@ -15,6 +15,7 @@ import {
 import { useAuth } from "@/lib/auth";
 import { PreferencesControls } from "@/components/preferences-controls";
 import BrandWordmark from "@/components/ui/BrandWordmark";
+import CodeField from "@/components/auth/CodeField";
 import { clearInvitationReturn, saveInvitationReturn } from "@/lib/invitation-return";
 
 import styles from "./accept-invitation.module.css";
@@ -81,16 +82,17 @@ function InvitationContent() {
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [accountError, setAccountError] = useState<string | null>(null);
+  const [code, setCode] = useState("");
 
   const status: InvitationStatus = result
     ? "success"
-    : !invitationToken || error
+    : invitationToken && error
       ? "error"
       : "ready";
 
-  const returnPath = `/accept-invitation/?${new URLSearchParams({
+  const returnPath = invitationToken ? `/accept-invitation/?${new URLSearchParams({
     token: invitationToken,
-  }).toString()}`;
+  }).toString()}` : "/accept-invitation/";
 
   const loginPath = `/login?${new URLSearchParams({
     next: returnPath,
@@ -118,7 +120,7 @@ function InvitationContent() {
   }
 
   async function handleAccept() {
-    if (!accessToken || !invitationToken || isSubmitting || result) {
+    if (!accessToken || (!invitationToken && code.length !== 5) || isSubmitting || result) {
       return;
     }
 
@@ -128,7 +130,7 @@ function InvitationContent() {
     try {
       const response = await acceptWorkspaceInvitation(
         accessToken,
-        invitationToken,
+        invitationToken || code,
       );
 
       setResult(response);
@@ -239,10 +241,12 @@ function InvitationContent() {
                 </button>
               ) : isAuthenticated ? (
                 <>
+                  {!invitationToken && <CodeField label={t("Five-digit invitation code", "کد پنج‌رقمی دعوت")} value={code} onChange={setCode} />}
+                  {!invitationToken && error && <p role="alert" className={styles.errorMessage}>{localizeAccountMessage(locale, error, "کد دعوت معتبر نیست یا منقضی شده است.")}</p>}
                   <button
                     type="button"
                     className={styles.primaryButton}
-                    disabled={isSubmitting}
+                    disabled={isSubmitting || (!invitationToken && code.length !== 5)}
                     onClick={() => void handleAccept()}
                   >
                     {isSubmitting

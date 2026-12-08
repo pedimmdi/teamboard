@@ -1,10 +1,12 @@
 
 from datetime import timedelta
+from uuid import uuid4
 
 from django.contrib import admin
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
-from django.test import TestCase
+from django.core import mail
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -132,6 +134,8 @@ class WebsiteAdminTests(TestCase):
                 "subject": "Tampered Subject",
                 "message": "Tampered message.",
                 "status": ContactMessage.Status.REVIEWED,
+                "replies-TOTAL_FORMS": "0",
+                "replies-INITIAL_FORMS": "0",
                 "_save": "Save",
             },
         )
@@ -195,6 +199,27 @@ class WebsiteAdminTests(TestCase):
             self.contact.status,
             ContactMessage.Status.CLOSED,
         )
+
+    @override_settings(CONTACT_SUPPORT_FROM_EMAIL="support@example.com")
+    def test_admin_can_reply_and_see_delivery_history(self):
+        self.client.force_login(self.superuser)
+        url = self.contact_change_url()
+        fields = {
+            "status": ContactMessage.Status.REVIEWED,
+            "reply_body": "We resolved your request.",
+            "reply_id": str(uuid4()),
+            "replies-TOTAL_FORMS": "0",
+            "replies-INITIAL_FORMS": "0",
+            "_save": "Save",
+        }
+        with self.captureOnCommitCallbacks(execute=True):
+            self.assertEqual(self.client.post(url, fields).status_code, 302)
+            self.assertEqual(self.client.post(url, fields).status_code, 302)
+
+        reply = self.contact.replies.get()
+        self.assertEqual(reply.status, "sent")
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertContains(self.client.get(url), fields["reply_body"])
 
     def test_superuser_can_create_blog_draft(self):
         self.client.force_login(self.superuser)

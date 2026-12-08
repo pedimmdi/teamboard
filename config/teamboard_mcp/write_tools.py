@@ -114,10 +114,10 @@ def register_write_tools(server, annotations, actor):
     @server.tool(annotations=annotations)
     async def teamboard_create_task(
         workspace_slug: WorkspaceSlug, project_id: UUID, idempotency_key: UUID, title: Title,
-        assignee: UserId, description: Description = "", status: Task.Status = Task.Status.TODO,
-        priority: Task.Priority = Task.Priority.MEDIUM, due_date: Date | None = None,
+        assignee: UserId, due_date: Date | None, description: Description = "", status: Task.Status = Task.Status.TODO,
+        priority: Task.Priority = Task.Priority.MEDIUM,
     ) -> TaskWritten:
-        """Create a task with an exact eligible project member ID and a stable retry key."""
+        """Create a task only after the user supplies a title, an eligible assignee and a deadline or explicitly says no deadline. Ask about ambiguous names. Resolve exact workspace, project and member IDs before calling. Pass null only when no deadline was confirmed. Reuse the retry key."""
         def authorize(user):
             return get_task_project_access_or_404(workspace_slug=workspace_slug, project_id=project_id, user=user).project
 

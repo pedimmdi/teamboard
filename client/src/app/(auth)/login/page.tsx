@@ -9,6 +9,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import AuthShell from "@/components/auth/AuthShell";
+import GoogleSignIn, { readGoogleAiReturn } from "@/components/auth/GoogleSignIn";
 import PasswordField from "@/components/auth/PasswordField";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
@@ -36,7 +37,7 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (!isLoading && isAuthenticated) {
-      const ai = getAiConsentReturn(window.location.hash);
+      const ai = getAiConsentReturn(window.location.hash) ?? readGoogleAiReturn();
       if (ai) {
         window.location.replace(ai);
         return;
@@ -146,6 +147,9 @@ export default function LoginPage() {
           {t("Sign in", "ورود")}
         </Button>
       </form>
+
+      <GoogleSignIn />
+      <Link href="/verify-email">{t("Verify your email", "تأیید ایمیل")}</Link>
 
       <p className={styles.footer}>
         {t("Don't have an account?", "حساب کاربری ندارید؟")}{" "}

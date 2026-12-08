@@ -6,6 +6,7 @@ import { localizeAccountMessage } from "@/lib/account-message";
 import { useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import AccountCodeFlow from "@/components/auth/AccountCodeFlow";
 import { Suspense } from "react";
 
 import VerificationShell from "@/components/auth/VerificationShell";
@@ -69,6 +70,8 @@ function VerifyEmailContent() {
       setStatus("error");
     }
   }
+
+  if (missingParams) return <AccountCodeFlow mode="verify" />;
 
   return (
     <VerificationShell>

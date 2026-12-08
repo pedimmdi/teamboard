@@ -32,10 +32,7 @@ type McpPageCopy = {
   seeSetup: string;
   developerGuide: string;
   serverUrl: string;
-  preview: string;
-  previewDescription: string;
   endpointDescription: string;
-  unverified: string;
   copy: { action: string; success: string; failure: string };
   promptsTitle: string;
   promptsDescription: string;
@@ -64,10 +61,7 @@ export const mcpPageCopy = {
     seeSetup: "View connection guides",
     developerGuide: "Developer documentation",
     serverUrl: "MCP server URL",
-    preview: "Local preview",
-    previewDescription: "TeamBoard’s public MCP address has yet to be published. Developers can test the integration on their own computer using the local guide.",
     endpointDescription: "Use this address in your AI app’s custom connection settings. TeamBoard uses OAuth for authorization.",
-    unverified: "The integration is tested locally. Live compatibility with the hosted AI apps is still unverified.",
     copy: { action: "Copy URL", success: "Server URL copied.", failure: "Select and copy the URL manually." },
     promptsTitle: "What you can ask",
     promptsDescription: "Read accessible workspaces, projects, chats, calendars and reports. A separate write permission enables actions such as creating tasks and reminders.",
@@ -75,6 +69,7 @@ export const mcpPageCopy = {
       { question: "Show my overdue tasks in the Website workspace.", caption: "Tasks and deadlines", icon: "board" },
       { question: "Summarize the recent messages in the Backend project chat.", caption: "Project conversations", icon: "chat" },
       { question: "What are my five most recent unread notifications?", caption: "Your inbox", icon: "inbox" },
+      { question: "Create a task called Review landing page in Website for Ali, due Friday. Ask me if anything is ambiguous.", caption: "Create a task", icon: "board" },
     ],
     setupTitle: "Connect your AI app",
     setupDescription: "These steps describe the providers’ custom MCP settings. Setup requires a published TeamBoard endpoint and an eligible account.",
@@ -128,10 +123,7 @@ export const mcpPageCopy = {
     seeSetup: "مشاهدهٔ راهنمای اتصال",
     developerGuide: "مستندات توسعه‌دهندگان",
     serverUrl: "نشانی سرور MCP",
-    preview: "پیش‌نمایش محلی",
-    previewDescription: "نشانی عمومی MCP تیم‌برد هنوز منتشر نشده است. توسعه‌دهندگان می‌توانند اتصال را با راهنمای اجرای محلی روی رایانهٔ خود آزمایش کنند.",
     endpointDescription: "این نشانی را در تنظیمات اتصال سفارشی ابزار هوش مصنوعی وارد کنید. تیم‌برد دسترسی را با OAuth تأیید می‌کند.",
-    unverified: "اتصال در محیط محلی آزمایش شده است. سازگاری عملی با سرویس‌های آنلاین هوش مصنوعی هنوز تأیید نشده است.",
     copy: { action: "کپی نشانی", success: "نشانی سرور کپی شد.", failure: "نشانی را انتخاب کنید و دستی کپی کنید." },
     promptsTitle: "چه سؤال‌هایی می‌توانید بپرسید؟",
     promptsDescription: "فضاهای کاری، پروژه‌ها، گفتگوها، تقویم و گزارش‌های مجاز را بررسی کنید. با مجوز جداگانهٔ نوشتن می‌توانید کار و یادآور بسازید.",
@@ -139,6 +131,7 @@ export const mcpPageCopy = {
       { question: "کارهای عقب‌افتادهٔ من در فضای کاری وب‌سایت را نشان بده.", caption: "کارها و مهلت‌ها", icon: "board" },
       { question: "پیام‌های اخیر گفتگوی پروژهٔ بک‌اند را خلاصه کن.", caption: "گفتگوهای پروژه", icon: "chat" },
       { question: "پنج اعلان خوانده‌نشدهٔ آخر من چه هستند؟", caption: "صندوق اعلان‌ها", icon: "inbox" },
+      { question: "در پروژهٔ وب‌سایت، کار «بازبینی صفحهٔ خانه» را برای علی تا جمعه ثبت کن. اگر موردی مبهم است، از من بپرس.", caption: "ساخت کار", icon: "board" },
     ],
     setupTitle: "راهنمای اتصال به سرویس‌ها",
     setupDescription: "این مراحل تنظیمات اتصال سفارشی هر سرویس را توضیح می‌دهند. برای اتصال، نشانی عمومی تیم‌برد و حسابی با شرایط لازم نیاز است.",

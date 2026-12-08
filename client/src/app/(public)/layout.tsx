@@ -8,14 +8,14 @@ import { websiteCopy } from "@/lib/website-copy";
 import styles from "./website.module.css";
 
 const primaryLinks = ["about", "blog", "mcp", "contact"] as const;
-const footerLinks = [...primaryLinks, "privacy", "terms"] as const;
+const footerLinks = [...primaryLinks, "support", "privacy", "terms"] as const;
 
 export default async function PublicLayout({ children }: { children: React.ReactNode }) {
   const locale = await getLocale();
   const copy = websiteCopy[locale];
   const label = (page: (typeof footerLinks)[number]) => page === "mcp"
     ? "MCP"
-    : copy[page];
+    : page === "support" ? (locale === "fa" ? "حمایت" : "Support") : copy[page];
   const brand = (
     <Link href={websitePath("/", locale)} className={styles.brand}>
       <BrandWordmark locale={locale} />

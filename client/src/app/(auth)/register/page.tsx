@@ -7,6 +7,7 @@ import { FormEvent, useState } from "react";
 import Link from "next/link";
 
 import AuthShell from "@/components/auth/AuthShell";
+import GoogleSignIn from "@/components/auth/GoogleSignIn";
 import PasswordField from "@/components/auth/PasswordField";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
@@ -18,8 +19,8 @@ import {
   saveInvitationReturn,
 } from "@/lib/invitation-return";
 
-import VerificationShell from "@/components/auth/VerificationShell";
-import VerificationStatus from "@/components/auth/VerificationStatus";
+import AccountCodeFlow from "@/components/auth/AccountCodeFlow";
+
 
 import styles from "./register.module.css";
 
@@ -116,44 +117,7 @@ export default function RegisterPage() {
     }
   }
 
-  if (success) {
-    return (
-      <VerificationShell>
-        <VerificationStatus
-          tone="info"
-          title={t("Check your inbox", "صندوق ایمیل خود را بررسی کنید")}
-          description={
-            <>
-              {t("We've sent a verification link to", "پیوند تأیید را فرستادیم به")}{" "}
-              <strong><bdi>{email}</bdi></strong>.
-              <br />
-              {t("Open the link in your email to activate your account.", "پیوند داخل ایمیل را باز کنید تا حسابتان فعال شود.")}
-            </>
-          }
-        >
-          <Link
-            href={`/resend-verification?${new URLSearchParams({
-              email: email.trim(),
-            }).toString()}`}
-            className={styles.verificationButton}
-          >
-            {t("Resend verification email", "ارسال دوباره ایمیل تأیید")}
-          </Link>
-
-          <Link
-            href="/login"
-            className={styles.verificationLink}
-            onClick={() => {
-              const params = new URLSearchParams(window.location.search);
-              saveInvitationReturn(params.get("next"));
-            }}
-          >
-            {t("Already verified? Sign in", "ایمیل را تأیید کرده‌اید؟ وارد شوید")}
-          </Link>
-        </VerificationStatus>
-      </VerificationShell>
-    );
-  }
+  if (success) return <AccountCodeFlow mode="verify" initialEmail={email.trim()} />;
 
   return (
     <AuthShell>
@@ -228,6 +192,7 @@ export default function RegisterPage() {
           {t("Create account", "ایجاد حساب")}
         </Button>
       </form>
+      <GoogleSignIn />
 
       <p className={styles.footer}>
         {t("Already have an account?", "از قبل حساب کاربری دارید؟")}{" "}

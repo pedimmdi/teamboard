@@ -74,6 +74,7 @@ export default function AiConsentPage() {
   const review = current?.review;
   const writeAccess = review?.scopes.includes("teamboard.write");
   const sensitiveAccess = review?.scopes.includes("teamboard.sensitive");
+  const offlineAccess = review?.scopes.includes("offline_access");
 
   return (
     <AuthShell>
@@ -102,6 +103,7 @@ export default function AiConsentPage() {
                 <p>{t("Read records you can access in TeamBoard.", "مشاهدهٔ داده‌هایی که در تیم‌برد به آن‌ها دسترسی دارید.")}</p>
                 {writeAccess && <p>{t("Create and edit records you can manage in TeamBoard.", "ایجاد و ویرایش داده‌هایی که در تیم‌برد مجوز مدیریت آن‌ها را دارید.")}</p>}
                 {sensitiveAccess && <p>{t("Request actions that need your explicit approval in TeamBoard.", "درخواست عملیات حساسی که به تأیید صریح شما در تیم‌برد نیاز دارند.")}</p>}
+                {offlineAccess && <p>{t("Keep this connection available between conversations.", "حفظ اتصال بین گفتگوها.")}</p>}
               </dd>
             </dl>
             {decisionError && <p role="alert">{t("The request could not be completed. Check the AI client or start again.", "درخواست تکمیل نشد. برنامهٔ هوش مصنوعی را بررسی کنید یا دوباره شروع کنید.")}</p>}

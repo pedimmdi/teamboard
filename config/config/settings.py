@@ -227,6 +227,7 @@ REST_FRAMEWORK = {
         "email_resend": "5/min",
         "workspace_create": "5/hour",
         "workspace_invitation": "30/hour",
+        "invitation_accept": "5/hour",
         "project_create": "10/hour",
         "project_member_add": "60/hour",
         "avatar_upload": "10/hour",
@@ -265,6 +266,10 @@ DEFAULT_FROM_EMAIL = env(
     "DEFAULT_FROM_EMAIL",
     default="noreply@teamboard.local",
 )
+CONTACT_SUPPORT_FROM_EMAIL = env("CONTACT_SUPPORT_FROM_EMAIL", default="")
+CONTACT_NOTIFY_EMAIL = env("CONTACT_NOTIFY_EMAIL", default="")
+GOOGLE_OAUTH_CLIENT_ID = env("GOOGLE_OAUTH_CLIENT_ID", default="")
+GOOGLE_OAUTH_CLIENT_SECRET = env("GOOGLE_OAUTH_CLIENT_SECRET", default="")
 
 FRONTEND_URL = env(
     "FRONTEND_URL",

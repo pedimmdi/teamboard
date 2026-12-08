@@ -56,17 +56,17 @@ test("authentication screens retain Persian and dark mode on a narrow viewport",
   await page.unroute("**/api/v1/accounts/login/");
 
   await page.getByRole("link", { name: "گذرواژه را فراموش کرده‌اید؟" }).click();
-  await expect(page.getByRole("heading", { name: "گذرواژه‌تان را فراموش کرده‌اید؟" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "گذرواژه را بازنشانی کنید" })).toBeVisible();
   await page.reload();
   await expect(document).toHaveAttribute("dir", "rtl");
   await expect(document).toHaveAttribute("data-theme", "dark");
 
   for (const [route, heading] of [
     ["/register", "حساب کاربری بسازید"],
-    ["/resend-verification", "پیوند تأیید جدید بگیرید"],
-    ["/reset-password", "گذرواژه جدید تعیین کنید"],
-    ["/verify-email", "تأیید ایمیل انجام نشد"],
-    ["/accept-invitation", "امکان استفاده از این دعوت وجود ندارد"],
+    ["/resend-verification", "ایمیل‌تان را تأیید کنید"],
+    ["/reset-password", "گذرواژه را بازنشانی کنید"],
+    ["/verify-email", "ایمیل‌تان را تأیید کنید"],
+    ["/accept-invitation", "دعوت‌تان را بپذیرید"],
   ]) {
     await page.goto(route);
     await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();

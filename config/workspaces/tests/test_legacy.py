@@ -1,5 +1,4 @@
 from datetime import timedelta
-from urllib.parse import parse_qs, urlparse
 from unittest.mock import patch
 from django.contrib.auth import get_user_model
 from django.core import mail
@@ -923,14 +922,8 @@ class WorkspaceManagementAPITests(APITestCase):
             pk=create_response.data["id"],
         )
 
-        # The raw token is sent by email; the database stores only its hash.
-        email_body = mail.outbox[0].body
-        invitation_url = next(
-            line.strip()
-            for line in email_body.splitlines()
-            if "/accept-invitation/?" in line
-        )
-        raw_token = parse_qs(urlparse(invitation_url).query)["token"][0]
+        # The email carries the code and the database stores its keyed digest.
+        raw_token = next(line for line in mail.outbox[0].body.splitlines() if line.isdigit())
 
         self.authenticate(invitee)
         response = self.client.post(
@@ -966,12 +959,7 @@ class WorkspaceManagementAPITests(APITestCase):
             pk=create_response.data["id"],
         )
 
-        invitation_url = next(
-            line.strip()
-            for line in mail.outbox[0].body.splitlines()
-            if "/accept-invitation/?" in line
-        )
-        raw_token = parse_qs(urlparse(invitation_url).query)["token"][0]
+        raw_token = next(line for line in mail.outbox[0].body.splitlines() if line.isdigit())
 
         self.authenticate(invitee)
         response = self.client.post(
@@ -1005,12 +993,7 @@ class WorkspaceManagementAPITests(APITestCase):
             pk=create_response.data["id"],
         )
 
-        invitation_url = next(
-            line.strip()
-            for line in mail.outbox[0].body.splitlines()
-            if "/accept-invitation/?" in line
-        )
-        raw_token = parse_qs(urlparse(invitation_url).query)["token"][0]
+        raw_token = next(line for line in mail.outbox[0].body.splitlines() if line.isdigit())
 
         invitation.expires_at = timezone.now() - timedelta(minutes=1)
         invitation.save(update_fields=["expires_at"])

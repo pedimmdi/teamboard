@@ -1,0 +1,92 @@
+"use client";
+
+import { useEffect, useState, type FormEvent } from "react";
+import Link from "next/link";
+import { useLocale } from "@/lib/preferences";
+import { ApiError, confirmAccountCode, requestPasswordReset, resendVerificationEmail } from "@/lib/api";
+import { localizeAccountMessage } from "@/lib/account-message";
+import Button from "@/components/ui/Button";
+import Input from "@/components/ui/Input";
+import VerificationShell from "./VerificationShell";
+import VerificationStatus from "./VerificationStatus";
+import PasswordField from "./PasswordField";
+import CodeField from "./CodeField";
+import styles from "./account-code.module.css";
+
+export default function AccountCodeFlow({ mode, initialEmail = "" }: { mode: "verify" | "reset"; initialEmail?: string }) {
+  const { t, locale, formatNumber } = useLocale();
+  const verify = mode === "verify";
+  const [email, setEmail] = useState(initialEmail);
+  const [stage, setStage] = useState(initialEmail ? "code" : "email");
+  const [code, setCode] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmation, setConfirmation] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [until, setUntil] = useState(() => initialEmail ? Date.now() + 60_000 : 0);
+  const [remaining, setRemaining] = useState(initialEmail ? 60 : 0);
+
+  useEffect(() => {
+    if (!until) return;
+    const timer = window.setInterval(() => setRemaining(Math.max(0, Math.ceil((until - Date.now()) / 1000))), 1000);
+    return () => window.clearInterval(timer);
+  }, [until]);
+
+  async function submit(action: () => Promise<unknown>) {
+    setError("");
+    setBusy(true);
+    try { await action(); }
+    catch (failure) {
+      const field = failure instanceof ApiError ? Object.values(failure.errors ?? {})[0] : undefined;
+      setError((Array.isArray(field) ? field[0] : field) || (failure instanceof Error ? failure.message : ""));
+    } finally { setBusy(false); }
+  }
+
+  async function send() {
+    await (verify ? resendVerificationEmail(email.trim()) : requestPasswordReset(email.trim()));
+    setCode("");
+    setStage("code");
+    setRemaining(60);
+    setUntil(Date.now() + 60_000);
+  }
+
+  function onSubmit(event: FormEvent) {
+    event.preventDefault();
+    void submit(stage === "email" ? send : async () => {
+      await confirmAccountCode(mode, email.trim(), code, verify ? undefined : password, verify ? undefined : confirmation);
+      setStage("done");
+    });
+  }
+
+  if (stage === "done") return <VerificationShell><VerificationStatus tone="success"
+    title={verify ? t("Email verified", "ایمیل تأیید شد") : t("Password updated", "گذرواژه تغییر کرد")}
+    description={t("You can now sign in to TeamBoard.", "اکنون می‌توانید وارد تیم‌برد شوید.")}>
+    <Link href="/login">{t("Sign in", "ورود")}</Link></VerificationStatus></VerificationShell>;
+
+  return <VerificationShell><VerificationStatus tone="info"
+    title={verify ? t("Verify your email", "ایمیل‌تان را تأیید کنید") : t("Reset your password", "گذرواژه را بازنشانی کنید")}
+    description={stage === "email" ? t("Enter your email to request a five-digit code.", "ایمیل‌تان را وارد کنید تا کد پنج‌رقمی بگیرید.") : <>
+      {t("Enter the five-digit code sent to", "کد پنج‌رقمی ارسال‌شده به این نشانی را وارد کنید")}{" "}<bdi>{email}</bdi>.
+    </>}>
+    <form className={styles.flow} onSubmit={onSubmit}>
+      {stage === "email" ? <Input id="code-email" type="email" autoComplete="email" label={t("Email address", "نشانی ایمیل")} value={email} onChange={(event) => setEmail(event.target.value)} required /> : <>
+        <CodeField label={t("Five-digit code", "کد پنج‌رقمی")} value={code} onChange={setCode} />
+        {!verify && <>
+          <PasswordField id="new-password" name="new_password" label={t("New password", "گذرواژه جدید")} autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} required />
+          <PasswordField id="password-confirm" name="password_confirm" label={t("Confirm password", "تکرار گذرواژه")} autoComplete="new-password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} required />
+        </>}
+        <p className={styles.hint}>{t("Codes expire after 10 minutes. Check spam if needed.", "کد پس از ۱۰ دقیقه منقضی می‌شود. در صورت نیاز پوشهٔ هرزنامه را بررسی کنید.")}</p>
+      </>}
+      {error && <p className={styles.error} role="alert">{localizeAccountMessage(locale, error, "درخواست انجام نشد. دوباره تلاش کنید.")}</p>}
+      <Button type="submit" loading={busy} disabled={stage === "code" && code.length !== 5}>
+        {stage === "email" ? t("Send code", "ارسال کد") : verify ? t("Verify and continue", "تأیید و ادامه") : t("Reset password", "بازنشانی گذرواژه")}</Button>
+      <div className={styles.actions}>
+        <Link href="/login">{t("Back to sign in", "بازگشت به ورود")}</Link>
+        {stage === "code" && <Button type="button" disabled={busy || remaining > 0} onClick={() => void submit(send)}>
+          {remaining ? `${t("Resend in", "ارسال دوباره تا")} ${formatNumber(remaining)} ${t("s", "ثانیه")}` : t("Resend code", "ارسال دوبارهٔ کد")}
+        </Button>}
+        {stage === "code" && <Button type="button" disabled={busy} onClick={() => { setStage("email"); setError(""); }}>{t("Change email", "تغییر ایمیل")}</Button>}
+      </div>
+    </form>
+  </VerificationStatus></VerificationShell>;
+}

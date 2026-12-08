@@ -2,7 +2,8 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
-from accounts.models import UserSession
+from accounts.models import EmailCode, UserSession
+from accounts.email_codes import redeem_account_code
 from accounts.throttling import AccountRateThrottle, AvatarUploadThrottle
 from rest_framework import generics, permissions, status, serializers
 from rest_framework.response import Response
@@ -43,6 +44,7 @@ User = get_user_model()
 
 def invalidate_user_sessions(user):
     now = timezone.now()
+    EmailCode.objects.filter(user=user, purpose="password_reset").delete()
 
     UserSession.objects.filter(
         user=user,
@@ -345,11 +347,13 @@ class PasswordResetConfirmView(APIView):
         serializer = PasswordResetConfirmSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        user = serializer.validated_data["user"]
-
-        with transaction.atomic():
-            serializer.save()
-            invalidate_user_sessions(user)
+        data = serializer.validated_data
+        if "code" in data:
+            redeem_account_code(data["email"], data["code"], purpose="password_reset", password=data["new_password"])
+        else:
+            with transaction.atomic():
+                serializer.save()
+                invalidate_user_sessions(data["user"])
 
         return Response(
             {
@@ -391,7 +395,11 @@ class EmailVerificationView(APIView):
             data=request.data,
         )
         serializer.is_valid(raise_exception=True)
-        serializer.save()
+        data = serializer.validated_data
+        if "code" in data:
+            redeem_account_code(data["email"], data["code"], purpose="verification")
+        else:
+            serializer.save()
 
         return Response(
             {"detail": "Email address verified successfully."},

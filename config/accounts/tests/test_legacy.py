@@ -585,8 +585,8 @@ class PasswordResetAPITests(APITestCase):
             mail.outbox[0].to,
             [self.user.email],
         )
-        self.assertIn("uid=", mail.outbox[0].body)
-        self.assertIn("token=", mail.outbox[0].body)
+        self.assertRegex(mail.outbox[0].body, r"(?m)^[0-9]{5}$")
+        self.assertNotIn("https://", mail.outbox[0].body)
 
     def test_reset_request_does_not_reveal_unknown_email(self):
         existing_response = self.request_reset(self.user.email)
@@ -606,23 +606,13 @@ class PasswordResetAPITests(APITestCase):
         response = self.request_reset(self.user.email)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
-        email_body = mail.outbox[0].body
-        reset_link = email_body.splitlines()
-        reset_link = next(
-            line for line in reset_link if "uid=" in line
-        )
-
-        from urllib.parse import urlparse, parse_qs
-
-        query = parse_qs(urlparse(reset_link).query)
-        uid = query["uid"][0]
-        token = query["token"][0]
+        code = next(line for line in mail.outbox[0].body.splitlines() if line.isdigit())
 
         response = self.client.post(
             self.confirm_url,
             {
-                "uid": uid,
-                "token": token,
+                "email": self.user.email,
+                "code": code,
                 "new_password": "NewStrongPass!482",
                 "password_confirm": "NewStrongPass!482",
             },
@@ -642,21 +632,13 @@ class PasswordResetAPITests(APITestCase):
         response = self.request_reset(self.user.email)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
-        email_body = mail.outbox[0].body
-        reset_link = next(
-            line for line in email_body.splitlines()
-            if "uid=" in line
-        )
-
-        from urllib.parse import urlparse, parse_qs
-
-        query = parse_qs(urlparse(reset_link).query)
+        code = next(line for line in mail.outbox[0].body.splitlines() if line.isdigit())
 
         response = self.client.post(
             self.confirm_url,
             {
-                "uid": query["uid"][0],
-                "token": query["token"][0],
+                "email": self.user.email,
+                "code": code,
                 "new_password": "NewStrongPass!482",
                 "password_confirm": "DifferentStrongPass!731",
             },
@@ -676,21 +658,13 @@ class PasswordResetAPITests(APITestCase):
         response = self.request_reset(self.user.email)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
-        email_body = mail.outbox[0].body
-        reset_link = next(
-            line for line in email_body.splitlines()
-            if "uid=" in line
-        )
-
-        from urllib.parse import urlparse, parse_qs
-
-        query = parse_qs(urlparse(reset_link).query)
+        code = next(line for line in mail.outbox[0].body.splitlines() if line.isdigit())
 
         response = self.client.post(
             self.confirm_url,
             {
-                "uid": query["uid"][0],
-                "token": "invalid-token",
+                "email": self.user.email,
+                "code": "00001" if code == "00000" else "00000",
                 "new_password": "NewStrongPass!482",
                 "password_confirm": "NewStrongPass!482",
             },
@@ -705,16 +679,11 @@ class PasswordResetAPITests(APITestCase):
     def test_reset_token_cannot_be_reused(self):
         self.request_reset(self.user.email)
 
-        reset_link = next(
-            line
-            for line in mail.outbox[0].body.splitlines()
-            if "uid=" in line
-        )
-        query = parse_qs(urlparse(reset_link).query)
+        code = next(line for line in mail.outbox[0].body.splitlines() if line.isdigit())
 
         payload = {
-            "uid": query["uid"][0],
-            "token": query["token"][0],
+            "email": self.user.email,
+            "code": code,
             "new_password": "NewStrongPass!482",
             "password_confirm": "NewStrongPass!482",
         }
@@ -739,18 +708,13 @@ class PasswordResetAPITests(APITestCase):
     def test_reset_rejects_weak_password(self):
         self.request_reset(self.user.email)
 
-        reset_link = next(
-            line
-            for line in mail.outbox[0].body.splitlines()
-            if "uid=" in line
-        )
-        query = parse_qs(urlparse(reset_link).query)
+        code = next(line for line in mail.outbox[0].body.splitlines() if line.isdigit())
 
         response = self.client.post(
             self.confirm_url,
             {
-                "uid": query["uid"][0],
-                "token": query["token"][0],
+                "email": self.user.email,
+                "code": code,
                 "new_password": "123",
                 "password_confirm": "123",
             },
@@ -772,18 +736,13 @@ class PasswordResetAPITests(APITestCase):
 
         self.request_reset(self.user.email)
 
-        reset_link = next(
-            line
-            for line in mail.outbox[0].body.splitlines()
-            if "uid=" in line
-        )
-        query = parse_qs(urlparse(reset_link).query)
+        code = next(line for line in mail.outbox[0].body.splitlines() if line.isdigit())
 
         response = self.client.post(
             self.confirm_url,
             {
-                "uid": query["uid"][0],
-                "token": query["token"][0],
+                "email": self.user.email,
+                "code": code,
                 "new_password": "NewStrongPass!482",
                 "password_confirm": "NewStrongPass!482",
             },
@@ -984,7 +943,7 @@ class EmailVerificationTests(APITestCase):
         self.assertEqual(len(mail.outbox), 1)
         self.assertEqual(
             mail.outbox[0].subject,
-            "Verify your TeamBoard email address",
+            "TeamBoard email verification code",
         )
 
     def test_unverified_user_cannot_login(self):

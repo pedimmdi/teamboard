@@ -5,6 +5,18 @@ from django.db import models
 from django.db.models import Q
 
 
+class ContactReply(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    message = models.ForeignKey("ContactMessage", on_delete=models.CASCADE, related_name="replies")
+    body = models.TextField(max_length=10000)
+    created_at = models.DateTimeField(auto_now_add=True)
+    sent_at = models.DateTimeField(null=True, blank=True)
+    status = models.CharField(max_length=10, default="queued", choices=[
+        ("queued", "Queued"), ("retrying", "Retrying"), ("sent", "Sent"), ("failed", "Failed"),
+    ])
+    last_error = models.CharField(max_length=100, blank=True)
+
+
 class ContactMessage(models.Model):
     """
     A private contact submission from the public website.
