@@ -47,7 +47,22 @@ jobs:
           python -m pip install -r requirements-mcp.txt -r requirements-ci.txt
 
       - name: Validate backend production deployment
-        run: APP_ENV_FILE=.env.example docker compose --env-file .env.example -f docker-compose.yml -f docker-compose.production.yml config --quiet
+        shell: bash
+        run: |
+          APP_ENV_FILE=.env.example docker compose --env-file .env.example -f docker-compose.yml -f docker-compose.production.yml config --format json | python -c '
+          import json
+          import sys
+
+          compose = json.load(sys.stdin)
+          services = compose["services"]
+          networks = compose["networks"]
+          assert set(services["backend"]["networks"]) == {"api", "data", "outbound"}
+          assert networks["api"]["internal"] and networks["data"]["internal"]
+          assert not networks["outbound"].get("internal", False)
+          assert set(services["gateway"]["networks"]) == {"edge", "api"}
+          assert all(set(services[name]["networks"]) == {"data"} for name in ("db", "redis"))
+          assert {name for name, service in services.items() if service.get("ports")} == {"gateway"}
+          '
 
       - name: Build non-root backend image
         run: |

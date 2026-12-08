@@ -35,6 +35,8 @@ New verification and password-reset emails contain a five-digit code valid for 1
 
 Register a Google OAuth **Web application** with the exact callback `https://teamboardapp.ir/api/v1/accounts/google/callback/`. Set `GOOGLE_OAUTH_CLIENT_ID` and `GOOGLE_OAUTH_CLIENT_SECRET` in `.env.production`. Only the client ID is passed to the frontend. The application uses a browser-bound state, PKCE, a nonce and signed ID-token validation. Accounts created through Google are associated with Google's subject identifier. Verified active TeamBoard accounts using Gmail may connect to the same verified Google mailbox. Other existing password accounts keep their existing sign-in method. New verified accounts use Gmail or Google Workspace identities.
 
+The backend uses the existing `outbound` Docker network for the token exchange at `oauth2.googleapis.com` and the signing keys at `www.googleapis.com`. Allow DNS resolution and outbound HTTPS to both hosts if the server restricts egress. Caddy continues to reach the backend through the private `api` network, and PostgreSQL and Redis are available only on the private `data` network. Verify Google sign-in from the deployed site after applying the configuration.
+
 ## Upgrade, backup and rollback
 
 1. Back up PostgreSQL and all attachment volumes together before changing the version. Run `sh scripts/backup-production.sh /private/teamboard-backups` from the repository root. It stops services that can write, checks the database archive and file archive, writes checksums and restarts the stack. On a host that uses the font override, the script works with the already-created services and preserves the font mount.

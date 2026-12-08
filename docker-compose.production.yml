@@ -55,7 +55,7 @@ services:
     environment: *backend-env
     command: ["/usr/local/bin/teamboard-production"]
     ports: !reset []
-    networks: [api, data]
+    networks: [api, data, outbound]
     read_only: true
     tmpfs: ["/tmp:rw,noexec,nosuid,size=64m"]
     volumes: !override
