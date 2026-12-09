@@ -9,6 +9,7 @@ import {
   type CalendarEvent, type CalendarEventInput, type CalendarTimelineItem,
 } from "@/lib/api";
 import ProjectDialog from "@/app/dashboard/workspaces/[slug]/projects/project-dialog";
+import AccountDateInput from "@/components/ui/AccountDateInput";
 import { iranInstant, iranWallClock, IRAN_TIME_ZONE } from "@/lib/iran-time";
 import { useLocale } from "@/lib/preferences";
 import { shiftDay, toggleEventDates } from "./calendar-dates";
@@ -196,12 +197,12 @@ export default function EventDialog(props: Props) {
           }} /> {ui("All day")}</label>
           <div className={styles.dateFields}>
             <label>{allDay ? ui("First day (UTC)") : iranTime ? t("Starts at (Iran time)", "شروع (به وقت ایران)") : ui("Starts at (UTC)")}
-              <input key={`start-${allDay}`} required name="start" type={allDay ? "date" : "datetime-local"}
-                value={startInput} onChange={(e) => setDates([e.target.value, endInput])} />
+              <AccountDateInput key={`start-${allDay}`} required name="start" timed={!allDay}
+                value={startInput} onValueChange={(value) => setDates([value, endInput])} />
             </label>
             <label>{allDay ? ui("Last day (UTC)") : iranTime ? t("Ends at (Iran time)", "پایان (به وقت ایران)") : ui("Ends at (UTC)")}
-              <input key={`end-${allDay}`} required name="end" type={allDay ? "date" : "datetime-local"}
-                value={endInput} onChange={(e) => setDates([startInput, e.target.value])} />
+              <AccountDateInput key={`end-${allDay}`} required name="end" timed={!allDay}
+                value={endInput} onValueChange={(value) => setDates([startInput, value])} />
             </label>
           </div>
           <label>{ui("Description")}<textarea name="description" rows={3} maxLength={10000} defaultValue={event?.description} /></label>

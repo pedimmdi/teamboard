@@ -14,7 +14,7 @@ The official connection URL is `https://teamboardapp.ir/mcp`. TeamBoard uses exa
 1. In the web app, open Plugins and select **Add custom MCP server**. In a managed workspace, enable custom MCP access according to the administrator policy first.
 2. Enter the official TeamBoard MCP URL and select OAuth. Check the exact redirect URL shown for the connection. ChatGPT documents both a stable callback and callbacks unique to the connection.
 3. Start the connection and review the scopes on TeamBoard. Confirm that `teamboard_whoami` returns your own account and that a workspace outside your membership is unavailable.
-4. On an eligible write connection, create one disposable task and retry with the same key to verify that it exists only once. Revoke the connection in TeamBoard and verify that another request requires authorization.
+4. In a chat, type `@TeamBoard`, select the plugin and ask it to show your open tasks. Mention it again when a follow-up requires fresh data or another action. On a write connection, create one disposable task and retry with the same key to verify that it exists only once. Revoke the connection in TeamBoard and verify that another request requires authorization.
 
 [ChatGPT connection settings](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt) · [ChatGPT OAuth integration](https://developers.openai.com/plugins/build/auth)
 
@@ -40,7 +40,7 @@ ChatGPT can include an optional `ui_locales` parameter on `/oauth/authorize/`, f
 
 ### Gemini OAuth interoperability
 
-Set `TEAMBOARD_MCP_GEMINI_ENVIRONMENTS=production` in `.env.production`. For an isolated environment that needs Google's test or sandbox callbacks, list `production,test,sandbox` or the applicable subset. Each enabled host accepts `/r/<id>` and `/a/<id>` over HTTPS. A callback identifier is one path segment of 1–160 ASCII letters, digits, hyphens or underscores. A Gemini registration accepts up to six distinct callbacks. Exact allowlists for other providers retain their four-callback limit. Test and sandbox hosts require their own flags even if their URLs appear in the exact allowlist. [Deployment guide](deployment.md#mcp-and-licensed-persian-fonts) · [Google's callback patterns](https://developers.google.com/connected-apps/mcp/oauth#authorization-code-flow-simplified-version)
+Set `TEAMBOARD_MCP_GEMINI_ENVIRONMENTS=production` in `.env.production`. The official TeamBoard origin restricts Gemini to production callbacks. In an isolated deployment, explicitly enable the required environments. Each enabled host accepts `/r/<id>` and `/a/<id>` over HTTPS. A callback identifier is one path segment of 1–160 ASCII letters, digits, hyphens or underscores. A Gemini registration accepts up to six distinct callbacks. Exact allowlists for other providers retain their four-callback limit. [Deployment guide](deployment.md#mcp-and-licensed-persian-fonts) · [Google's callback patterns](https://developers.google.com/connected-apps/mcp/oauth#authorization-code-flow-simplified-version)
 
 | Area | TeamBoard behavior and production check |
 | --- | --- |

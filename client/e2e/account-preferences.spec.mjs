@@ -101,7 +101,7 @@ test("account and workspace navigation support both layouts in Persian dark mode
   }
   await page.goto("/dashboard/workspaces/reminders/calendar");
   const agenda = page.getByRole("region", { name: "برنامهٔ روز", exact: true });
-  await expect(agenda.getByLabel("نمایش زمان رویدادها")).toHaveValue("tehran");
+  await expect(agenda.getByLabel("نمایش زمان رویدادها")).toHaveCount(0);
   await expect(page.getByText("ساعت ایران", { exact: false })).toBeVisible();
   const calendarButton = page.getByRole("button", { name: "رویداد جدید", exact: true });
   await calendarButton.focus();

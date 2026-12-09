@@ -3,7 +3,8 @@
 import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { direction, LOCALE_COOKIE, publicLocale, regionalLocale, THEME_COOKIE, type Locale, type Theme } from "./locale";
-import { IRAN_TIME_ZONE } from "./iran-time";
+import { useAuth } from "./auth";
+import { formatAccountDate, type AccountTimeZone, type CalendarSystem } from "./account-dates";
 
 export type { Locale, Theme } from "./locale";
 
@@ -57,21 +58,21 @@ export function PreferencesProvider({
 
 export function useLocale() {
   const { locale } = useContext(PreferencesContext);
+  const { user } = useAuth();
+  const calendar: CalendarSystem = user?.calendar_system ?? "gregory";
+  const timeZone: AccountTimeZone = user?.time_zone ?? "UTC";
   return useMemo(() => {
     const region = regionalLocale(locale);
     return {
       locale,
+      calendar,
+      timeZone,
       t: (english: string, persian: string) => locale === "fa" ? persian : english,
-      formatDate: (value: string | number | Date, options?: Intl.DateTimeFormatOptions) => {
-        const date = value instanceof Date ? value : new Date(value);
-        return Number.isNaN(date.getTime()) ? "—" : new Intl.DateTimeFormat(region, {
-          timeZone: /^\d{4}-\d{2}-\d{2}$/.test(String(value)) ? "UTC" : locale === "fa" ? IRAN_TIME_ZONE : undefined,
-          ...options,
-        }).format(date);
-      },
+      formatDate: (value: string | number | Date, options?: Intl.DateTimeFormatOptions) =>
+        formatAccountDate(value, locale, calendar, timeZone, options),
       formatNumber: (value: number, options?: Intl.NumberFormatOptions) => new Intl.NumberFormat(region, options).format(value),
     };
-  }, [locale]);
+  }, [locale, calendar, timeZone]);
 }
 
 export function usePreferences() {

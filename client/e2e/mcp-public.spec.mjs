@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("public MCP guides have bilingual SEO, usable FAQ, and no invented server URL", async ({ page, baseURL }) => {
+test("public MCP guide explains ChatGPT setup and task approval in both languages", async ({ page, baseURL }) => {
   const response = await page.goto("/mcp");
   expect(response.status()).toBe(200);
   await expect(page.getByRole("heading", { name: "AI integrations with MCP" })).toBeVisible();
@@ -11,6 +11,12 @@ test("public MCP guides have bilingual SEO, usable FAQ, and no invented server U
   await expect(page.getByRole("button", { name: "Copy URL" })).toHaveCount(0);
   await expect(page.locator("link[rel=canonical]")).toHaveAttribute("href", /\/mcp$/);
   await expect(page.locator('link[hreflang="fa"]')).toHaveAttribute("href", /\/fa\/mcp$/);
+  await expect(page.getByRole("heading", { name: "Approve task deletion" })).toBeVisible();
+  await expect(page.getByText(/Add custom MCP server/)).toBeVisible();
+  await expect(page.getByText("https://teamboardapp.ir/mcp", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Use @TeamBoard in a chat" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Open ChatGPT Plugins" })).toHaveAttribute("href", "https://chatgpt.com/plugins");
+  await expect(page.locator("main")).not.toContainText(/Gemini|Claude|Local MCP|Frequently asked/i);
 
   await page.setViewportSize({ width: 360, height: 800 });
   await page.context().addCookies([{ name: "teamboard-theme", value: "dark", url: baseURL }]);
@@ -19,11 +25,9 @@ test("public MCP guides have bilingual SEO, usable FAQ, and no invented server U
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await expect(page.getByRole("heading", { name: "اتصال به هوش مصنوعی با MCP" })).toBeVisible();
   await expect(page.locator("link[rel=canonical]")).toHaveAttribute("href", /\/fa\/mcp$/);
-  await expect(page.getByRole("heading", { name: "Gemini Apps" })).toBeVisible();
-  const faq = page.locator("summary").first();
-  await faq.focus();
-  await expect(faq).toBeFocused();
-  await page.keyboard.press("Enter");
-  await expect(page.locator("details[open]")).toHaveCount(1);
+  await expect(page.getByRole("heading", { name: "اتصال به ChatGPT" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "حذف کار با تأیید" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "استفاده از @TeamBoard در گفتگو" })).toBeVisible();
+  await expect(page.locator("main")).not.toContainText(/Gemini|Claude|سؤالات متداول/);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });

@@ -833,6 +833,26 @@ class ProfileAndPasswordAPITests(APITestCase):
         self.user.refresh_from_db()
         self.assertEqual(self.user.email, original_email)
 
+    def test_date_preferences_are_validated_and_shared_across_sessions(self):
+        url = reverse("accounts_api_v1:me")
+        defaults = self.client.get(url, HTTP_ACCEPT_LANGUAGE="fa").data
+        self.assertEqual((defaults["calendar_system"], defaults["time_zone"]), ("gregory", "UTC"))
+
+        preferences = {"calendar_system": "persian", "time_zone": "Asia/Tehran"}
+        self.assertEqual(self.client.patch(url, preferences, format="json").status_code, 200)
+
+        other_device = type(self.client)()
+        other_device.force_authenticate(user=User.objects.get(pk=self.user.pk))
+        response = other_device.get(url)
+        self.assertEqual({field: response.data[field] for field in preferences}, preferences)
+
+        invalid = other_device.patch(url, {"calendar_system": "invalid", "time_zone": "Invalid/Zone"}, format="json")
+        self.assertEqual(invalid.status_code, 400)
+        self.assertEqual(set(invalid.data), set(preferences))
+        other_device.force_authenticate(user=User.objects.create_user(email="other-profile@example.com"))
+        other = other_device.get(url).data
+        self.assertEqual((other["calendar_system"], other["time_zone"]), ("gregory", "UTC"))
+
     def test_password_change_rejects_wrong_current_password(self):
         response = self.client.post(
             reverse("accounts_api_v1:password_change"),

@@ -1,3 +1,5 @@
+import type { AccountTimeZone, CalendarSystem } from "./account-dates";
+
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
@@ -26,6 +28,8 @@ export type CurrentUser = {
   avatar: string | null;
   date_joined: string;
   is_email_verified: boolean;
+  calendar_system: CalendarSystem;
+  time_zone: AccountTimeZone;
 };
 
 export type ApiValidationErrors = Record<
@@ -491,6 +495,8 @@ export type UpdateProfileInput = {
   first_name?: string;
   last_name?: string;
   avatar?: File | null;
+  calendar_system?: CalendarSystem;
+  time_zone?: AccountTimeZone;
 };
 
 export function updateCurrentUser(
@@ -502,6 +508,8 @@ export function updateCurrentUser(
     body = new FormData();
     if (data.first_name !== undefined) body.set("first_name", data.first_name);
     if (data.last_name !== undefined) body.set("last_name", data.last_name);
+    if (data.calendar_system !== undefined) body.set("calendar_system", data.calendar_system);
+    if (data.time_zone !== undefined) body.set("time_zone", data.time_zone);
     body.set("avatar", data.avatar);
   }
   return apiFetch<CurrentUser>("/api/v1/accounts/me/", {

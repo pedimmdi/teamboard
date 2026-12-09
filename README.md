@@ -15,8 +15,8 @@ See the [MCP guide](docs/mcp-local.md) for the optional integration, its read an
 - **Plan projects** on a Kanban board or list. Search and filter tasks, assign teammates, track priorities and due dates, comment with mentions and attachments, and set private reminders.
 - **Review the workspace dashboard** for today's tasks, overdue work, upcoming deadlines and follow-up. The browser remembers your last accessible workspace.
 - **Coordinate with calendars, chats and reports.** Browse month, week and day views, use direct or project conversations with unread counts, and export filtered reports to CSV.
-- **Connect an MCP client** with OAuth and explicit sharing scopes. Review and revoke active connections in dashboard security settings. See [client compatibility](docs/mcp-clients.md).
-- **Choose English or Persian and light or dark mode.** The first visit uses English light. Persian uses right-to-left layouts and a Saturday-start Solar Hijri calendar. Calendar times can be displayed in UTC, the browser's timezone, or Iran time. Persian defaults to Iran time and shows the Tehran clock. Timed events retain their UTC instant, and due dates and all-day events retain their civil date.
+- **Connect ChatGPT** through Plugins using TeamBoard's public MCP URL and OAuth. Mention `@TeamBoard` to read or manage work within your account permissions. Review and revoke active connections in dashboard security settings. [Connection guide](https://teamboardapp.ir/mcp) · [Technical client compatibility](docs/mcp-clients.md)
+- **Choose English or Persian and light or dark mode.** The first visit uses English light. In **Profile → Date and time**, choose Gregorian or Solar Hijri and UTC or Iran time (`Asia/Tehran`). The default is Gregorian and UTC in both languages. Your account keeps these preferences across devices. Timed events retain their UTC instant, and due dates and all-day events retain their civil date.
 
 ## Screenshots
 
@@ -80,7 +80,7 @@ The installer verifies all 11 faces and creates `client/public/fonts/iransansx/f
 
 In Django Admin, open **Website → Blog posts**. Use **English content** for the original title, excerpt and Markdown body and **Persian translation** for Persian copy. A Persian title and body make the translation visible on a published article. Give it a Persian excerpt for the blog listing. The translation uses the same slug under `/fa/blog/`. English-only posts retain their English canonical URL and show a localized fallback notice on direct Persian article links.
 
-Public pages render on the server with language alternates, canonical links and structured metadata. Protected pages send crawler exclusion headers. Only credential-free public API reads are reused on the frontend. Lists and policy data live for 60 seconds and article details for 30 seconds, with bounded per-process storage. The sitemap serves a complete fresh snapshot for five minutes, uses the last good snapshot for up to one hour during an outage, and can always serve the static public URLs. The contact form and privacy page read the retention policy from Django; actual cleanup uses the same setting. See [performance measurements](docs/performance.md).
+Public pages render on the server with language alternates, canonical links and structured metadata. Protected pages send crawler exclusion headers. Only credential-free public API reads are reused on the frontend. Lists and policy data live for 60 seconds and article details for 30 seconds, with bounded per-process storage. The sitemap serves a complete fresh snapshot for five minutes, uses the last good snapshot for up to one hour during an outage, and can always serve the static public URLs. Contact uses the verified account for signed-in senders and asks guests for their name and email. The contact form and privacy page read the retention policy from Django, which also controls cleanup. [Performance measurements](docs/performance.md)
 
 ## API and permissions
 
@@ -163,7 +163,7 @@ The application is distributed under the [MIT License](LICENSE). Bundled open fo
 
 ## معرفی فارسی
 
-تیم‌برد ابزار رایگان و متن‌باز مدیریت کار تیمی است. در [نسخهٔ آنلاین](https://teamboardapp.ir) می‌توانید پروژه و تسک بسازید، گفتگو و فایل خصوصی داشته باشید، کارها را در تقویم ببینید و از گزارش‌ها و یادآوری‌ها استفاده کنید. رابط فارسی راست‌چین، تقویم شمسی و تم روشن و تیره دارد. [راهنمای اتصال به هوش مصنوعی](https://teamboardapp.ir/fa/mcp) وضعیت اتصال MCP را نشان می‌دهد.
+تیم‌برد ابزار رایگان و متن‌باز مدیریت کار تیمی است. در نسخهٔ آنلاین می‌توانید پروژه و کار بسازید، گفتگو و فایل خصوصی داشته باشید و از تقویم، گزارش‌ها و یادآورها استفاده کنید. رابط فارسی راست‌چین است و هر دو زبان تم روشن و تیره دارند. در **نمایه ← تاریخ و ساعت** می‌توانید تقویم میلادی یا شمسی و منطقهٔ زمانی UTC یا ایران را انتخاب کنید. پیش‌فرض هر دو زبان تقویم میلادی و UTC است و تنظیمات در حساب شما برای همهٔ دستگاه‌ها ذخیره می‌شوند. فرم تماس برای کاربران واردشده نام و ایمیل را از حساب می‌گیرد. راهنمای MCP مراحل اتصال به ChatGPT و استفاده از `@TeamBoard` را توضیح می‌دهد. [نسخهٔ آنلاین](https://teamboardapp.ir/fa) · [راهنمای MCP](https://teamboardapp.ir/fa/mcp)
 
 [تصاویر محصول](#screenshots) نمای داشبورد انگلیسی و برد فارسی را نشان می‌دهند.
 

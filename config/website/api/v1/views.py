@@ -49,7 +49,6 @@ class ContactMessageSubmitView(generics.GenericAPIView):
     serializer_class = ContactMessageSubmitSerializer
 
     permission_classes = [permissions.AllowAny]
-    authentication_classes = []
 
     parser_classes = [LimitedContactJSONParser]
 
@@ -63,18 +62,18 @@ class ContactMessageSubmitView(generics.GenericAPIView):
         operation_id="website_contact_submit",
         summary="Submit a public contact message",
         description=(
-            "Accept a contact message from a visitor. "
-            "Authentication is not required. "
+            "Guests provide a name and email. With a valid account access token, "
+            "the server derives both fields from the account. "
             "Submitted messages are private and cannot "
             "be retrieved through this endpoint."
         ),
-        auth=[],
         request=ContactMessageSubmitSerializer,
         responses={
             201: ContactMessageSubmitResponseSerializer,
             400: OpenApiResponse(
                 description="Invalid contact form data."
             ),
+            401: OpenApiResponse(description="The supplied access token is invalid."),
             413: OpenApiResponse(
                 description="Contact JSON payload exceeds 32 KB."
             ),

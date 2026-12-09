@@ -183,6 +183,12 @@ class SessionRefreshTokenSerializer(TokenRefreshSerializer):
 
 
 class CurrentUserSerializer(serializers.ModelSerializer):
+    calendar_system = serializers.ChoiceField(
+        source="profile.calendar_system", choices=Profile.CalendarSystem.choices, required=False,
+    )
+    time_zone = serializers.ChoiceField(
+        source="profile.time_zone", choices=Profile.TimeZone.choices, required=False,
+    )
     avatar = serializers.ImageField(
         source="profile.avatar",
         required=False,
@@ -212,6 +218,8 @@ class CurrentUserSerializer(serializers.ModelSerializer):
             "avatar",
             "date_joined",
             "is_email_verified",
+            "calendar_system",
+            "time_zone",
         )
         read_only_fields = ("id", "email", "date_joined", "is_email_verified")
 

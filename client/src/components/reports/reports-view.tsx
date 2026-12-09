@@ -9,6 +9,8 @@ import {
   type ReportRanking, type ReportWorkload,
 } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import AccountDateInput from "@/components/ui/AccountDateInput";
+import { iranCivilDay, IRAN_TIME_ZONE } from "@/lib/iran-time";
 import { reportDateRange, validateReportDates } from "./report-utils";
 import ReportIcon from "./report-icon";
 import styles from "./reports.module.css";
@@ -21,12 +23,13 @@ function errorMessage(error: unknown) {
 }
 
 export default function ReportsView({ slug, projectId, workspaceRole }: { slug: string; projectId?: string; workspaceRole: string | null }) {
-  const { ui, formatDate, formatNumber } = useWorkspaceLocale();
+  const { ui, formatDate, formatNumber, timeZone } = useWorkspaceLocale();
   const { accessToken } = useAuth();
   const [members, setMembers] = useState<{ slug: string; rows: { user_id: number; user_email: string }[] }>();
   const [memberError, setMemberError] = useState(false);
   const [memberRevision, setMemberRevision] = useState(0);
-  const [filters, setFilters] = useState<ReportFilters>(() => reportDateRange(30));
+  const range = (days: number) => reportDateRange(days, timeZone === IRAN_TIME_ZONE ? iranCivilDay(new Date()) : undefined);
+  const [filters, setFilters] = useState<ReportFilters>(() => range(30));
   const [granularity, setGranularity] = useState("day");
   const [ordering, setOrdering] = useState("-completed_tasks");
   const [page, setPage] = useState(1);
@@ -113,9 +116,7 @@ export default function ReportsView({ slug, projectId, workspaceRole }: { slug: 
   const totals = (rows: ReportHistory["results"], field: "created" | "completed") => rows.reduce((sum, row) => sum + row[field], 0);
   const [selectedBucket, setSelectedBucket] = useState<string | null>(null);
   const activeBucket = data?.history.results.find((row) => row.date === selectedBucket);
-  const formatDay = (day: string) => new Intl.DateTimeFormat("en", {
-    month: "short", day: "numeric", timeZone: "UTC",
-  }).format(new Date(day + "T00:00:00Z"));
+  const formatDay = (day: string) => formatDate(day, { month: "short", day: "numeric" });
   const percent = (value: number) => formatNumber(value / 100, { style: "percent", maximumFractionDigits: 2 });
   const maximum = Math.max(1, ...(data?.history.results.flatMap((row) => [row.created, row.completed]) ?? []));
   return (
@@ -129,13 +130,13 @@ export default function ReportsView({ slug, projectId, workspaceRole }: { slug: 
       <section className={styles.panel} aria-label={ui("Report filters")}>
         <div className={styles.presets} role="group" aria-label={ui("Date presets")}>
           {[7, 30, 90].map((days) => <button key={days} onClick={() => {
-            setFilters((current) => ({ ...current, ...reportDateRange(days) }));
+            setFilters((current) => ({ ...current, ...range(days) }));
             setPage(1); setFormError("");
           }}>{ui("Last {0} days", days)}</button>)}
         </div>
         <form key={JSON.stringify(filters)} className={styles.filters} onSubmit={apply}>
-          <label>{ui("Start date")}<input name="start" type="date" required defaultValue={filters.start_date} /></label>
-          <label>{ui("End date")}<input name="end" type="date" required defaultValue={filters.end_date} /></label>
+          <label>{ui("Start date")}<AccountDateInput name="start" required defaultValue={filters.start_date} /></label>
+          <label>{ui("End date")}<AccountDateInput name="end" required defaultValue={filters.end_date} /></label>
           <label>{ui("Assignee")}<select name="assignee" defaultValue={filters.assignee ?? ""}>
             <option value="">{ui("Anyone")}</option><option value="me">{ui("Me")}</option>
             {memberOptions.map((member) => <option key={member.user_id} value={member.user_id}>{member.user_email}</option>)}
@@ -159,7 +160,7 @@ export default function ReportsView({ slug, projectId, workspaceRole }: { slug: 
         </div>
       ) : data && <>
         <section aria-label={ui("Current overview")}>
-          <h3>{ui("Current overview")} <small>{ui("All dates · as of")} {formatDate(data.overview.as_of, { dateStyle: "medium", timeZone: "UTC" })}</small></h3>
+          <h3>{ui("Current overview")} <small>{ui("All dates · as of")} {formatDate(data.overview.as_of, { dateStyle: "medium" })}</small></h3>
           <div className={styles.metrics}>
             {(["total_tasks", "active_tasks", "completed_tasks", "overdue_tasks", "completion_rate"] as const).map((field) =>
               <article key={field}><span>{ui(field.replaceAll("_", " "))}</span><strong>{field === "completion_rate" ? percent(data.overview.summary[field]) : formatNumber(data.overview.summary[field])}</strong></article>)}
@@ -183,7 +184,7 @@ export default function ReportsView({ slug, projectId, workspaceRole }: { slug: 
               <option value="day">{ui("Day")}</option><option value="week">{ui("Week")}</option>
             </select></label>
           </div>
-          <p className={styles.hint}>{ui("Completion tracking since")} {data.history.completion_tracking_since ? formatDate(data.history.completion_tracking_since, { dateStyle: "medium", timeZone: "UTC" }) : ui("not available")}. {ui("Reopened tasks can contribute another completion. Partial weeks show only days inside the selected range.")}</p>
+          <p className={styles.hint}>{ui("Completion tracking since")} {data.history.completion_tracking_since ? formatDate(data.history.completion_tracking_since, { dateStyle: "medium" }) : ui("not available")}. {ui("Reopened tasks can contribute another completion. Partial weeks show only days inside the selected range.")}</p>
           <div className={styles.comparison}>
             {(["created", "completed"] as const).map((field) => <p key={field}><strong>{formatNumber(totals(data.history.results, field))}</strong> {ui(field)}
               <span>{ui("Previous period")} {formatNumber(totals(data.history.previous_results, field))}</span></p>)}

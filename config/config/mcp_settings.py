@@ -34,6 +34,8 @@ if not isinstance(MCP_CLIENT_CALLBACKS, dict) or not all(
 MCP_GEMINI_ENVIRONMENTS = frozenset(base.env.list("TEAMBOARD_MCP_GEMINI_ENVIRONMENTS", default=[]))
 if not MCP_GEMINI_ENVIRONMENTS.issubset(GEMINI_CALLBACK_HOSTS.values()):
     raise ImproperlyConfigured("TEAMBOARD_MCP_GEMINI_ENVIRONMENTS accepts production, test and sandbox.")
+if "https://teamboardapp.ir" in {MCP_LOCAL_ISSUER, MCP_LOCAL_FRONTEND_ORIGIN}:
+    MCP_GEMINI_ENVIRONMENTS &= {"production"}
 
 MCP_LOCAL_RESOURCE = MCP_LOCAL_ISSUER + "/mcp"
 MCP_LOOPBACK_ONLY = False

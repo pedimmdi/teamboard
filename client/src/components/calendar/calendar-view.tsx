@@ -27,12 +27,10 @@ export default function CalendarView({ slug, projectId, canCreateEvent = false, 
   canEditEvent?: boolean;
   canDeleteEvent?: boolean;
 }) {
-  const { ui, locale, formatDate, formatNumber } = useWorkspaceLocale();
+  const { ui, calendar, timeZone, formatDate, formatNumber } = useWorkspaceLocale();
   const { t } = useLocale();
   const { accessToken } = useAuth();
-  const [preferredTimeZone, setPreferredTimeZone] = useState<"utc" | "local" | "tehran" | null>(null);
-  const timeZone = preferredTimeZone ?? (locale === "fa" ? "tehran" : "utc");
-  const iranTime = timeZone === "tehran";
+  const iranTime = timeZone === IRAN_TIME_ZONE;
   const [view, setView] = useState<"month" | "week" | "day">("month");
   const [selectedDate, setSelected] = useState<Date | null>(null);
   const currentDay = today(iranTime);
@@ -41,8 +39,7 @@ export default function CalendarView({ slug, projectId, canCreateEvent = false, 
   const [revision, setRevision] = useState(0);
   const [dialog, setDialog] = useState<CalendarTimelineItem | "new" | null>(null);
   const [result, setResult] = useState<{ key: string; items?: CalendarTimelineItem[]; error?: string }>();
-  const calendar = locale === "fa" ? "persian" : "gregory";
-  const firstWeekday = locale === "fa" ? 6 : 1;
+  const firstWeekday = calendar === "persian" ? 6 : 1;
   const firstOfMonth = monthStart(selected, calendar);
   const lastOfMonth = adjacentMonth(selected, 1, calendar);
   const firstOfWeek = weekStart(selected, firstWeekday);
@@ -148,13 +145,6 @@ export default function CalendarView({ slug, projectId, canCreateEvent = false, 
       <section className={styles.agenda} aria-label={ui("Day agenda")}>
         <div className={styles.agendaHeader}>
           <h3>{dayLabel(selected)}</h3>
-          <label className={styles.filter}>{ui("Event times")}
-            <select value={timeZone} onChange={(event) => setPreferredTimeZone(event.target.value as typeof timeZone)}>
-              <option value="utc">UTC</option>
-              <option value="local">{ui("Local time")}</option>
-              <option value="tehran">{t("Iran time", "وقت ایران")}</option>
-            </select>
-          </label>
         </div>
         {current?.items && (() => {
           const dayItems = itemsForDay(items, selected, iranTime);
@@ -168,10 +158,7 @@ export default function CalendarView({ slug, projectId, canCreateEvent = false, 
               ) : (
                 <button onClick={() => setDialog(item)}>{item.title}</button>
               )}
-              <time dateTime={item.starts_at}>{item.all_day ? ui("All day") : formatDate(item.starts_at, {
-                timeStyle: "short",
-                timeZone: iranTime ? IRAN_TIME_ZONE : timeZone === "local" ? Intl.DateTimeFormat().resolvedOptions().timeZone : "UTC",
-              })}</time>
+              <time dateTime={item.starts_at}>{item.all_day ? ui("All day") : formatDate(item.starts_at, { timeStyle: "short" })}</time>
             </li>
           ))}</ul> : <p>{ui("No items for this day.")}</p>;
         })()}

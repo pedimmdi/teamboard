@@ -54,3 +54,6 @@ class ContactSubmissionThrottle(ScopedRateThrottle):
 
     def get_ident(self, request):
         return request.META.get("REMOTE_ADDR") or "unknown"
+
+    def get_cache_key(self, request, view):
+        return self.cache_format % {"scope": self.scope, "ident": self.get_ident(request)}

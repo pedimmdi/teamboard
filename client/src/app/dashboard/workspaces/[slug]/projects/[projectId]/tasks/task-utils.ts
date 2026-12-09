@@ -1,4 +1,3 @@
-import { regionalLocale, type Locale } from "@/lib/locale";
 import type {
   Task,
   TaskInput,
@@ -165,14 +164,6 @@ export function overdueDays(
     0,
     Math.floor((start - Date.parse(`${dueDate}T00:00:00Z`)) / 86400000),
   );
-}
-export function taskDate(value: string, withYear = false, locale: Locale = "en") {
-  return new Intl.DateTimeFormat(regionalLocale(locale), {
-    month: "short",
-    day: "2-digit",
-    ...(withYear ? { year: "numeric" } : {}),
-    timeZone: "UTC",
-  }).format(new Date(`${value}T00:00:00Z`));
 }
 export function taskInput(task?: Task, status: TaskStatus = "todo"): TaskInput {
   return task

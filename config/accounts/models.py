@@ -38,6 +38,14 @@ class User(AbstractBaseUser, PermissionsMixin):
 
 
 class Profile(AvatarCleanupMixin, models.Model):
+    class CalendarSystem(models.TextChoices):
+        GREGORIAN = "gregory", "Gregorian"
+        PERSIAN = "persian", "Solar Hijri"
+
+    class TimeZone(models.TextChoices):
+        UTC = "UTC", "UTC"
+        TEHRAN = "Asia/Tehran", "Iran time"
+
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
@@ -45,6 +53,8 @@ class Profile(AvatarCleanupMixin, models.Model):
     )
     first_name = models.CharField(max_length=150, blank=True)
     last_name = models.CharField(max_length=150, blank=True)
+    calendar_system = models.CharField(max_length=8, choices=CalendarSystem, default=CalendarSystem.GREGORIAN)
+    time_zone = models.CharField(max_length=32, choices=TimeZone, default=TimeZone.UTC)
     avatar = models.ImageField(
         upload_to=profile_image_path,
         blank=True,

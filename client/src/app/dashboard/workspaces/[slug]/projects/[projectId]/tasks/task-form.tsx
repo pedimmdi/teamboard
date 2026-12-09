@@ -1,6 +1,7 @@
 "use client";
 
 import { useWorkspaceLocale } from "@/lib/workspace-locale";
+import AccountDateInput from "@/components/ui/AccountDateInput";
 import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { ApiError, type ProjectMember, type TaskInput } from "@/lib/api";
 import AssigneePicker from "./assignee-picker";
@@ -185,12 +186,11 @@ export default function TaskForm({
         </div>
         <div className={styles.field}>
           <label htmlFor={`${id}-due`}>{ui("Due date")}</label>
-          <input
+          <AccountDateInput
             id={`${id}-due`}
-            type="date"
             value={input.due_date || ""}
             disabled={busy}
-            onChange={(event) => update("due_date", event.target.value || null)}
+            onValueChange={(value) => update("due_date", value || null)}
             className={days ? styles.overdue : undefined}
             aria-invalid={Boolean(fields.due_date)}
             aria-describedby={days ? `${id}-overdue` : undefined}

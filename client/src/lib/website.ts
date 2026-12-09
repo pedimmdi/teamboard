@@ -21,9 +21,6 @@ export function languageUrls(path: string) {
   return { en: websitePath(path, "en"), fa: websitePath(path, "fa"), "x-default": path };
 }
 
-export function websiteDate(value: string, locale: WebsiteLocale) {
-  return new Intl.DateTimeFormat(locale, { timeZone: "UTC", dateStyle: "long" }).format(new Date(value));
-}
 export function jsonLd(value: Record<string, unknown>) {
   return JSON.stringify(value).replace(/</g, "\\u003c");
 }

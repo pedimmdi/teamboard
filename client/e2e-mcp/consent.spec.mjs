@@ -100,8 +100,12 @@ for (const locale of ["en", "fa"]) {
     expect((await result.json()).result.structuredContent.email).toBe(email);
     if (process.env.E2E_MCP_INSPECTOR === "1") await inspectWithMcpInspector(token.access_token, testInfo.outputDir);
 
-    await page.goto("/dashboard/security/ai");
+    await page.goto("/dashboard/security");
+    const manage = page.getByRole("link", { name: "Manage AI connections", exact: true });
+    await expect(manage).toHaveCount(1);
+    await manage.click();
     await expect(page.getByRole("heading", { name: "AI connections", exact: true })).toBeVisible();
+    await expect(manage).toHaveCount(0);
     await expect(page.getByText("Read and write access", { exact: true })).toBeVisible();
     page.once("dialog", (dialog) => dialog.accept());
     await page.getByRole("button", { name: "Revoke Browser fixture", exact: true }).click();

@@ -7,10 +7,12 @@ class ContactMessageSubmitSerializer(serializers.Serializer):
     name = serializers.CharField(
         max_length=120,
         trim_whitespace=True,
+        required=False,
     )
 
     email = serializers.EmailField(
         max_length=254,
+        required=False,
     )
 
     subject = serializers.CharField(
@@ -35,7 +37,24 @@ class ContactMessageSubmitSerializer(serializers.Serializer):
     def validate_email(self, value):
         return value.strip().lower()
 
+    def get_fields(self):
+        fields = super().get_fields()
+        request = self.context.get("request")
+        if request is not None and request.user.is_authenticated:
+            fields["name"].read_only = True
+            fields["email"].read_only = True
+        return fields
+
     def validate(self, attrs):
+        request = self.context.get("request")
+        if request is not None and request.user.is_authenticated:
+            user = request.user
+            name = " ".join(user.profile.full_name.split())
+            attrs.update(name=(name or user.email)[:120], email=user.email)
+        else:
+            missing = {field: "This field is required." for field in ("name", "email") if field not in attrs}
+            if missing:
+                raise serializers.ValidationError(missing)
         for field in ("name", "subject", "message"):
             if "\x00" in attrs[field]:
                 raise serializers.ValidationError({
