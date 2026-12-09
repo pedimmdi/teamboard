@@ -3,7 +3,7 @@
 import json
 from urllib.parse import urlsplit
 
-from teamboard_mcp.security import is_public_https_url
+from teamboard_mcp.security import GEMINI_CALLBACK_HOSTS, is_public_https_url
 from corsheaders.defaults import default_headers
 from django.core.exceptions import ImproperlyConfigured
 
@@ -31,6 +31,10 @@ if not isinstance(MCP_CLIENT_CALLBACKS, dict) or not all(
 ):
     raise ImproperlyConfigured("Each allowed callback must be an exact HTTPS URL with a client label.")
 
+MCP_GEMINI_ENVIRONMENTS = frozenset(base.env.list("TEAMBOARD_MCP_GEMINI_ENVIRONMENTS", default=[]))
+if not MCP_GEMINI_ENVIRONMENTS.issubset(GEMINI_CALLBACK_HOSTS.values()):
+    raise ImproperlyConfigured("TEAMBOARD_MCP_GEMINI_ENVIRONMENTS accepts production, test and sandbox.")
+
 MCP_LOCAL_RESOURCE = MCP_LOCAL_ISSUER + "/mcp"
 MCP_LOOPBACK_ONLY = False
 ALLOWED_HOSTS = [urlsplit(MCP_LOCAL_ISSUER).hostname]
@@ -44,7 +48,7 @@ REFRESH_TOKEN_COOKIE_SECURE = True
 SESSION_COOKIE_SECURE = True
 CSRF_COOKIE_SECURE = True
 OAUTH2_PROVIDER = oauth_settings(MCP_LOCAL_ISSUER, ["https"], confidential=True)
-OAUTH2_PROVIDER["DCR_ENABLED"] = bool(MCP_CLIENT_CALLBACKS)
+OAUTH2_PROVIDER["DCR_ENABLED"] = bool(MCP_CLIENT_CALLBACKS or MCP_GEMINI_ENVIRONMENTS)
 LOGGING = {
     **PRODUCTION_LOGGING,
     "handlers": {**PRODUCTION_LOGGING["handlers"], **OAUTH_LOGGING["handlers"]},

@@ -1,5 +1,7 @@
+import asyncio
 import base64
 import hashlib
+import json
 from urllib.parse import parse_qs, urlencode, urlsplit
 
 import pytest
@@ -12,26 +14,42 @@ from config.mcp_oauth_settings import oauth_settings
 from django.contrib.auth import get_user_model
 from django.test import Client, override_settings
 from oauth2_provider.models import get_application_model
+from teamboard_mcp.tests.http import mcp_test_client
+from workspaces.models import Workspace, WorkspaceMembership
 
 ISSUER = "https://api.teamboard-tests.com"
 FRONTEND = "https://app.teamboard-tests.com"
 CALLBACK = "https://client.teamboard-tests.com/return"
 CHATGPT_CALLBACK = "https://chatgpt.com/connector_platform_oauth_redirect"
+GEMINI_BASE = "https://oauth-redirect.googleusercontent.com"
+GEMINI_CALLBACK = f"{GEMINI_BASE}/r/user_bound_custom-mcp-0123456789abcdef01234567"
+GEMINI_OTHER = f"{GEMINI_BASE}/r/user_bound_custom-mcp-fedcba9876543210fedcba98"
+GEMINI_HOSTS = (
+    GEMINI_BASE,
+    "https://oauth-redirect-test.googleusercontent.com",
+    "https://oauth-redirect-sandbox.googleusercontent.com",
+)
 PASSWORD = "Test OAuth client registration only"
 
 
 @pytest.mark.django_db(transaction=True)
-@pytest.mark.parametrize(("callback", "locale_hint"), [(CALLBACK, None), (CHATGPT_CALLBACK, "en-US en")])
+@pytest.mark.parametrize(("callback", "locale_hint", "auth_method"), [
+    pytest.param(CALLBACK, None, "client_secret_post", id="exact-callback"),
+    pytest.param(CHATGPT_CALLBACK, "en-US en", "client_secret_post", id="chatgpt"),
+    pytest.param(GEMINI_CALLBACK, None, "none", id="gemini-public"),
+    pytest.param(GEMINI_CALLBACK, None, "client_secret_post", id="gemini-confidential"),
+])
 @override_settings(
     MCP_LOOPBACK_ONLY=False,
     MCP_LOCAL_ISSUER=ISSUER,
     MCP_LOCAL_FRONTEND_ORIGIN=FRONTEND,
     MCP_LOCAL_RESOURCE=ISSUER + "/mcp",
     MCP_CLIENT_CALLBACKS={CALLBACK: "Approved provider", CHATGPT_CALLBACK: "ChatGPT"},
+    MCP_GEMINI_ENVIRONMENTS={"production"},
     ALLOWED_HOSTS=["api.teamboard-tests.com"],
     OAUTH2_PROVIDER={**oauth_settings(ISSUER, ["https"], confidential=True), "DCR_ENABLED": True},
 )
-def test_https_oauth_discovery_registration_and_confidential_client_exchange(callback, locale_hint):
+def test_https_oauth_registration_consent_exchange_and_revocation(callback, locale_hint, auth_method):
     client = Client(headers={"Host": "api.teamboard-tests.com"})
 
     def json_post(path, value, **options):
@@ -44,15 +62,23 @@ def test_https_oauth_discovery_registration_and_confidential_client_exchange(cal
     resource = client.get("/.well-known/oauth-protected-resource/mcp", secure=True).json()
     assert resource["resource"] == ISSUER + "/mcp"
     assert "teamboard.write" in resource["scopes_supported"]
-    callback_data = {"client_name": "Untrusted name", "token_endpoint_auth_method": "client_secret_post"}
+    assert set(metadata["token_endpoint_auth_methods_supported"]) == {"none", "client_secret_post"}
+    assert metadata["revocation_endpoint"] == ISSUER + "/oauth/revoke/"
+    callback_data = {"client_name": "Untrusted name", "token_endpoint_auth_method": auth_method}
     for uri in ["https://unexpected.example.com/callback", callback + "?redirect=unexpected", "http://127.0.0.1:1234"]:
         assert json_post("/oauth/register/", {**callback_data, "redirect_uris": [uri]}).status_code == 400
-    registration = json_post("/oauth/register/", {**callback_data, "redirect_uris": [callback]})
+    registered_redirects = [callback, GEMINI_OTHER] if callback == GEMINI_CALLBACK else [callback]
+    registration = json_post("/oauth/register/", {**callback_data, "redirect_uris": registered_redirects})
     assert registration.status_code == 201, registration.content
     assert registration.headers["Cache-Control"] == "no-store"
     approved = registration.json()
-    assert approved["client_name"] == settings.MCP_CLIENT_CALLBACKS[callback]
-    assert get_application_model().objects.get(client_id=approved["client_id"]).client_secret != approved["client_secret"]
+    assert approved["client_name"] == settings.MCP_CLIENT_CALLBACKS.get(callback, "Gemini Apps")
+    application = get_application_model().objects.get(client_id=approved["client_id"])
+    assert application.redirect_uris.split() == registered_redirects
+    if auth_method == "client_secret_post":
+        assert application.client_secret != approved["client_secret"]
+    else:
+        assert "client_secret" not in approved
 
     user = get_user_model().objects.create_user(email="mcp-hosted-fixture@example.invalid", password=PASSWORD, is_email_verified=True)
     verifier = "c" * 64
@@ -64,6 +90,11 @@ def test_https_oauth_discovery_registration_and_confidential_client_exchange(cal
     }
     if locale_hint is not None:
         authorize["ui_locales"] = locale_hint
+    if callback == GEMINI_CALLBACK:
+        unregistered = f"{GEMINI_BASE}/a/unregistered-fixture"
+        response = client.get("/oauth/authorize/", {**authorize, "redirect_uri": unregistered}, secure=True)
+        assert response.status_code == 400
+        assert "Location" not in response.headers
     start = client.get("/oauth/authorize/", authorize, secure=True)
     assert start.status_code == 302, start.content
     assert start.cookies["teamboard_local_mcp"]["secure"]
@@ -76,10 +107,14 @@ def test_https_oauth_discovery_registration_and_confidential_client_exchange(cal
     interaction = parse_qs(urlsplit(start.headers["Location"]).fragment)["interaction"][0]
     jwt = json_post("/api/v1/accounts/login/", {"email": user.email, "password": PASSWORD}).json()["access"]
     headers = {"Authorization": f"Bearer {jwt}", "Origin": FRONTEND, "X-TeamBoard-AI-Interaction": interaction}
-    assert client.get("/api/v1/ai/consent/", headers=headers, secure=True).status_code == 200
+    consent = client.get("/api/v1/ai/consent/", headers=headers, secure=True)
+    assert consent.status_code == 200
+    assert consent.json()["callback"] == callback
     review = json_post("/api/v1/ai/consent/", {"allow": True}, headers=headers)
     assert review.status_code == 200, review.content
-    query = parse_qs(urlsplit(review.json()["redirect_url"]).query)
+    redirect = urlsplit(review.json()["redirect_url"])
+    assert redirect._replace(query="").geturl() == callback
+    query = parse_qs(redirect.query)
     assert query["state"] == ["bound-state"]
     assert query["iss"] == [ISSUER]
     assert "ui_locales" not in query
@@ -88,11 +123,160 @@ def test_https_oauth_discovery_registration_and_confidential_client_exchange(cal
         "redirect_uri": callback, "resource": ISSUER + "/mcp", "code_verifier": verifier,
     }
 
-    def token(data):
-        return client.post("/oauth/token/", urlencode(data), content_type="application/x-www-form-urlencoded", secure=True)
+    credentials = {"client_id": approved["client_id"]}
+    if "client_secret" in approved:
+        credentials["client_secret"] = approved["client_secret"]
 
-    assert token({**exchange, "client_secret": "wrong"}).status_code == 401
-    issued = token({**exchange, "client_secret": approved["client_secret"]})
+    def token(data, *, path="/oauth/token/"):
+        return client.post(path, urlencode({**credentials, **data}), content_type="application/x-www-form-urlencoded", secure=True)
+
+    if callback == GEMINI_CALLBACK:
+        assert token({**exchange, "redirect_uri": GEMINI_OTHER}).json() == {"error": "invalid_grant"}
+    if auth_method == "client_secret_post":
+        assert token({**exchange, "client_secret": "wrong"}).status_code == 401
+    issued = token(exchange)
     assert issued.status_code == 200, issued.json().get("error")
     assert set(issued.json()["scope"].split()) == {"teamboard.read", "teamboard.write"}
     assert "ui_locales" not in issued.json()
+
+    tokens = issued.json()
+    refreshed = token({"grant_type": "refresh_token", "refresh_token": tokens["refresh_token"]})
+    assert refreshed.status_code == 200, refreshed.json().get("error")
+    assert refreshed.json()["refresh_token"] != tokens["refresh_token"]
+    access_token = refreshed.json()["access_token"]
+    visible = Workspace.objects.create(name="Visible fixture")
+    private = Workspace.objects.create(name="Private fixture")
+    WorkspaceMembership.objects.create(workspace=visible, user=user, role="member")
+
+    async def call_workspace(scope):
+        async with mcp_test_client() as transport:
+            return await transport.post("/mcp", json={
+                "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                "params": {"name": "teamboard_get_workspace", "arguments": {"slug": scope}},
+            }, headers={
+                "Accept": "application/json, text/event-stream",
+                "Authorization": f"Bearer {access_token}",
+                "MCP-Protocol-Version": "2025-11-25",
+            })
+
+    assert asyncio.run(call_workspace(visible.slug)).json()["result"]["structuredContent"]["slug"] == visible.slug
+    assert asyncio.run(call_workspace(private.slug)).json()["result"]["isError"]
+    revoked = token({"token": refreshed.json()["refresh_token"]}, path="/oauth/revoke/")
+    assert revoked.status_code == 200
+    assert asyncio.run(call_workspace(visible.slug)).status_code == 401
+
+
+@pytest.fixture
+def gemini_registration():
+    with override_settings(
+        MCP_LOOPBACK_ONLY=False, MCP_LOCAL_ISSUER=ISSUER,
+        MCP_CLIENT_CALLBACKS={}, MCP_GEMINI_ENVIRONMENTS={"production"},
+        ALLOWED_HOSTS=["api.teamboard-tests.com"],
+        OAUTH2_PROVIDER={**oauth_settings(ISSUER, ["https"], confidential=True), "DCR_ENABLED": True},
+    ):
+        yield Client(headers={"Host": "api.teamboard-tests.com"})
+
+
+def register(client, redirects, **metadata):
+    return client.post("/oauth/register/", {"redirect_uris": redirects, **metadata},
+                       content_type="application/json", secure=True)
+
+
+@pytest.mark.django_db
+def test_gemini_registers_different_exact_ids_without_manual_entries(gemini_registration):
+    discovery = gemini_registration.get("/.well-known/oauth-authorization-server", secure=True)
+    assert discovery.json()["registration_endpoint"] == ISSUER + "/oauth/register/"
+    first = register(gemini_registration, [GEMINI_CALLBACK], token_endpoint_auth_method="none")
+    second = register(gemini_registration, [GEMINI_OTHER])
+    assert first.status_code == second.status_code == 201
+    assert first.json()["client_id"] != second.json()["client_id"]
+    assert list(get_application_model().objects.order_by("pk").values_list("redirect_uris", flat=True)) == [
+        GEMINI_CALLBACK, GEMINI_OTHER,
+    ]
+
+
+@pytest.mark.django_db
+def test_gemini_can_register_all_six_redirects_only_with_all_environments_enabled(gemini_registration):
+    redirects = [f"{host}/{prefix}/fixture-client" for host in GEMINI_HOSTS for prefix in ("r", "a")]
+    assert register(gemini_registration, redirects).json() == {"error": "invalid_redirect_uri"}
+    with override_settings(MCP_GEMINI_ENVIRONMENTS={"production", "test", "sandbox"}):
+        response = register(gemini_registration, redirects)
+    assert response.status_code == 201
+    assert response.json()["redirect_uris"] == redirects
+    assert get_application_model().objects.get(client_id=response.json()["client_id"]).redirect_uris.split() == redirects
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(("redirects", "reason"), [
+    ([], "invalid_callback_count"),
+    ([GEMINI_CALLBACK] * 7, "invalid_callback_count"),
+    ([None], "invalid_callback_uri"),
+    ([GEMINI_CALLBACK, GEMINI_CALLBACK], "duplicate_callback"),
+    ([GEMINI_CALLBACK, CHATGPT_CALLBACK], "mixed_callback_providers"),
+    (["https://oauth-redirect.googleusercontent.com.example.com/r/fixture"], "callback_host_not_allowed"),
+    (["http://oauth-redirect.googleusercontent.com/r/fixture"], "invalid_callback_origin"),
+    ([f"{GEMINI_BASE}:443/r/fixture"], "invalid_callback_origin"),
+    ([f"{GEMINI_BASE}/other/fixture"], "invalid_callback_path"),
+    ([f"{GEMINI_BASE}/r/fixture/extra"], "invalid_callback_path"),
+    ([f"{GEMINI_BASE}/r/fixture%2Fextra"], "invalid_callback_path"),
+    ([f"{GEMINI_CALLBACK}?next=https://example.com"], "invalid_callback_path"),
+    ([f"{GEMINI_CALLBACK}#fragment"], "invalid_callback_path"),
+    ([f"{GEMINI_HOSTS[1]}/a/fixture"], "callback_environment_disabled"),
+    ([f"{GEMINI_HOSTS[2]}/r/fixture"], "callback_environment_disabled"),
+])
+def test_rejected_gemini_callbacks_log_only_the_reason(gemini_registration, redirects, reason, caplog):
+    with override_settings(MCP_CLIENT_CALLBACKS={CHATGPT_CALLBACK: "Gemini Apps"}):
+        response = register(gemini_registration, redirects, client_secret="private-test-value")
+    assert response.status_code == 400
+    assert response.json() == {"error": "invalid_redirect_uri"}
+    assert "Location" not in response.headers
+    assert_rejection_log(caplog, reason)
+    assert not get_application_model().objects.exists()
+
+
+def assert_rejection_log(caplog, reason):
+    records = [json.loads(record.getMessage()) for record in caplog.records if record.name == "teamboard_mcp.registration"]
+    assert records == [{"event": "mcp_oauth_registration_rejected", "reason": reason}]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(("metadata", "reason"), [
+    ({"token_endpoint_auth_method": "client_secret_basic"}, "unsupported_client_auth_method"),
+    ({"response_types": ["token"]}, "invalid_client_metadata"),
+    ({"scope": "teamboard.write"}, "invalid_client_metadata"),
+])
+def test_invalid_registration_metadata_logs_only_the_reason(gemini_registration, metadata, reason, caplog):
+    response = register(gemini_registration, [GEMINI_CALLBACK], **metadata)
+    assert response.status_code == 400
+    assert response.json() == {"error": "invalid_client_metadata"}
+    assert_rejection_log(caplog, reason)
+
+
+@pytest.mark.parametrize(("body", "content_type", "reason"), [
+    ("{}", "text/plain", "invalid_content_type_or_size"),
+    ("{", "application/json", "invalid_client_metadata"),
+    ('{"redirect_uris": [], "redirect_uris": []}', "application/json", "invalid_client_metadata"),
+    ("[]", "application/json", "invalid_client_metadata"),
+])
+def test_invalid_registration_document_logs_only_the_reason(gemini_registration, body, content_type, reason, caplog):
+    response = gemini_registration.post("/oauth/register/", body, content_type=content_type, secure=True)
+    assert response.status_code == 400
+    assert response.json() == {"error": "invalid_client_metadata"}
+    assert_rejection_log(caplog, reason)
+
+
+def test_sandbox_callback_requires_environment_even_if_pinned(gemini_registration, caplog):
+    sandbox = f"{GEMINI_HOSTS[2]}/r/sandbox-fixture"
+    with override_settings(MCP_CLIENT_CALLBACKS={sandbox: "Gemini Apps"}):
+        response = register(gemini_registration, [sandbox])
+    assert response.status_code == 400
+    assert_rejection_log(caplog, "callback_environment_disabled")
+
+
+@pytest.mark.django_db
+def test_exact_callbacks_keep_the_four_uri_limit(gemini_registration, caplog):
+    redirects = [f"https://client.teamboard-tests.com/return/{index}" for index in range(5)]
+    with override_settings(MCP_CLIENT_CALLBACKS=dict.fromkeys(redirects, "Approved provider")):
+        response = register(gemini_registration, redirects)
+    assert response.json() == {"error": "invalid_redirect_uri"}
+    assert_rejection_log(caplog, "invalid_callback_count")

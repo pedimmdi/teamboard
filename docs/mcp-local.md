@@ -72,7 +72,7 @@ Use `DJANGO_SETTINGS_MODULE=config.mcp_settings` with the same ASGI application 
 | `TEAMBOARD_MCP_UI` | Set to `1` in the Next.js server environment to enable first-party consent, approvals and connection management. |
 | `TEAMBOARD_MCP_PUBLIC_URL` | Set in Next.js after the official HTTPS endpoint is online. The public guide then exposes the URL and copy control. |
 
-The HTTPS profile accepts public clients and `client_secret_post` confidential clients. Registration validates exact operator-approved callbacks and ignores caller-supplied branding and URLs. It makes no outbound metadata request. Authorization always requires a resource-bound code and `S256`. Check each platform's exact callback and account requirements before enabling it. [Platform connection guides](mcp-clients.md)
+The HTTPS profile accepts public clients and `client_secret_post` confidential clients. Registration accepts exact operator-approved callbacks and, when enabled, Gemini's generated callback IDs on the narrowly scoped Google redirect hosts. It stores the full callback URIs for exact authorization and code exchange. The server assigns the client display name and makes no outbound metadata request. Authorization always requires a resource-bound code and `S256`. [Platform connection guides](mcp-clients.md)
 
 ## Verify the local integration
 
