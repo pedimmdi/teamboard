@@ -1,5 +1,6 @@
 "use client";
 
+import DesignIcon from "@/components/ui/DesignIcon";
 import { useWorkspaceLocale } from "@/lib/workspace-locale";
 import { useEffect, useRef, useState } from "react";
 import type { Task } from "@/lib/api";
@@ -83,7 +84,7 @@ export default function TaskActions({
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
       >
-        ···
+        <DesignIcon name="more-horizontal" />
       </button>
       {open && (
         <>

@@ -15,7 +15,7 @@ export function parseTheme(value?: string | null): Theme {
 
 export function publicLocale(pathname: string): Locale | undefined {
   if (pathname === "/fa" || pathname.startsWith("/fa/")) return "fa";
-  if (/^\/(?:about\/?|contact\/?|privacy\/?|terms\/?|blog(?:\/.*)?)?$/.test(pathname)) return "en";
+  if (/^\/(?:about\/?|contact\/?|privacy\/?|terms\/?|mcp\/?|support\/?|blog(?:\/.*)?)?$/.test(pathname)) return "en";
 }
 
 export function direction(locale: Locale) {

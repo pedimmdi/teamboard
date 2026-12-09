@@ -10,7 +10,13 @@ const response = (results) => ({ results, next: null });
 async function openSwitcher(t, getWorkspaces) {
   const dom = new JSDOM("<main></main>");
   const { window } = dom;
-  const { document } = window;
+  const { document, HTMLDialogElement } = window;
+  if (!HTMLDialogElement.prototype.showModal) {
+    HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  }
+  if (!HTMLDialogElement.prototype.close) {
+    HTMLDialogElement.prototype.close = function () { this.open = false; };
+  }
   globalThis.window = window;
   globalThis.document = document;
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -30,6 +36,7 @@ async function openSwitcher(t, getWorkspaces) {
   const translate = (english) => english;
   const Stub = () => null;
   const requests = [];
+  class ApiError extends Error {}
   const modules = {
     react: React,
     "next/link": (props) => React.createElement("a", props),
@@ -38,6 +45,7 @@ async function openSwitcher(t, getWorkspaces) {
     "@/lib/preferences": { useLocale: () => ({ locale: "en", t: translate }) },
     "@/lib/account-message": { localizeAccountMessage: (_, error) => error },
     "@/lib/api": {
+      ApiError,
       getWorkspaces: (...args) => {
         requests.push(args);
         return getWorkspaces();
@@ -59,14 +67,16 @@ async function openSwitcher(t, getWorkspaces) {
   await act(async () => root.render(React.createElement(WorkspaceSwitcher)));
   assert.deepEqual(requests, []);
   await act(async () => container.querySelector('button[aria-label="Switch workspace"]').click());
-  const panel = container.querySelector('[role="dialog"]');
+  const panel = container.querySelector('dialog[aria-label="Switch workspace"]');
   assert.ok(panel);
+  assert.equal(panel.open, true);
   return { panel, requests };
 }
 
 test("an empty workspace list shows the navigation fallback without loading or error", async (t) => {
   const { panel, requests } = await openSwitcher(t, async () => response([]));
   assert.equal(panel.querySelector('[role="status"], [role="alert"]'), null);
+  assert.ok([...panel.querySelectorAll("p")].some((paragraph) => paragraph.textContent === "You don’t have any workspaces yet."));
   assert.deepEqual([...panel.querySelectorAll("a")].map((link) => link.getAttribute("href")), ["/dashboard/workspaces"]);
   assert.deepEqual(requests, [["test-token", 1]]);
 });
@@ -80,7 +90,7 @@ test("retrying a failed workspace list loads and displays the workspace", async 
     }
     return response([workspace]);
   });
-  assert.equal(panel.querySelector('[role="alert"]').textContent, "Network unavailable");
+  assert.equal(panel.querySelector('[role="alert"]').textContent, "Unable to load workspaces.");
   assert.deepEqual(requests, [["test-token", 1]]);
   const retry = [...panel.querySelectorAll("button")].find((button) => button.textContent === "Try again");
   assert.ok(retry);

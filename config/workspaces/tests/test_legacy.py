@@ -1,5 +1,4 @@
 from datetime import timedelta
-from urllib.parse import parse_qs, urlparse
 from unittest.mock import patch
 from django.contrib.auth import get_user_model
 from django.core import mail
@@ -857,7 +856,16 @@ class WorkspaceManagementAPITests(APITestCase):
             len(invitation.token_hash),
             64,
         )
-        self.assertNotIn(invitation.token_hash, mail.outbox[0].body)
+        message = mail.outbox[0]
+        code = next(line for line in message.body.splitlines() if line.isascii() and line.isdigit())
+        html, mime_type = message.alternatives[0]
+        self.assertEqual(mime_type, "text/html")
+        self.assertIn(f">{code}</p>", html)
+        self.assertIn("به یک فضای کاری دعوت شده‌اید", html)
+        self.assertIn("30 minutes", html)
+        self.assertNotIn("href=", html)
+        self.assertNotIn(invitation.token_hash, html)
+        self.assertNotIn(invitation.token_hash, message.body)
 
     @override_settings(
         EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
@@ -923,14 +931,8 @@ class WorkspaceManagementAPITests(APITestCase):
             pk=create_response.data["id"],
         )
 
-        # The raw token is sent by email; the database stores only its hash.
-        email_body = mail.outbox[0].body
-        invitation_url = next(
-            line.strip()
-            for line in email_body.splitlines()
-            if "/accept-invitation/?" in line
-        )
-        raw_token = parse_qs(urlparse(invitation_url).query)["token"][0]
+        # The email carries the code and the database stores its keyed digest.
+        raw_token = next(line for line in mail.outbox[0].body.splitlines() if line.isdigit())
 
         self.authenticate(invitee)
         response = self.client.post(
@@ -966,12 +968,7 @@ class WorkspaceManagementAPITests(APITestCase):
             pk=create_response.data["id"],
         )
 
-        invitation_url = next(
-            line.strip()
-            for line in mail.outbox[0].body.splitlines()
-            if "/accept-invitation/?" in line
-        )
-        raw_token = parse_qs(urlparse(invitation_url).query)["token"][0]
+        raw_token = next(line for line in mail.outbox[0].body.splitlines() if line.isdigit())
 
         self.authenticate(invitee)
         response = self.client.post(
@@ -1005,12 +1002,7 @@ class WorkspaceManagementAPITests(APITestCase):
             pk=create_response.data["id"],
         )
 
-        invitation_url = next(
-            line.strip()
-            for line in mail.outbox[0].body.splitlines()
-            if "/accept-invitation/?" in line
-        )
-        raw_token = parse_qs(urlparse(invitation_url).query)["token"][0]
+        raw_token = next(line for line in mail.outbox[0].body.splitlines() if line.isdigit())
 
         invitation.expires_at = timezone.now() - timedelta(minutes=1)
         invitation.save(update_fields=["expires_at"])

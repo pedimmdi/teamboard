@@ -83,7 +83,7 @@ def test_write_scope_idempotency_live_permissions_and_core_services(records):
     reader = _token(member, app, "teamboard.read")
     writer = _token(member, app, "teamboard.read teamboard.write")
     args = {"workspace_slug": workspace.slug, "project_id": str(project.pk)}
-    create_input = {**args, "idempotency_key": str(uuid4()), "title": "بررسی نسخه", "assignee": member.pk}
+    create_input = {**args, "idempotency_key": str(uuid4()), "title": "بررسی نسخه", "assignee": member.pk, "due_date": None}
     notification = Notification.objects.create(
         recipient=member, workspace=workspace, event_type=Notification.EventType.WORKSPACE_ROLE_CHANGED,
     )

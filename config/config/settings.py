@@ -29,6 +29,7 @@ SECRET_KEY = env("SECRET_KEY")
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = env.bool("DEBUG", default=False)
+STRICT_BACKEND_CSP = False
 
 ALLOWED_HOSTS = env.list(
     "ALLOWED_HOSTS",
@@ -107,7 +108,12 @@ if not REDIS_URL:
     raise ImproperlyConfigured("REDIS_URL must be configured.")
 CHANNEL_LAYERS = {"default": {
     "BACKEND": "channels_redis.core.RedisChannelLayer",
-    "CONFIG": {"hosts": [REDIS_URL], "prefix": env("CHANNEL_REDIS_PREFIX", default="teamboard:v1:channels"), "capacity": 1000, "expiry": 60, "group_expiry": 86400},
+    "CONFIG": {
+        # Redis 8 defaults to 5s, which races the layer's 5s blocking pop.
+        "hosts": [{"address": REDIS_URL, "socket_connect_timeout": 2, "socket_timeout": 15}],
+        "prefix": env("CHANNEL_REDIS_PREFIX", default="teamboard:v1:channels"),
+        "capacity": 1000, "expiry": 60, "group_expiry": 86400,
+    },
 }}
 CACHES = {"default": {
     "BACKEND": "django.core.cache.backends.redis.RedisCache",
@@ -221,6 +227,7 @@ REST_FRAMEWORK = {
         "email_resend": "5/min",
         "workspace_create": "5/hour",
         "workspace_invitation": "30/hour",
+        "invitation_accept": "5/hour",
         "project_create": "10/hour",
         "project_member_add": "60/hour",
         "avatar_upload": "10/hour",
@@ -243,6 +250,13 @@ SIMPLE_JWT = {
     "BLACKLIST_AFTER_ROTATION": True,
 }
 
+ACCOUNT_EMAIL_THROTTLE_LIMITS = {
+    "login": (10, 900),
+    "register": (5, 900),
+    "password_reset": (5, 900),
+    "email_resend": (5, 900),
+}
+
 EMAIL_BACKEND = env(
     "EMAIL_BACKEND",
     default="django.core.mail.backends.console.EmailBackend",
@@ -252,6 +266,10 @@ DEFAULT_FROM_EMAIL = env(
     "DEFAULT_FROM_EMAIL",
     default="noreply@teamboard.local",
 )
+CONTACT_SUPPORT_FROM_EMAIL = env("CONTACT_SUPPORT_FROM_EMAIL", default="")
+CONTACT_NOTIFY_EMAIL = env("CONTACT_NOTIFY_EMAIL", default="")
+GOOGLE_OAUTH_CLIENT_ID = env("GOOGLE_OAUTH_CLIENT_ID", default="")
+GOOGLE_OAUTH_CLIENT_SECRET = env("GOOGLE_OAUTH_CLIENT_SECRET", default="")
 
 FRONTEND_URL = env(
     "FRONTEND_URL",
@@ -305,9 +323,8 @@ SPECTACULAR_SETTINGS = {
     "TITLE": "TeamBoard API",
     "DESCRIPTION": (
         "REST API documentation for TeamBoard. "
-        "The API provides authentication, account management, "
-        "workspace management, membership management, and "
-        "workspace invitation workflows."
+        "Includes accounts, workspaces, projects, tasks, private comment and chat attachments, "
+        "calendars, reminders, notifications, reports, dashboard and public website content."
     ),
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,

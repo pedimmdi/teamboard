@@ -3,7 +3,7 @@ import styles from "./design-icon.module.css";
 export default function DesignIcon({
   name,
 }: {
-  name: "folder" | "users" | "settings" | "chevron-right" | "chevrons-up-down";
+  name: "folder" | "users" | "settings" | "chevron-right" | "chevron-down" | "more-horizontal";
 }) {
   return (
     <span

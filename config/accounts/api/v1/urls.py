@@ -1,4 +1,5 @@
 from django.urls import path
+from accounts.google_oauth import google_callback, google_start
 
 from .views import (
     ChangePasswordView,
@@ -19,6 +20,8 @@ from .views import (
 app_name = "accounts_api_v1"
 
 urlpatterns = [
+    path("google/start/", google_start, name="google_start"),
+    path("google/callback/", google_callback, name="google_callback"),
     path("register/", RegisterView.as_view(), name="register"),
     path("login/", LoginView.as_view(), name="login"),
     path("refresh/", RefreshTokenView.as_view(), name="refresh"),

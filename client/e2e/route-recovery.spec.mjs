@@ -83,3 +83,20 @@ test("dashboard offers a retry and workspace list when initial workspace selecti
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByText("My tasks today", { exact: true })).toBeVisible({ timeout: 15_000 });
 });
+
+for (const status of [403, 404]) {
+  test(`workspace selector recovers from an unavailable workspace (${status})`, async ({ page }) => {
+    await signIn(page);
+    await page.route("**/api/v1/workspaces/dashempty/", (route) => route.fulfill({ status, json: { detail: "Unavailable" } }));
+    await page.goto("/dashboard/workspaces/dashempty/dashboard");
+    await expect(page.getByRole("alert").filter({ hasText: "Workspace not found or access denied." })).toBeVisible();
+    const switcher = page.getByRole("button", { name: "Switch workspace" }).filter({ visible: true });
+    await expect(switcher).toContainText("All workspaces");
+    await switcher.click();
+    const panel = page.getByRole("dialog", { name: "Switch workspace" });
+    await expect(panel.getByRole("link", { name: "All workspaces" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(panel).toBeHidden();
+    await expect(switcher).toBeFocused();
+  });
+}

@@ -3,6 +3,7 @@
 import { useWorkspaceLocale } from "@/lib/workspace-locale";
 import { useEffect, useState, type ReactNode } from "react";
 import { useParams, usePathname } from "next/navigation";
+import Link from "next/link";
 import { WorkspaceProvider } from "./workspace-context";
 
 import { ApiError, getWorkspace, type Workspace } from "@/lib/api";
@@ -47,10 +48,8 @@ export default function WorkspaceLayout({ children }: Props) {
       } catch (err) {
         if (cancelled) return;
 
-        if (err instanceof ApiError && err.status === 404) {
+        if (err instanceof ApiError && [403, 404].includes(err.status)) {
           setError("Workspace not found or access denied.");
-        } else if (err instanceof ApiError) {
-          setError(err.message);
         } else {
           setError("Unable to load workspace.");
         }
@@ -72,7 +71,7 @@ export default function WorkspaceLayout({ children }: Props) {
     <div className={isProjects ? undefined : styles.page}>
       <div className={isProjects ? undefined : styles.content}>
         {isLoading ? (
-          <div className={styles.statusCard}>{ui("Loading workspace...")}</div>
+          <div role="status" className={styles.statusCard}>{ui("Loading workspace...")}</div>
         ) : error ? (
           <div className={styles.statusCard} role="alert">
             <p className={styles.error}>{ui(error)}</p>
@@ -81,6 +80,7 @@ export default function WorkspaceLayout({ children }: Props) {
               className={styles.retryButton}
               onClick={() => setReloadKey((value) => value + 1)}
             >{ui("Try again")}</button>
+            <Link className={styles.retryButton} href="/dashboard/workspaces">{ui("Back to workspaces")}</Link>
           </div>
         ) : workspace ? (
             <WorkspaceProvider

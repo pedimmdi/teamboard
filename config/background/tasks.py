@@ -17,7 +17,10 @@ def deliver_job(job_id):
 def recover_pending_jobs():
     from .services import dispatch
     now = timezone.now()
-    BackgroundJob.objects.filter(state="pending", expires_at__lte=now).update(state="failed", payload={}, last_error="Expired")
+    # Give expired reply jobs their terminal delivery status before scrubbing.
+    for job_id in BackgroundJob.objects.filter(state="pending", expires_at__lte=now, payload__guard__kind="contact_reply").values_list("pk", flat=True)[:100]:
+        execute_job(job_id)
+    BackgroundJob.objects.filter(state="pending", expires_at__lte=now).exclude(payload__guard__contains={"kind": "contact_reply"}, payload__guard__isnull=False).update(state="failed", payload={}, last_error="Expired")
     # Bounded batches keep Beat recovery cheap. Duplicate deliveries are safe;
     # each worker serializes on the durable row and checks terminal state.
     for job_id in BackgroundJob.objects.filter(state="pending", available_at__lte=now).filter(Q(dispatched_at__isnull=True) | Q(dispatched_at__lt=now - timedelta(seconds=600))).order_by("available_at").values_list("pk", flat=True)[:100]:

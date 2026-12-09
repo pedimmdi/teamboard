@@ -299,7 +299,7 @@ export default function ChatThread({ slug, conversation, title, members }: {
         {files.map((file, index) => <div className={styles.file} key={index}>{file.name}
           <button type="button" disabled={busy} aria-label={ui("Remove {0}", file.name)} onClick={() => setFiles((current) => current.filter((_, position) => position !== index))}>×</button></div>)}
         <div className={styles.composerActions}>
-          <input ref={fileInput} aria-label={ui("Attach chat files")} type="file" multiple accept=".txt,.png,.jpg,.jpeg" hidden onChange={(event) => {
+          <input ref={fileInput} aria-label={ui("Attach chat files")} type="file" multiple accept=".pdf,.csv,.txt,.png,.jpg,.jpeg" hidden onChange={(event) => {
             const selected = [...files, ...Array.from(event.target.files ?? [])];
             event.target.value = "";
             const validation = validateChatFiles(selected);
@@ -307,7 +307,7 @@ export default function ChatThread({ slug, conversation, title, members }: {
             if (!validation) setFiles(selected);
           }} />
           <button type="button" disabled={busy} onClick={() => fileInput.current?.click()}>{ui("Attach files")}</button>
-          <small>{formatNumber(content.length)} / {formatNumber(5000)} · TXT, PNG, JPEG</small>
+          <small>{formatNumber(content.length)} / {formatNumber(5000)} · {ui("PDF, CSV, TXT, PNG, JPEG")}</small>
           <button className={styles.primary} disabled={busy || loading || Boolean(error) || (!content.trim() && !files.length)}>{busy ? ui("Sending…") : ui("Send message")}</button>
         </div>
       </form>

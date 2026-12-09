@@ -1,0 +1,64 @@
+{$TEAMBOARD_SITE_ADDRESS} {
+	{$TEAMBOARD_TLS_DIRECTIVE}
+	encode zstd gzip
+	header X-Content-Type-Options nosniff
+	header ?Strict-Transport-Security "max-age={$SECURE_HSTS_SECONDS:31536000}"
+
+	@uploads path /api/v1/*
+	request_body @uploads {
+		max_size 22MB
+	}
+	@auth path /api/v1/accounts/login/ /api/v1/accounts/register/ /api/v1/accounts/refresh/ /api/v1/accounts/password/* /api/v1/accounts/email/*
+	request_body @auth {
+		max_size 32KB
+	}
+
+	handle_path /static/* {
+		root * /srv/static
+		file_server
+	}
+	@avatars path /media/profile_images/* /media/workspaces/* /media/projects/*
+	handle @avatars {
+		root * /srv
+		header Cache-Control "public, max-age=3600"
+		file_server
+	}
+	handle /media/* {
+		respond 404
+	}
+	@mcpProtocol {
+		path /mcp
+		expression {http.request.method} != "GET" || {http.request.header.Accept}.contains("text/event-stream")
+	}
+	handle @mcpProtocol {
+		reverse_proxy backend:8000
+	}
+	@backend path /api/* /admin/* /ws/* /oauth/* /.well-known/oauth* /health/*
+	handle @backend {
+		reverse_proxy backend:8000
+	}
+	handle {
+		reverse_proxy frontend:3000
+	}
+}
+
+# Accessible only from the frontend/gateway Docker network. Public website data
+# reads do not depend on public DNS, certificate availability or hairpin routing.
+:8081 {
+	handle /health/gateway/ {
+		respond 200
+	}
+	@publicReads {
+		method GET HEAD
+		path /api/v1/website/*
+	}
+	handle @publicReads {
+		reverse_proxy backend:8000 {
+			header_up Host {$TEAMBOARD_SITE_ADDRESS}
+			header_up X-Forwarded-Proto https
+		}
+	}
+	handle {
+		respond 404
+	}
+}

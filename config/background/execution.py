@@ -3,9 +3,10 @@ import logging
 from billiard.exceptions import SoftTimeLimitExceeded
 from datetime import timedelta
 from smtplib import SMTPException, SMTPRecipientsRefused, SMTPResponseException, SMTPNotSupportedError
-from django.core.mail import EmailMessage
+from django.core.mail import EmailMultiAlternatives
 from django.db import transaction
 from django.utils import timezone
+from .email_templates import render_html_email
 from .models import BackgroundJob
 
 logger = logging.getLogger(__name__)
@@ -16,9 +17,20 @@ def email_is_current(data):
     guard = data.get("guard")
     if not guard:
         return True
+    if guard["kind"] == "email_code":
+        from accounts.models import EmailCode
+        return EmailCode.objects.filter(pk=guard["id"], digest=guard["digest"], expires_at__gt=timezone.now(), attempts_left__gt=0, user__is_active=True, user__email__in=data["to"]).exclude(purpose="verification", user__is_email_verified=True).exists()
+    if guard["kind"] == "contact_notice":
+        from website.models import ContactMessage
+        return ContactMessage.objects.filter(pk=guard["id"]).exists()
+    if guard["kind"] == "contact_reply":
+        from website.models import ContactReply
+        return ContactReply.objects.filter(pk=guard["id"], status__in=["queued", "retrying"]).exists()
     if guard["kind"] == "invitation":
         from workspaces.models import WorkspaceInvitation
-        return WorkspaceInvitation.objects.filter(pk=guard["invitation_id"], token_hash=guard["token_hash"], status="pending", expires_at__gt=timezone.now()).exists()
+        from django.db.models import Q
+        now = timezone.now()
+        return WorkspaceInvitation.objects.filter(pk=guard["invitation_id"], token_hash=guard["token_hash"], status="pending", expires_at__gt=now).filter(Q(code_expires_at__isnull=True) | Q(code_expires_at__gt=now)).exists()
     from django.contrib.auth import get_user_model
     from django.contrib.auth.tokens import default_token_generator, PasswordResetTokenGenerator
     user = get_user_model().objects.filter(pk=guard["user_id"], is_active=True, email__in=data["to"]).first()
@@ -36,7 +48,13 @@ def perform(job):
         data = job.payload
         if not email_is_current(data):
             return
-        if EmailMessage(data["subject"], data["body"], data["from_email"], data["to"], headers={"Message-ID": f"<{job.pk}@teamboard.local>"}).send(fail_silently=False) != 1:
+        message = EmailMultiAlternatives(
+            data["subject"], data["body"], data["from_email"], data["to"],
+            headers={"Message-ID": f"<{job.pk}@teamboard.local>"},
+        )
+        if presentation := data.get("presentation"):
+            message.attach_alternative(render_html_email(presentation), "text/html")
+        if message.send(fail_silently=False) != 1:
             raise OSError("Email backend did not accept the message")
     elif job.kind == BackgroundJob.Kind.COMMENT_FILE:
         from comments.models import CommentAttachment
@@ -54,6 +72,15 @@ def perform(job):
         raise ValueError("Unknown background job kind")
 
 
+def mark_contact_reply(job, status, error=""):
+    guard = job.payload.get("guard") or {}
+    if guard.get("kind") == "contact_reply":
+        from website.models import ContactReply
+        ContactReply.objects.filter(pk=guard["id"], status__in=["queued", "retrying"]).update(
+            status=status, last_error=error, sent_at=timezone.now() if status == "sent" else None,
+        )
+
+
 def execute_job(job_id):
     with transaction.atomic():
         job = BackgroundJob.objects.select_for_update().filter(pk=job_id).first()
@@ -61,6 +88,7 @@ def execute_job(job_id):
             return "done"
         now = timezone.now()
         if job.expires_at <= now:
+            mark_contact_reply(job, "failed", "Expired")
             job.state = BackgroundJob.State.FAILED
             job.last_error = "Expired"
             job.payload = {}
@@ -84,15 +112,18 @@ def execute_job(job_id):
                 retryable = False
             job.last_error = type(exc).__name__[:100]
             if retryable and job.attempts < MAX_ATTEMPTS:
+                mark_contact_reply(job, "retrying", job.last_error)
                 job.dispatched_at = None
                 job.available_at = now + timedelta(seconds=min(3600, 30 * 2 ** (job.attempts - 1)))
                 outcome = "retry"
             else:
+                mark_contact_reply(job, "failed", job.last_error)
                 job.state = BackgroundJob.State.FAILED
                 job.payload = {}
                 outcome = "done"
             logger.warning("Background job failed job=%s kind=%s error=%s attempt=%s", job.pk, job.kind, job.last_error, job.attempts)
         else:
+            mark_contact_reply(job, "sent")
             job.state = BackgroundJob.State.DONE
             job.completed_at = timezone.now()
             job.payload = {}

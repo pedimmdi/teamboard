@@ -39,7 +39,6 @@ for (const locale of ["en", "fa"]) {
     const persian = locale === "fa";
     if (persian) await page.setViewportSize({ width: 390, height: 844 });
     await page.context().addCookies([
-      { name: "teamboard-locale", value: locale, url: baseURL },
       { name: "teamboard-theme", value: persian ? "dark" : "light", url: baseURL },
     ]);
     const callback = `${baseURL}/mcp-test-callback`;
@@ -58,6 +57,7 @@ for (const locale of ["en", "fa"]) {
       code_challenge: createHash("sha256").update(verifier).digest("base64url"),
       code_challenge_method: "S256",
     });
+    if (persian) params.set("ui_locales", "fa-IR en-US");
 
     await page.goto(`${api}/oauth/authorize/?${params}`);
     await page.getByRole("link", { name: persian ? "ورود برای بررسی درخواست" : "Sign in to review" }).click();

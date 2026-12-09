@@ -474,7 +474,7 @@ function DashboardShell({ children }: DashboardLayoutProps) {
               }}>
               <summary ref={moreTrigger}>
                 {t("More", "بیشتر")}
-                <span aria-hidden="true">⌄</span>
+                <DesignIcon name="chevron-down" />
               </summary>
               <nav className={styles.moreItems} aria-label={t("Workspace options", "گزینه‌های فضای کاری")}>
                 <WorkspaceManagementNavigation workspaceBase={workspaceBase} pathname={pathname} canManageInvitations={canManageInvitations} />

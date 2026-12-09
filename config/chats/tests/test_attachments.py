@@ -146,6 +146,13 @@ class ChatAttachmentAPITests(TestCase):
         )
         self.assertEqual(download.status_code, 404)
 
+    def test_document_extensions_require_valid_payloads(self):
+        response = self.upload(files=[SimpleUploadedFile("fake.pdf", b"not a PDF")])
+        self.assertEqual(response.status_code, 400)
+        response = self.upload(files=[SimpleUploadedFile("tasks.csv", b"title,status\nReview,open\n")])
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.data["attachments"][0]["filename"], "tasks.csv")
+
     def test_deleted_message_attachment_is_not_downloadable(self):
         response = self.upload(
             files=[

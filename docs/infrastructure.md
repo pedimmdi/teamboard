@@ -22,18 +22,7 @@ Only one Beat instance should run. If Redis is unavailable, Beat cannot enqueue 
 
 ## Deployment
 
-Required processes: PostgreSQL, Redis, ASGI backend, Celery Worker and one Celery Beat. The worker and backend must share the same private attachment storage and matching access permissions. Default image UID/GID is 10001. The image excludes all private uploads and local logs/build/test artifacts.
-
-For the backend production overlay (Compose 2.24.4+), create the private `.env` first. To use another environment file, set `APP_ENV_FILE` and pass that same file with `--env-file`; CI validates with the committed `.env.example` rather than relying on a private `.env`:
-
-```sh
-docker compose -f docker-compose.yml -f docker-compose.production.yml build backend worker beat
-docker compose -f docker-compose.yml -f docker-compose.production.yml up -d db redis
-docker compose -f docker-compose.yml -f docker-compose.production.yml run --rm --no-deps backend python manage.py migrate --noinput
-docker compose -f docker-compose.yml -f docker-compose.production.yml up -d backend worker beat
-```
-
-This overlay provides Daphne, immutable source, read-only root filesystems, temporary writable `/tmp`, private named storage volumes, no public Redis/backend ports and a Redis memory budget. Attach an external reverse proxy to the application network; frontend production hosting is separate. For multiple backend instances use the proxy for routing to their internal port 8000. Do not use development `runserver` for public production traffic.
+Follow the [deployment guide](deployment.md) to start Caddy HTTPS, Next.js standalone, Uvicorn, PostgreSQL, Redis, the Celery worker and one Beat process. The worker and backend share the three upload volumes. Their default image UID/GID is 10001. The production images exclude private uploads, licensed fonts, local logs and test artifacts.
 
 Set a strong `SECRET_KEY`, `DEBUG=False`, correct `ALLOWED_HOSTS`, origins, HTTPS/proxy/cookie security settings and an SMTP backend. SMTP environment settings include `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS` or `EMAIL_USE_SSL`, and `EMAIL_TIMEOUT` (15 seconds). Never enable both TLS and SSL simultaneously. Back up PostgreSQL and all three media/private storage volumes together; new named volumes do not automatically migrate development uploads. Existing deployments with custom storage roots must adapt volume mounts accordingly.
 

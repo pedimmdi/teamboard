@@ -2,8 +2,9 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
-from accounts.models import UserSession
-from accounts.throttling import AvatarUploadThrottle
+from accounts.models import EmailCode, UserSession
+from accounts.email_codes import redeem_account_code
+from accounts.throttling import AccountRateThrottle, AvatarUploadThrottle
 from rest_framework import generics, permissions, status, serializers
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -11,7 +12,6 @@ from rest_framework_simplejwt.token_blacklist.models import (
     BlacklistedToken,
     OutstandingToken,
 )
-from rest_framework.throttling import ScopedRateThrottle
 from rest_framework_simplejwt.views import (
     TokenObtainPairView,
     TokenRefreshView,
@@ -44,6 +44,7 @@ User = get_user_model()
 
 def invalidate_user_sessions(user):
     now = timezone.now()
+    EmailCode.objects.filter(user=user, purpose="password_reset").delete()
 
     UserSession.objects.filter(
         user=user,
@@ -57,7 +58,7 @@ def invalidate_user_sessions(user):
 class RegisterView(generics.CreateAPIView):
     serializer_class = RegisterSerializer
     permission_classes = [permissions.AllowAny]
-    throttle_classes = [ScopedRateThrottle]
+    throttle_classes = [AccountRateThrottle]
     throttle_scope = "register"
 
     def create(self, request, *args, **kwargs):
@@ -73,7 +74,7 @@ class RegisterView(generics.CreateAPIView):
 
 class LoginView(TokenObtainPairView):
     serializer_class = LoginSerializer
-    throttle_classes = [ScopedRateThrottle]
+    throttle_classes = [AccountRateThrottle]
     throttle_scope = "login"
 
     def post(self, request, *args, **kwargs):
@@ -105,10 +106,13 @@ class LoginView(TokenObtainPairView):
 
 class RefreshTokenView(TokenRefreshView):
     serializer_class = SessionRefreshTokenSerializer
-    throttle_classes = [ScopedRateThrottle]
+    throttle_classes = [AccountRateThrottle]
     throttle_scope = "token_refresh"
 
     def post(self, request, *args, **kwargs):
+        origin = request.headers.get("Origin")
+        if origin is not None and origin != settings.FRONTEND_URL:
+            return Response({"detail": "Request origin is not allowed."}, status=status.HTTP_403_FORBIDDEN)
         refresh_token = request.COOKIES.get(
             settings.REFRESH_TOKEN_COOKIE_NAME
         )
@@ -173,7 +177,7 @@ class CurrentUserView(generics.RetrieveUpdateAPIView):
 
 class ChangePasswordView(APIView):
     permission_classes = [permissions.IsAuthenticated]
-    throttle_classes = [ScopedRateThrottle]
+    throttle_classes = [AccountRateThrottle]
     throttle_scope = "password_change"
 
     @extend_schema(
@@ -221,7 +225,7 @@ class ChangePasswordView(APIView):
 
 class LogoutView(APIView):
     permission_classes = [permissions.IsAuthenticated]
-    throttle_classes = [ScopedRateThrottle]
+    throttle_classes = [AccountRateThrottle]
     throttle_scope = "logout"
 
     @extend_schema(
@@ -271,7 +275,7 @@ class LogoutView(APIView):
 
 class PasswordResetRequestView(APIView):
     permission_classes = [permissions.AllowAny]
-    throttle_classes = [ScopedRateThrottle]
+    throttle_classes = [AccountRateThrottle]
     throttle_scope = "password_reset"
 
     @extend_schema(
@@ -314,7 +318,7 @@ class PasswordResetRequestView(APIView):
 
 class PasswordResetConfirmView(APIView):
     permission_classes = [permissions.AllowAny]
-    throttle_classes = [ScopedRateThrottle]
+    throttle_classes = [AccountRateThrottle]
     throttle_scope = "password_reset_confirm"
 
     @extend_schema(
@@ -343,11 +347,13 @@ class PasswordResetConfirmView(APIView):
         serializer = PasswordResetConfirmSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        user = serializer.validated_data["user"]
-
-        with transaction.atomic():
-            serializer.save()
-            invalidate_user_sessions(user)
+        data = serializer.validated_data
+        if "code" in data:
+            redeem_account_code(data["email"], data["code"], purpose="password_reset", password=data["new_password"])
+        else:
+            with transaction.atomic():
+                serializer.save()
+                invalidate_user_sessions(data["user"])
 
         return Response(
             {
@@ -359,7 +365,7 @@ class PasswordResetConfirmView(APIView):
 
 class EmailVerificationView(APIView):
     permission_classes = [permissions.AllowAny]
-    throttle_classes = [ScopedRateThrottle]
+    throttle_classes = [AccountRateThrottle]
     throttle_scope = "email_verification"
 
     @extend_schema(
@@ -389,7 +395,11 @@ class EmailVerificationView(APIView):
             data=request.data,
         )
         serializer.is_valid(raise_exception=True)
-        serializer.save()
+        data = serializer.validated_data
+        if "code" in data:
+            redeem_account_code(data["email"], data["code"], purpose="verification")
+        else:
+            serializer.save()
 
         return Response(
             {"detail": "Email address verified successfully."},
@@ -399,7 +409,7 @@ class EmailVerificationView(APIView):
 
 class ResendVerificationEmailView(APIView):
     permission_classes = [permissions.AllowAny]
-    throttle_classes = [ScopedRateThrottle]
+    throttle_classes = [AccountRateThrottle]
     throttle_scope = "email_resend"
 
     @extend_schema(

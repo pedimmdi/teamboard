@@ -2,9 +2,9 @@ openapi: 3.0.3
 info:
   title: TeamBoard API
   version: 1.0.0
-  description: REST API documentation for TeamBoard. The API provides authentication,
-    account management, workspace management, membership management, and workspace
-    invitation workflows.
+  description: REST API documentation for TeamBoard. Includes accounts, workspaces,
+    projects, tasks, private comment and chat attachments, calendars, reminders, notifications,
+    reports, dashboard and public website content.
 paths:
   /api/v1/accounts/email/resend/:
     post:
@@ -59,7 +59,6 @@ paths:
           multipart/form-data:
             schema:
               $ref: '#/components/schemas/EmailVerificationRequest'
-        required: true
       security:
       - BearerAuth: []
       - {}
@@ -906,6 +905,8 @@ paths:
           description: ''
     post:
       operationId: v1_workspaces_chats_messages_create
+      description: Use multipart for up to five PDF, UTF-8 CSV/TXT, PNG or JPEG files.
+        Downloads require conversation access.
       summary: Send a message with optional attachments
       parameters:
       - in: path
@@ -4224,15 +4225,22 @@ components:
     EmailVerificationRequest:
       type: object
       properties:
+        email:
+          type: string
+          format: email
+          minLength: 1
+        code:
+          type: string
+          writeOnly: true
+          minLength: 1
+          pattern: ^[0-9]{5}$
         uid:
           type: string
           minLength: 1
         token:
           type: string
+          writeOnly: true
           minLength: 1
-      required:
-      - token
-      - uid
     EmailVerificationResponse:
       type: object
       properties:
@@ -4819,11 +4827,21 @@ components:
     PasswordResetConfirmRequest:
       type: object
       properties:
+        email:
+          type: string
+          format: email
+          minLength: 1
+        code:
+          type: string
+          writeOnly: true
+          minLength: 1
+          pattern: ^[0-9]{5}$
         uid:
           type: string
           minLength: 1
         token:
           type: string
+          writeOnly: true
           minLength: 1
         new_password:
           type: string
@@ -4836,8 +4854,6 @@ components:
       required:
       - new_password
       - password_confirm
-      - token
-      - uid
     PasswordResetConfirmResponse:
       type: object
       properties:

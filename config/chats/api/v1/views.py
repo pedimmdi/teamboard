@@ -172,6 +172,7 @@ class ChatMessageListCreateView(generics.GenericAPIView):
     @extend_schema(
         tags=["Chats"],
         summary="Send a message with optional attachments",
+        description="Use multipart for up to five PDF, UTF-8 CSV/TXT, PNG or JPEG files. Downloads require conversation access.",
         request=ChatMessageCreateSerializer,
         responses={201: ChatMessageSerializer},
     )

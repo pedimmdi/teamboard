@@ -9,9 +9,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import AuthShell from "@/components/auth/AuthShell";
+import GoogleSignIn, { readGoogleAiReturn } from "@/components/auth/GoogleSignIn";
 import PasswordField from "@/components/auth/PasswordField";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
+import { WebsiteIcon } from "@/components/website/website-icons";
 import { ApiError, getCurrentUser, login } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import {
@@ -36,7 +38,7 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (!isLoading && isAuthenticated) {
-      const ai = getAiConsentReturn(window.location.hash);
+      const ai = getAiConsentReturn(window.location.hash) ?? readGoogleAiReturn();
       if (ai) {
         window.location.replace(ai);
         return;
@@ -146,6 +148,16 @@ export default function LoginPage() {
           {t("Sign in", "ورود")}
         </Button>
       </form>
+
+      <GoogleSignIn />
+      <Link className={styles.verifyLink} href="/verify-email" aria-labelledby="verify-link-title" aria-describedby="verify-link-detail">
+        <span className={styles.verifyIcon}><WebsiteIcon name="inbox" /></span>
+        <span>
+          <strong id="verify-link-title">{t("Verify your email", "تأیید ایمیل")}</strong>
+          <span id="verify-link-detail" className={styles.verifyDetail}>{t("Request a five-digit verification code", "دریافت کد پنج‌رقمی تأیید ایمیل")}</span>
+        </span>
+        <WebsiteIcon name="arrow" className={styles.verifyArrow} width="18" height="18" />
+      </Link>
 
       <p className={styles.footer}>
         {t("Don't have an account?", "حساب کاربری ندارید؟")}{" "}

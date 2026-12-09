@@ -139,6 +139,7 @@ export default function WorkspacesPage() {
             <p>
               {t("Workspaces you belong to.", "فضاهای کاری که در آن‌ها عضویت دارید.")}
             </p>
+            <Link href="/accept-invitation/">{t("Accept an invitation", "پذیرش دعوت")}</Link>
           </div>
 
           <button

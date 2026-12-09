@@ -21,15 +21,28 @@ test("direct messages update in two browsers and support private attachments on 
     await expect(sender.getByText("Start a conversation", {exact: true})).toHaveCount(0);
     await sender.getByRole("button", { name: "browser-chat-teammate@example.com", exact: true }).click();
     await expect(sender.getByRole("button", { name: /Conversations/ })).toBeHidden();
+    let activeSocket;
+    let connections = 0;
+    await recipient.routeWebSocket("**/ws/chats/**", (socket) => {
+      connections++;
+      activeSocket = socket;
+      socket.connectToServer();
+    });
     await recipient.getByRole("button", { name: /browser-test@example\.com/ }).last().click();
     const outgoing = sender.getByRole("region", { name: "browser-chat-teammate@example.com", exact: true });
     const incoming = recipient.getByRole("region", { name: /browser-test@example\.com/ });
     await expect(outgoing.getByText("Live", { exact: true })).toBeVisible();
     await expect(incoming.getByText("Live", { exact: true })).toBeVisible();
+    await recipient.waitForTimeout(11_000);
+    expect(connections).toBe(1);
+    await expect(incoming.getByText("Live", { exact: true })).toBeVisible();
+    await activeSocket.close({ code: 1012, reason: "Test service restart" });
+    await expect.poll(() => connections).toBe(2);
+    await expect(incoming.getByText("Live", { exact: true })).toBeVisible();
     const text = "Realtime chat " + Date.now();
     await outgoing.getByRole("textbox", { name: "Write a message" }).fill(text);
     await outgoing.getByLabel("Attach chat files").setInputFiles({
-      name: "chat-notes.txt", mimeType: "text/plain", buffer: Buffer.from("Private chat attachment"),
+      name: "chat-notes.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.7\nFake document fixture\n%%EOF\n"),
     });
     await outgoing.getByRole("button", { name: "Send message", exact: true }).click();
     await expect(incoming.getByText(text, { exact: true })).toBeVisible({ timeout: 10_000 });
@@ -44,8 +57,8 @@ test("direct messages update in two browsers and support private attachments on 
     await expect(avatar).toHaveCSS("height", "30px");
     await expect(recipient.getByRole("button", {name: /Conversations/})).toBeVisible();
     const download = recipient.waitForEvent("download");
-    await incoming.getByRole("button", { name: /chat-notes.txt/ }).last().click();
-    expect((await download).suggestedFilename()).toBe("chat-notes.txt");
+    await incoming.getByRole("button", { name: /chat-notes.pdf/ }).last().click();
+    expect((await download).suggestedFilename()).toBe("chat-notes.pdf");
     await expect(incoming.getByRole("button", { name: "Delete", exact: true })).toHaveCount(0);
     await expect.poll(() => recipient.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   } finally {

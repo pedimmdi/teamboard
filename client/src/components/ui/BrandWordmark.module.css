@@ -1,6 +1,6 @@
 .wordmark {
   display: inline-flex;
-  align-items: baseline;
+  align-items: center;
   gap: .07em;
   color: inherit;
   font-weight: 850;

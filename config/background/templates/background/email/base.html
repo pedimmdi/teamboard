@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title_en }}</title>
+  <style>
+    @media screen and (max-width: 600px) {
+      .outer { padding: 16px 10px !important; }
+      .content { padding: 24px 20px !important; }
+      .headline { font-size: 24px !important; }
+    }
+  </style>
+</head>
+<body style="margin:0;padding:0;background:#f4f7f5;color:#162b25;font-family:Arial,Tahoma,sans-serif;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" bgcolor="#f4f7f5">
+    <tr>
+      <td class="outer" align="center" style="padding:36px 16px;">
+        <!--[if mso]><table role="presentation" width="560" align="center"><tr><td><![endif]-->
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" bgcolor="#ffffff" style="max-width:560px;border:1px solid #d5e0d9;border-radius:16px;">
+          <tr>
+            <td class="content" style="padding:20px 32px;border-top:4px solid #126853;border-bottom:1px solid #d5e0d9;border-radius:15px 15px 0 0;background:#eff6f2;">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+                <tr>
+                  <td width="48" valign="middle">
+                    {% if logo_url %}
+                    <img src="{{ logo_url }}" alt="" width="36" height="36" style="display:block;border:0;border-radius:9px;">
+                    {% else %}
+                    <table role="presentation" width="36" cellspacing="0" cellpadding="0"><tr><td height="36" align="center" bgcolor="#126853" style="border-radius:9px;color:#ffffff;font:700 22px/36px Arial,sans-serif;">&#10003;</td></tr></table>
+                    {% endif %}
+                  </td>
+                  <td valign="middle" style="color:#162b25;font-size:19px;font-weight:700;line-height:24px;">TeamBoard</td>
+                  <td lang="fa" dir="rtl" align="right" valign="middle" style="color:#126853;font:700 16px/24px Tahoma,Arial,sans-serif;">تیم‌برد</td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td class="content" style="padding:32px;">
+              <h1 class="headline" style="margin:0;font:700 30px/1.2 Arial,sans-serif;color:#162b25;overflow-wrap:anywhere;">{{ title_en }}</h1>
+              <h2 lang="fa" dir="rtl" style="margin:14px 0 0;text-align:right;font:700 22px/1.55 Tahoma,Arial,sans-serif;color:#162b25;overflow-wrap:anywhere;">{{ title_fa }}</h2>
+
+              {% if code %}
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-top:24px;">
+                <tr>
+                  <td align="center" bgcolor="#e4f3eb" style="padding:16px 8px;border:1px solid #c1e0cf;border-radius:12px;">
+                    <p style="margin:0;color:#305347;font:700 13px/1.6 Arial,Tahoma,sans-serif;">One-time code &middot; <span lang="fa" dir="rtl">کد یک‌بارمصرف</span></p>
+                    <p dir="ltr" style="margin:5px 0 0;color:#105240;font:700 34px/1.35 Consolas,'Courier New',monospace;letter-spacing:5px;">{{ code }}</p>
+                  </td>
+                </tr>
+              </table>
+              {% endif %}
+
+              {% if text_en %}
+              <p lang="en" dir="ltr" style="margin:24px 0 0;text-align:left;color:#405950;font:16px/1.65 Arial,sans-serif;overflow-wrap:anywhere;">{{ text_en }}</p>
+              {% endif %}
+              {% if text_fa %}
+              <p lang="fa" dir="rtl" style="margin:16px 0 0;text-align:right;color:#405950;font:15px/1.9 Tahoma,Arial,sans-serif;overflow-wrap:anywhere;">{{ text_fa }}</p>
+              {% endif %}
+
+              {% if reply_body %}
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-top:24px;table-layout:fixed;">
+                <tr>
+                  <td bgcolor="#f4f7f5" style="padding:16px;border:1px solid #d5e0d9;border-radius:10px;">
+                    <div dir="auto" style="color:#162b25;font:16px/1.7 Tahoma,Arial,sans-serif;overflow-wrap:anywhere;word-break:break-word;">{{ reply_body|linebreaksbr }}</div>
+                  </td>
+                </tr>
+              </table>
+              {% endif %}
+
+              {% if action_url %}
+              <table role="presentation" cellspacing="0" cellpadding="0" style="margin-top:24px;">
+                <tr>
+                  <td align="center" bgcolor="#126853" style="border-radius:8px;">
+                    <a href="{{ action_url }}" style="display:inline-block;padding:12px 16px;border:1px solid #126853;border-radius:8px;color:#ffffff;text-decoration:none;font:700 14px/1.55 Arial,Tahoma,sans-serif;">Open Django Admin &middot; <span lang="fa" dir="rtl">باز کردن پنل مدیریت</span></a>
+                  </td>
+                </tr>
+              </table>
+              {% endif %}
+            </td>
+          </tr>
+          <tr>
+            <td class="content" align="center" style="padding:16px 32px;border-top:1px solid #d5e0d9;color:#405950;font:13px/1.6 Arial,Tahoma,sans-serif;">
+              TeamBoard &middot; <span lang="fa" dir="rtl">تیم‌برد</span>
+            </td>
+          </tr>
+        </table>
+        <!--[if mso]></td></tr></table><![endif]-->
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

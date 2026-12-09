@@ -475,15 +475,16 @@ class CommentConversationTests(CommentAPIFixture):
 
     def test_file_only_comment_download_requires_task_access(self):
         self.authenticate(self.member)
-        upload = SimpleUploadedFile("notes.txt", b"project notes", content_type="text/plain")
+        document = b"%PDF-1.7\nTest fixture\n%%EOF\n"
+        upload = SimpleUploadedFile("notes.pdf", document, content_type="application/pdf")
         response = self.client.post(self.list_url(), {"attachment": upload}, format="multipart")
         self.assertEqual(response.status_code, 201, response.data)
-        self.assertEqual(response.data["attachment"], {"filename": "notes.txt", "size": 13})
+        self.assertEqual(response.data["attachment"], {"filename": "notes.pdf", "size": len(document)})
         comment = Comment.objects.get(pk=response.data["id"])
         url = self.detail_url(comment) + "attachment/"
         downloaded = self.client.get(url)
         self.assertEqual(downloaded.status_code, 200)
-        self.assertEqual(b"".join(downloaded.streaming_content), b"project notes")
+        self.assertEqual(b"".join(downloaded.streaming_content), document)
         self.assertIn("attachment;", downloaded["Content-Disposition"])
         self.assertEqual(downloaded["Content-Type"], "application/octet-stream")
 

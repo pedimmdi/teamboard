@@ -1,23 +1,47 @@
 
 from datetime import timedelta
 
+from django.conf import settings
 from django.db import transaction
 from django.db.models import Case, F, Q, When
 from django.utils import timezone
 
-from website.models import BlogPost, ContactMessage
+from background.email_templates import enqueue_branded_email
+from website.models import BlogPost, ContactMessage, ContactReply
 
 
+@transaction.atomic
 def create_contact_message(*, name, email, subject, message):
     """
     Store a validated public contact submission.
     """
-    return ContactMessage.objects.create(
+    submission = ContactMessage.objects.create(
         name=name,
         email=email,
         subject=subject,
         message=message,
     )
+    if settings.CONTACT_NOTIFY_EMAIL:
+        url = f"{settings.FRONTEND_URL.rstrip('/')}/admin/website/contactmessage/{submission.pk}/change/"
+        enqueue_branded_email(
+            "New TeamBoard contact message", settings.DEFAULT_FROM_EMAIL, [settings.CONTACT_NOTIFY_EMAIL],
+            en=("New contact message", "A visitor sent a message through the TeamBoard contact form. Open Django Admin to review it and reply."),
+            fa=("پیام تماس جدید", "پیام تازه‌ای از فرم تماس تیم‌برد دریافت شده است. برای خواندن و پاسخ‌دادن، مدیریت تیم‌برد را باز کنید."),
+            action_url=url, guard={"kind": "contact_notice", "id": str(submission.pk)},
+        )
+    return submission
+
+
+@transaction.atomic
+def queue_contact_reply(*, message, reply_id, body):
+    reply, created = ContactReply.objects.get_or_create(pk=reply_id, defaults={"message": message, "body": body})
+    if created:
+        enqueue_branded_email(
+            "Re: Your TeamBoard support message", settings.CONTACT_SUPPORT_FROM_EMAIL, [message.email],
+            en=("Reply from TeamBoard support", ""), fa=("پاسخ پشتیبانی تیم‌برد", ""),
+            reply_body=body, guard={"kind": "contact_reply", "id": str(reply.pk)},
+        )
+    return created
 
 
 def get_public_blog_posts():

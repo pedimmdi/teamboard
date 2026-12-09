@@ -9,6 +9,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.throttling import ScopedRateThrottle
+from accounts.throttling import AccountRateThrottle
 
 from drf_spectacular.utils import (
     OpenApiParameter,
@@ -525,6 +526,8 @@ class WorkspaceInvitationResendView(
 )
 class WorkspaceInvitationAcceptView(APIView):
     permission_classes = [permissions.IsAuthenticated]
+    throttle_classes = [AccountRateThrottle]
+    throttle_scope = "invitation_accept"
 
     def post(self, request):
         serializer = WorkspaceInvitationAcceptSerializer(

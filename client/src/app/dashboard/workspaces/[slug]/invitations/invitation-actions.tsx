@@ -1,6 +1,7 @@
 
 "use client";
 
+import DesignIcon from "@/components/ui/DesignIcon";
 import { useWorkspaceLocale } from "@/lib/workspace-locale";
 import { useEffect, useRef, useState } from "react";
 
@@ -69,7 +70,7 @@ export default function InvitationActions({
         aria-haspopup="menu"
         onClick={() => setIsOpen((value) => !value)}
       >
-        ⋯
+        <DesignIcon name="more-horizontal" />
       </button>
 
       {isOpen && (

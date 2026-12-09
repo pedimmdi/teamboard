@@ -10,11 +10,11 @@ from django.contrib.auth.tokens import (
     default_token_generator,
 )
 from django.core.exceptions import ValidationError as DjangoValidationError
-from background.services import enqueue_email as send_mail
+from accounts.email_codes import issue_email_code
 from django.db import IntegrityError, transaction
 from django.utils import timezone
-from django.utils.encoding import force_bytes, force_str
-from django.utils.http import urlsafe_base64_encode, urlsafe_base64_decode
+from django.utils.encoding import force_str
+from django.utils.http import urlsafe_base64_decode
 from rest_framework import serializers
 from rest_framework.exceptions import AuthenticationFailed, PermissionDenied
 from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
@@ -30,30 +30,7 @@ User = get_user_model()
 
 
 def send_verification_email(user):
-    uid = urlsafe_base64_encode(force_bytes(user.pk))
-    token = default_token_generator.make_token(user)
-
-    verification_url = (
-        f"{settings.FRONTEND_URL.rstrip('/')}/verify-email/"
-        f"?uid={uid}&token={token}"
-    )
-
-    message = (
-        "Hello,\n\n"
-        "Welcome to TeamBoard.\n\n"
-        "Please verify your email address by opening the following link:\n"
-        f"{verification_url}\n\n"
-        "If you did not create this account, you can ignore this email."
-    )
-
-    send_mail(
-        subject="Verify your TeamBoard email address",
-        message=message,
-        from_email=settings.DEFAULT_FROM_EMAIL,
-        recipient_list=[user.email],
-        fail_silently=False,
-        guard={"kind": "verification", "user_id": user.pk, "token": token},
-    )
+    issue_email_code(user, "verification")
 
 
 class RegisterSerializer(serializers.ModelSerializer):
@@ -125,36 +102,20 @@ class LoginSerializer(TokenObtainPairSerializer):
         if not user.is_email_verified:
             raise PermissionDenied("Email address is not verified.")
 
-        with transaction.atomic():
-            refresh = RefreshToken.for_user(user)
+        return issue_session_tokens(user, request)
 
-            session = UserSession.objects.create(
-                user=user,
-                expires_at=datetime.fromtimestamp(
-                    refresh["exp"],
-                    tz=dt_timezone.utc,
-                ),
-                ip_address=self._get_client_ip(request),
-                user_agent=request.META.get("HTTP_USER_AGENT", "")[:512]
-                if request
-                else "",
-                refresh_token_jti=str(refresh["jti"]),
-            )
 
-            refresh["session_id"] = str(session.id)
-
-            access = refresh.access_token
-
-        return {
-            "refresh": str(refresh),
-            "access": str(access),
-        }
-
-    def _get_client_ip(self, request):
-        if request is None:
-            return None
-
-        return request.META.get("REMOTE_ADDR")
+@transaction.atomic
+def issue_session_tokens(user, request):
+    refresh = RefreshToken.for_user(user)
+    meta = request.META if request is not None else {}
+    session = UserSession.objects.create(
+        user=user, expires_at=datetime.fromtimestamp(refresh["exp"], tz=dt_timezone.utc),
+        ip_address=meta.get("REMOTE_ADDR"), user_agent=meta.get("HTTP_USER_AGENT", "")[:512],
+        refresh_token_jti=str(refresh["jti"]),
+    )
+    refresh["session_id"] = str(session.id)
+    return {"refresh": str(refresh), "access": str(refresh.access_token)}
 
 
 class SessionRefreshTokenSerializer(TokenRefreshSerializer):
@@ -386,34 +347,25 @@ class PasswordResetRequestSerializer(serializers.Serializer):
         if user is None:
             return
 
-        uid = urlsafe_base64_encode(force_bytes(user.pk))
-        token = PasswordResetTokenGenerator().make_token(user)
-
-        reset_url = (
-            f"{settings.FRONTEND_URL.rstrip('/')}"
-            f"/reset-password/?uid={uid}&token={token}"
-        )
-
-        message = (
-            "Hello,\n\n"
-            "You requested a password reset for your TeamBoard account.\n"
-            f"Use this link to choose a new password:\n{reset_url}\n\n"
-            "If you did not request this, you can ignore this email."
-        )
-
-        send_mail(
-            subject="Reset your TeamBoard password",
-            message=message,
-            from_email=settings.DEFAULT_FROM_EMAIL,
-            recipient_list=[user.email],
-            fail_silently=False,
-            guard={"kind": "password_reset", "user_id": user.pk, "token": token},
-        )
+        issue_email_code(user, "password_reset")
 
 
-class PasswordResetConfirmSerializer(serializers.Serializer):
-    uid = serializers.CharField()
-    token = serializers.CharField()
+class AccountCodeInput(serializers.Serializer):
+    email = serializers.EmailField(required=False)
+    code = serializers.RegexField(r"\A[0-9]{5}\Z", required=False, write_only=True)
+    uid = serializers.CharField(required=False)
+    token = serializers.CharField(required=False, write_only=True)
+
+    def use_code(self, attrs):
+        if "email" in attrs or "code" in attrs:
+            if {"email", "code"} <= attrs.keys() and not {"uid", "token"} & attrs.keys():
+                return True
+        elif {"uid", "token"} <= attrs.keys():
+            return False
+        raise serializers.ValidationError({"code": "Enter your email and five-digit code."})
+
+
+class PasswordResetConfirmSerializer(AccountCodeInput):
     new_password = serializers.CharField(
         write_only=True,
         trim_whitespace=False,
@@ -428,6 +380,9 @@ class PasswordResetConfirmSerializer(serializers.Serializer):
             raise serializers.ValidationError({
                 "password_confirm": "Passwords do not match."
             })
+
+        if self.use_code(attrs):
+            return attrs
 
         try:
             user_id = force_str(
@@ -478,11 +433,10 @@ class PasswordResetConfirmSerializer(serializers.Serializer):
         return user
 
 
-class EmailVerificationSerializer(serializers.Serializer):
-    uid = serializers.CharField()
-    token = serializers.CharField()
-
+class EmailVerificationSerializer(AccountCodeInput):
     def validate(self, attrs):
+        if self.use_code(attrs):
+            return attrs
         try:
             user_id = force_str(urlsafe_base64_decode(attrs["uid"]))
             user = User.objects.get(pk=user_id, is_active=True)

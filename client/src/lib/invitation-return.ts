@@ -18,11 +18,12 @@ export function getSafeInvitationReturn(
       return null;
     }
 
-    if (url.pathname !== "/accept-invitation/") {
+    if (!/^\/accept-invitation\/?$/.test(url.pathname)) {
       return null;
     }
 
     const token = url.searchParams.get("token");
+    if (!url.search) return "/accept-invitation/";
 
     if (!token || token.length > 200) {
       return null;

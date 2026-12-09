@@ -1,12 +1,12 @@
 # Connecting TeamBoard to AI clients
 
-The steps below apply once the official TeamBoard HTTPS address is published. Verify the exact redirect URI in the platform before adding it to TeamBoard's OAuth callback policy. The local TeamBoard tests exercise OAuth, PKCE, scopes and revocation. Hosted compatibility is pending access to the official endpoint and eligible accounts.
+The official connection URL is `https://teamboardapp.ir/mcp`. TeamBoard uses exact callback entries for ChatGPT and Claude and a configurable registration policy for Gemini's generated callbacks. The tests exercise OAuth, PKCE, scopes, refresh and revocation. Confirm hosted behavior separately for each provider.
 
 | Client surface | Documented availability | Connection path | Current verification |
 | --- | --- | --- | --- |
-| ChatGPT web | Business and Enterprise/Edu for full custom MCP with workspace permission. Pro can use read and fetch tools. Apply the provider's account and region rules. | Custom MCP server with OAuth and an approved callback. | Official documentation reviewed. Hosted test pending. |
+| ChatGPT web | Business and Enterprise/Edu for full custom MCP with workspace permission. Pro can use read and fetch tools. Apply the provider's account and region rules. | Custom MCP server with OAuth and an approved callback. | Maintainer verified hosted read, task creation, deletion approval, revocation and reconnect. |
 | Claude web and desktop | Custom remote connectors across free and paid plans with account and organization limits. | Custom connector with automatic registration or registered OAuth credentials as supported. | Official documentation reviewed. Hosted test pending. |
-| Gemini Apps | Custom apps for eligible US adults, personal Google accounts, enabled History and English on supported surfaces. | Custom app URL. Use automatic registration where supported or enter approved client credentials when offered. | Official documentation reviewed. Hosted test pending. |
+| Gemini Apps | Custom apps for eligible US adults, personal Google accounts, enabled History and English on supported surfaces. | Custom app URL with Dynamic Client Registration. Use preregistered credentials when the UI requires them. | Hosted-style integration tests pass. Verification with the production Gemini client is pending. |
 | Gemini API and CLI | Developer products with their own availability and authentication. | Follow the configuration for the specific developer client. | Separate from verification of the consumer app. |
 
 ## ChatGPT
@@ -17,6 +17,8 @@ The steps below apply once the official TeamBoard HTTPS address is published. Ve
 4. On an eligible write connection, create one disposable task and retry with the same key to verify that it exists only once. Revoke the connection in TeamBoard and verify that another request requires authorization.
 
 [ChatGPT connection settings](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt) · [ChatGPT OAuth integration](https://developers.openai.com/plugins/build/auth)
+
+ChatGPT can include an optional `ui_locales` parameter on `/oauth/authorize/`, for example `en-US en`. TeamBoard accepts one space-separated list of language tags up to 256 characters and uses the first supported language (`en` or `fa`) as a temporary browser default when no language is set. A well-formed list with unsupported languages uses the normal default. Malformed or repeated values return `invalid_request`. The language hint stays in the UI and has no effect on the registered callback, PKCE, resource, state or scopes. [OpenID Connect authorization request](https://openid.net/specs/openid-connect-core-1_0.html#AuthRequest)
 
 ## Claude
 
@@ -30,11 +32,25 @@ The steps below apply once the official TeamBoard HTTPS address is published. Ve
 ## Gemini Apps
 
 1. Check that your account can use custom connected apps. Enter the official TeamBoard HTTPS endpoint in **Custom apps** or **Gemini Apps Developer Mode**, depending on the surface available to your account.
-2. Use Gemini's automatic OAuth registration where supported, or the approved client ID and secret if the UI asks for preregistration. Operator policy must contain the exact callback for the selected installation.
+2. Select Dynamic Client Registration. The operator enables the production callback environment once. TeamBoard stores the exact callbacks Gemini supplies for each registered client.
 3. Sign in on TeamBoard, review access and use the connected app. In Developer Mode, check the tool name, input, output and OAuth result for your account.
 4. Verify a timezone-sensitive reminder using an explicit offset or `Asia/Tehran`, if the client requests and supports write permissions. Test revocation and reconnect before relying on the integration.
 
 [Gemini Apps availability](https://support.google.com/gemini/answer/17209137) · [Gemini Apps Developer Mode](https://developers.google.com/connected-apps/mcp/dev-mode/usage) · [Gemini OAuth setup](https://developers.google.com/connected-apps/mcp/oauth)
+
+### Gemini OAuth interoperability
+
+Set `TEAMBOARD_MCP_GEMINI_ENVIRONMENTS=production` in `.env.production`. For an isolated environment that needs Google's test or sandbox callbacks, list `production,test,sandbox` or the applicable subset. Each enabled host accepts `/r/<id>` and `/a/<id>` over HTTPS. A callback identifier is one path segment of 1–160 ASCII letters, digits, hyphens or underscores. A Gemini registration accepts up to six distinct callbacks. Exact allowlists for other providers retain their four-callback limit. Test and sandbox hosts require their own flags even if their URLs appear in the exact allowlist. [Deployment guide](deployment.md#mcp-and-licensed-persian-fonts) · [Google's callback patterns](https://developers.google.com/connected-apps/mcp/oauth#authorization-code-flow-simplified-version)
+
+| Area | TeamBoard behavior and production check |
+| --- | --- |
+| Discovery and DCR | Authorization metadata lists the registration, authorization, token and revocation endpoints. Protected resource metadata links to the issuer. Use Gemini's Dynamic Client Registration mode and verify discovery returns HTTP 200. |
+| Authorization and client authentication | Authorization Code with PKCE `S256`, exact registered redirect URI and approved scopes. DCR supports `none` and `client_secret_post`. Inspect the reason log if the client requests another method. |
+| Resource and scopes | Authorization and initial token exchange require the canonical MCP `resource`. `teamboard.read` is required, and additional scopes depend on consent. Google's guide leaves the resource parameter unspecified, so confirm the live authorize and exchange requests use the canonical MCP URL. [MCP Authorization](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization#resource-parameter-implementation) |
+| Refresh and revocation | TeamBoard rotates refresh tokens and detects reuse. Google's general Account Linking guide recommends extending an existing refresh token for persistent linking. Verify that Gemini stores each rotated token and can refresh twice, then disconnect and confirm the token is revoked. [Google Account Linking](https://developers.google.com/identity/account-linking#persistent-linking) |
+| Streamable HTTP | Use `/mcp` over HTTPS. Test an authorized call, denial for a workspace outside the user's membership, and a call after revocation. |
+
+Registration validation failures emit `mcp_oauth_registration_rejected` with a fixed `reason`, such as `invalid_callback_count`, `callback_environment_disabled`, `duplicate_callback` or `unsupported_client_auth_method`. The event contains only a fixed name and reason. HTTP 400 with `invalid_redirect_uri` alone cannot identify the rejected condition. [Gemini OAuth debugging](https://developers.google.com/connected-apps/mcp/oauth#debugging)
 
 ### Gemini API and CLI
 

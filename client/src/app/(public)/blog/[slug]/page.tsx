@@ -1,3 +1,4 @@
+import { headers } from "next/headers";
 import { cache } from "react";
 import Link from "next/link";
 import Markdown from "react-markdown";
@@ -52,6 +53,7 @@ export default async function Article({ params }: ArticleProps) {
     <article className={styles.document}>
       {!fallback && (
         <script
+          nonce={(await headers()).get("x-nonce") ?? undefined}
           type="application/ld+json"
           dangerouslySetInnerHTML={{
             __html: jsonLd({

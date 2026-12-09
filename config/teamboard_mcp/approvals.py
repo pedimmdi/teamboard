@@ -5,11 +5,13 @@ from django.conf import settings
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from drf_spectacular.utils import extend_schema, inline_serializer
 from mcp.server.auth.middleware.auth_context import get_access_token
 from mcp.server.mcpserver.exceptions import ToolError
 from oauth2_provider.models import get_access_token_model
 from pydantic import BaseModel
 from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework import serializers
 from rest_framework.response import Response
 from tasks.access import get_task_or_404
 from tasks.services import TASK_MANAGER_ROLES, _lock_project, delete_task
@@ -92,13 +94,21 @@ def _review(approval):
     }
 
 
+approval_response = inline_serializer(name="MCPTaskApproval", fields={
+    "status": serializers.CharField(), "task_id": serializers.UUIDField(),
+    "task_title": serializers.CharField(), "expires_at": serializers.DateTimeField(),
+})
+
+
 class TaskDeletionApprovalView(ConnectionView):
+    @extend_schema(responses=approval_response)
     def get(self, request, approval_id):
         approval = get_object_or_404(TaskDeletionApproval, pk=approval_id, user=request.user, expires_at__gt=timezone.now())
         if approval.decided_at is None:
             _check_pending(approval, request.user)
         return Response(_review(approval))
 
+    @extend_schema(request=inline_serializer(name="MCPTaskApprovalDecision", fields={"approve": serializers.BooleanField()}), responses=approval_response)
     @transaction.atomic
     def post(self, request, approval_id):
         if request.headers.get("Origin") != settings.MCP_LOCAL_FRONTEND_ORIGIN or not lock_account(request.user.pk):

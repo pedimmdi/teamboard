@@ -26,11 +26,14 @@ def enqueue(kind, payload, *, using="default"):
     return job
 
 
-def enqueue_email(subject, message, from_email, recipient_list, fail_silently=False, guard=None):
-    return enqueue(BackgroundJob.Kind.EMAIL, {
+def enqueue_email(subject, message, from_email, recipient_list, fail_silently=False, guard=None, *, presentation=None):
+    payload = {
         "subject": subject, "body": message, "from_email": from_email,
         "to": list(recipient_list), "guard": guard,
-    })
+    }
+    if presentation is not None:
+        payload["presentation"] = presentation
+    return enqueue(BackgroundJob.Kind.EMAIL, payload)
 
 
 def enqueue_comment_file(key, *, using="default"):

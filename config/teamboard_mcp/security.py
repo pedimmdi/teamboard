@@ -12,13 +12,21 @@ from django.db import connection
 READ_SCOPE = "teamboard.read"
 WRITE_SCOPE = "teamboard.write"
 SENSITIVE_SCOPE = "teamboard.sensitive"
+OFFLINE_SCOPE = "offline_access"
 MCP_SCOPES = {
     READ_SCOPE: "Read TeamBoard records you can access",
     WRITE_SCOPE: "Create and edit TeamBoard records you can manage",
     SENSITIVE_SCOPE: "Request sensitive actions for manual approval in TeamBoard",
+    OFFLINE_SCOPE: "Keep the connection active between conversations",
 }
 REFRESH_IDLE_SECONDS = 8 * 60 * 60
 LOOPBACK_HOSTS = {"localhost", "127.0.0.1", "::1"}
+GEMINI_CALLBACK_HOSTS = {
+    "oauth-redirect.googleusercontent.com": "production",
+    "oauth-redirect-test.googleusercontent.com": "test",
+    "oauth-redirect-sandbox.googleusercontent.com": "sandbox",
+}
+GEMINI_CALLBACK_PATH = re.compile(r"/[ra]/[A-Za-z0-9_-]{1,160}")
 
 
 def digest(value):
@@ -78,11 +86,39 @@ def is_public_https_url(value, *, origin=False):
         return False
 
 
+def hosted_callback_provider(uri):
+    """Return the provider identity and label, or a fixed rejection reason."""
+    try:
+        url = urlsplit(uri)
+        host = url.hostname
+    except ValueError:
+        return None, "invalid_callback_uri"
+
+    environment = GEMINI_CALLBACK_HOSTS.get(host)
+    if environment:
+        if url.scheme != "https" or url.netloc != host:
+            return None, "invalid_callback_origin"
+        if not GEMINI_CALLBACK_PATH.fullmatch(url.path) or uri != f"https://{host}{url.path}":
+            return None, "invalid_callback_path"
+        if environment not in settings.MCP_GEMINI_ENVIRONMENTS:
+            return None, "callback_environment_disabled"
+        return ("gemini", "Gemini Apps"), None
+
+    pinned = settings.MCP_CLIENT_CALLBACKS
+    if uri in pinned and is_public_https_url(uri):
+        return ("exact", pinned[uri]), None
+    if host and any(urlsplit(callback).hostname == host for callback in pinned):
+        return None, "callback_not_allowlisted"
+    return None, "callback_host_not_allowed"
+
+
 def allowed_callback(uri, *, initial=True):
-    return (
-        is_loopback_http_url(uri) if settings.MCP_LOOPBACK_ONLY
-        else is_public_https_url(uri) and (not initial or uri in settings.MCP_CLIENT_CALLBACKS)
-    )
+    if settings.MCP_LOOPBACK_ONLY:
+        return is_loopback_http_url(uri)
+    if not initial:
+        return is_public_https_url(uri)
+    provider, _ = hosted_callback_provider(uri)
+    return provider is not None
 
 
 def allowed_client(application):

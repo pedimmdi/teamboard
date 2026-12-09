@@ -10,6 +10,7 @@ from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.views import View
 from django.views.decorators.csrf import csrf_exempt
+from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serializer
 from oauth2_provider.exceptions import OAuthToolkitError
 from oauth2_provider.models import (
     get_access_token_model,
@@ -21,6 +22,7 @@ from oauth2_provider.oauth2_validators import OAuth2Validator
 from oauth2_provider.views import RevokeTokenView, TokenView
 from oauth2_provider.views.mixins import OAuthLibMixin
 from oauthlib.common import add_params_to_uri
+from rest_framework import serializers
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.parsers import JSONParser
 from rest_framework.permissions import IsAuthenticated
@@ -42,6 +44,9 @@ from .security import (
 BROWSER_COOKIE = "teamboard_local_mcp"
 BROWSER_NONCE = re.compile(r"^[0-9a-f]{64}$")
 INTERACTION_TTL = timedelta(minutes=10)
+UI_LOCALE_COOKIE = "teamboard-locale"
+SUPPORTED_UI_LOCALES = {"en", "fa"}
+UI_LOCALE_TAG = re.compile(r"(?:[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*|[ixIX](?:-[A-Za-z0-9]{1,8})+)")
 OAUTH_PARAMS = {
     "client_id",
     "response_type",
@@ -51,6 +56,7 @@ OAUTH_PARAMS = {
     "code_challenge",
     "code_challenge_method",
     "resource",
+    "ui_locales",
 }
 
 
@@ -58,6 +64,21 @@ def oauth_error(error, status=400):
     return JsonResponse(
         {"error": error}, status=status, headers={"Cache-Control": "no-store"}
     )
+
+
+def preferred_ui_locale(value):
+    if value is None:
+        return None
+    if not 1 <= len(value) <= 256:
+        raise ValueError("Invalid UI locale preference length.")
+    tags = [tag for tag in value.split(" ") if tag]
+    if not tags or any(not UI_LOCALE_TAG.fullmatch(tag) for tag in tags):
+        raise ValueError("Invalid UI locale tag.")
+    for tag in tags:
+        language = tag.split("-", 1)[0].lower()
+        if language in SUPPORTED_UI_LOCALES:
+            return language
+    return None
 
 
 class LocalOAuthValidator(OAuth2Validator):
@@ -131,6 +152,10 @@ class LocalAuthorizeView(LocalOAuthEndpoint, OAuthLibMixin, View):
         ):
             return oauth_error("invalid_request")
         try:
+            ui_locale = preferred_ui_locale(params.get("ui_locales"))
+        except ValueError:
+            return oauth_error("invalid_request")
+        try:
             scopes, credentials = self.validate_authorization_request(request)
         except OAuthToolkitError:
             return oauth_error("invalid_request")
@@ -181,6 +206,11 @@ class LocalAuthorizeView(LocalOAuthEndpoint, OAuthLibMixin, View):
             samesite="Lax",
             secure=not settings.MCP_LOOPBACK_ONLY,
         )
+        if ui_locale and request.COOKIES.get(UI_LOCALE_COOKIE) not in SUPPORTED_UI_LOCALES:
+            response.set_cookie(
+                UI_LOCALE_COOKIE, ui_locale, max_age=int(INTERACTION_TTL.total_seconds()),
+                samesite="Lax", secure=not settings.MCP_LOOPBACK_ONLY,
+            )
         return response
 
 
@@ -264,8 +294,14 @@ class ConsentView(OAuthLibMixin, APIView):
         return response
 
     def find_interaction(self, request):
+        origin = request.headers.get("Origin")
+        same_origin_read = (
+            request.method == "GET" and not origin
+            and request.headers.get("Sec-Fetch-Site") == "same-origin"
+            and request.build_absolute_uri("/").rstrip("/") == settings.MCP_LOCAL_FRONTEND_ORIGIN
+        )
         if (
-            request.headers.get("Origin") != settings.MCP_LOCAL_FRONTEND_ORIGIN
+            (origin != settings.MCP_LOCAL_FRONTEND_ORIGIN and not same_origin_read)
             or not request.user.is_email_verified
         ):
             raise PermissionDenied()
@@ -291,6 +327,12 @@ class ConsentView(OAuthLibMixin, APIView):
             raise NotFound("This authorization request has expired.")
         return interaction
 
+    @extend_schema(parameters=[OpenApiParameter("X-TeamBoard-AI-Interaction", str, OpenApiParameter.HEADER, required=True)], responses=inline_serializer(
+        name="MCPConsent", fields={
+            "client_name": serializers.CharField(), "account_email": serializers.EmailField(),
+            "scopes": serializers.ListField(child=serializers.CharField()), "callback": serializers.URLField(),
+        },
+    ))
     @transaction.atomic
     def get(self, request):
         interaction = self.find_interaction(request)
@@ -313,6 +355,11 @@ class ConsentView(OAuthLibMixin, APIView):
             }
         )
 
+    @extend_schema(
+        parameters=[OpenApiParameter("X-TeamBoard-AI-Interaction", str, OpenApiParameter.HEADER, required=True)],
+        request=inline_serializer(name="MCPConsentDecision", fields={"allow": serializers.BooleanField()}),
+        responses=inline_serializer(name="MCPConsentRedirect", fields={"redirect_url": serializers.URLField()}),
+    )
     @transaction.atomic
     def post(self, request):
         if (

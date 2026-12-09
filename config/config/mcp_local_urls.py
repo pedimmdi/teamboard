@@ -1,5 +1,5 @@
 from teamboard_mcp.approvals import TaskDeletionApprovalView
-from teamboard_mcp.connections import ConnectionListView, RevokeConnectionsView
+from teamboard_mcp.connections import ConnectionListView, RevokeConnectionsView, RevokeConnectionView
 from teamboard_mcp.oauth import (
     ConsentView,
     LocalAuthorizeView,
@@ -49,7 +49,7 @@ urlpatterns = [
     path("api/v1/ai/consent/", ConsentView.as_view(), name="mcp-local-consent"),
     path("api/v1/ai/connections/", ConnectionListView.as_view(), name="ai-connections"),
     path("api/v1/ai/connections/revoke/", RevokeConnectionsView.as_view(), name="ai-revoke-all"),
-    path("api/v1/ai/connections/<int:connection_id>/revoke/", RevokeConnectionsView.as_view(), name="ai-revoke-one"),
+    path("api/v1/ai/connections/<int:connection_id>/revoke/", RevokeConnectionView.as_view(), name="ai-revoke-one"),
     path("api/v1/ai/approvals/tasks/<uuid:approval_id>/", TaskDeletionApprovalView.as_view(), name="ai-task-approval"),
     *teamboard_urls,
 ]
