@@ -5,7 +5,41 @@
 # Environment
 **/.env
 **/.env.*
+**/.env-*
+**/*.env
+**/.envrc*
 !.env.example
+
+# Deployment credentials and backups
+**/secrets/
+**/.secrets/
+**/credentials.json
+**/service-account*.json
+**/secrets.json
+**/secrets.toml
+**/secrets.yaml
+**/secrets.yml
+**/*.key
+**/*.pem
+**/*.p12
+**/*.pfx
+**/*.ppk
+**/id_rsa
+**/id_ed25519
+**/backups/
+**/backup/
+**/*.bak
+**/*.backup
+**/*.dump
+**/*.dump.gz
+**/*.dump.zst
+**/*.sql.gz
+**/*.sql.zst
+**/backup*.sql
+**/dump*.sql
+**/.teamboard-backup.lock
+**/.teamboard-[0-9]*T[0-9]*Z.*/
+**/teamboard-[0-9]*T[0-9]*Z/
 
 # Python
 __pycache__/

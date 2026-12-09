@@ -1,22 +1,43 @@
 # TeamBoard
 
-**[Use TeamBoard online](https://teamboardapp.ir)** · [فارسی](#معرفی-فارسی) · [Contributing](CONTRIBUTING.md) · [Support TeamBoard](https://teamboardapp.ir/support)
+[![CI](https://github.com/pedimmdi/teamboard/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/pedimmdi/teamboard/actions/workflows/tests.yml)
+[![Latest release](https://img.shields.io/github/v/release/pedimmdi/teamboard)](https://github.com/pedimmdi/teamboard/releases/latest)
+[![MIT License](https://img.shields.io/github/license/pedimmdi/teamboard)](LICENSE)
+[![PRs Welcome](https://img.shields.io/github/issues-pr/pedimmdi/teamboard?label=PRs%20welcome)](CONTRIBUTING.md)
 
-TeamBoard is a bilingual project workspace for planning work, tracking tasks, and discussing decisions in context. It uses Next.js and React for the interface, Django REST Framework for the API, PostgreSQL for application data, and Redis and Celery for live updates and background work.
+TeamBoard is a free, open-source workspace for planning projects, tracking tasks and working with your team in English or Persian. The hosted version is live and ready to use in your browser with no local installation.
 
-See [architecture and configuration](docs/architecture.md) for the request flow, API conventions and environment variable reference.
+**[Use TeamBoard online](https://teamboardapp.ir)** · [نسخهٔ آنلاین فارسی](https://teamboardapp.ir/fa) · [معرفی فارسی](#معرفی-فارسی) · [Support TeamBoard](#support-teamboard)
 
-See the [MCP guide](docs/mcp-local.md) for the optional integration, its read and write permissions, local setup, HTTPS configuration and test commands.
+## Contents
+
+- [What you can do](#what-you-can-do) · [Technology](#technology) · [Screenshots](#screenshots)
+- [Start locally](#start-locally) · [Google Sign-In and MCP](#google-sign-in-and-mcp)
+- [Public content and privacy](#public-content-and-privacy) · [API and permissions](#api-and-permissions)
+- [Deployment and operations](#deployment-and-operations) · [Development and verification](#development-and-verification)
+- [Support TeamBoard](#support-teamboard) · [Contributing](#contributing) · [License](#license) · [معرفی فارسی](#معرفی-فارسی)
 
 ## What you can do
 
-- **Browse the public website** in English at `/` or Persian at `/fa`. Both versions include About, Contact, Blog, Privacy and Terms. The header offers **Open dashboard** when you are signed in. Signing out returns you to the home page in your selected language.
-- **Manage accounts and workspaces** with email verification, password reset, profile images, active sessions, invitations, member roles and ownership transfers.
+- **Browse the public website** in English at `/` or Persian at `/fa`. Both versions include About, Contact, Blog, Privacy and Terms. Signed-in users can open the dashboard from the public header. Signing out returns to the home page in the selected language.
+- **Manage accounts and workspaces** with email verification and recovery codes, Google Sign-In, profile images, active sessions, invitations, member roles and ownership transfers.
 - **Plan projects** on a Kanban board or list. Search and filter tasks, assign teammates, track priorities and due dates, comment with mentions and attachments, and set private reminders.
 - **Review the workspace dashboard** for today's tasks, overdue work, upcoming deadlines and follow-up. The browser remembers your last accessible workspace.
 - **Coordinate with calendars, chats and reports.** Browse month, week and day views, use direct or project conversations with unread counts, and export filtered reports to CSV.
 - **Connect ChatGPT** through Plugins using TeamBoard's public MCP URL and OAuth. Mention `@TeamBoard` to read or manage work within your account permissions. Review and revoke active connections in dashboard security settings. [Connection guide](https://teamboardapp.ir/mcp) · [Technical client compatibility](docs/mcp-clients.md)
 - **Choose English or Persian and light or dark mode.** The first visit uses English light. In **Profile → Date and time**, choose Gregorian or Solar Hijri and UTC or Iran time (`Asia/Tehran`). The default is Gregorian and UTC in both languages. Your account keeps these preferences across devices. Timed events retain their UTC instant, and due dates and all-day events retain their civil date.
+
+## Technology
+
+| Layer | Tools |
+| --- | --- |
+| Web | Next.js, React and TypeScript |
+| API and live events | Django, Django REST Framework, Channels and Redis |
+| Data and background jobs | PostgreSQL, Celery and Redis |
+| AI integration | Model Context Protocol over Streamable HTTP, OAuth and PKCE |
+| Deployment and testing | Docker Compose, Caddy, pytest, Node.js test runner, Playwright and GitHub Actions |
+
+[Architecture and environment variables](docs/architecture.md) · [OpenAPI schema](config/schema.yml) · [Frontend quality](docs/frontend-quality.md)
 
 ## Screenshots
 
@@ -75,6 +96,12 @@ python client/scripts/install-persian-font.py "/path/to/IranSansX(SemiPro).zip"
 ```
 
 The installer verifies all 11 faces and creates `client/public/fonts/iransansx/faces.css`. Next.js discovers the installed stylesheet automatically. The directory stays outside Git. Include it in the static assets of the licensed deployment, or use the bundled OFL-licensed Vazirmatn. Set `IRANSANSX_WEBFONT=0` to explicitly select Vazirmatn. Older installations with three individual WOFF2 files can still use `IRANSANSX_WEBFONT=1` until they run the installer.
+
+## Google Sign-In and MCP
+
+**Google Sign-In** is available on deployments configured with a Google OAuth web client. It uses verified Google accounts and keeps eligibility checks for linking existing TeamBoard accounts. Email verification and account recovery also work through TeamBoard's email flows. [Google OAuth configuration](docs/deployment.md#mail-and-google-sign-in)
+
+**MCP** lets ChatGPT read and manage TeamBoard work within the access you approve. Add `https://teamboardapp.ir/mcp` from ChatGPT Plugins, select OAuth, and use `@TeamBoard` in a chat. Deleting a task requires a separate approval in TeamBoard. Review or revoke connections under **Security → AI connections**. [Hosted setup](https://teamboardapp.ir/mcp) · [MCP permissions and local setup](docs/mcp-local.md) · [Technical client compatibility](docs/mcp-clients.md)
 
 ## Public content and privacy
 
@@ -153,9 +180,15 @@ Browser tests cover locale and theme combinations, desktop and mobile layouts, k
 
 CI combines the standard and MCP Django coverage runs. From `config/`, run `python -m coverage run --parallel-mode -m pytest`, then `python -m coverage run --parallel-mode -m pytest teamboard_mcp/tests --ds=config.mcp_local_settings`, then `python -m coverage combine` and `python -m coverage xml`. Frontend coverage uses `npm run test:coverage` from `client/`. The workflow publishes Cobertura and LCOV reports and runs Python and npm dependency audits.
 
-## Contribute
+## Support TeamBoard
 
-Ideas, bug reports, translations, documentation and code changes are welcome. Read [CONTRIBUTING](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md), then browse [issues](https://github.com/pedimmdi/teamboard/issues) or open a pull request from your fork. Report vulnerabilities through [SECURITY](SECURITY.md). See the [changelog](CHANGELOG.md) and [releases](https://github.com/pedimmdi/teamboard/releases) for version history.
+TeamBoard is free to use. Voluntary contributions help cover server costs, maintenance and ongoing development. [Support in English](https://teamboardapp.ir/support) · [حمایت به فارسی](https://teamboardapp.ir/fa/support)
+
+## Contributing
+
+Developers, UI/UX designers, translators, testers and documentation contributors are welcome. Choose an open issue, discuss an idea or open a pull request from your fork. [Open issues](https://github.com/pedimmdi/teamboard/issues?q=is%3Aissue%20is%3Aopen) · [Contribution guide](CONTRIBUTING.md) · [Code of Conduct](CODE_OF_CONDUCT.md)
+
+Use the private reporting process for security concerns. Read the changelog or releases to see what has shipped. [Security policy](SECURITY.md) · [Changelog](CHANGELOG.md) · [GitHub Releases](https://github.com/pedimmdi/teamboard/releases)
 
 ## License
 
@@ -163,12 +196,12 @@ The application is distributed under the [MIT License](LICENSE). Bundled open fo
 
 ## معرفی فارسی
 
-تیم‌برد ابزار رایگان و متن‌باز مدیریت کار تیمی است. در نسخهٔ آنلاین می‌توانید پروژه و کار بسازید، گفتگو و فایل خصوصی داشته باشید و از تقویم، گزارش‌ها و یادآورها استفاده کنید. رابط فارسی راست‌چین است و هر دو زبان تم روشن و تیره دارند. در **نمایه ← تاریخ و ساعت** می‌توانید تقویم میلادی یا شمسی و منطقهٔ زمانی UTC یا ایران را انتخاب کنید. پیش‌فرض هر دو زبان تقویم میلادی و UTC است و تنظیمات در حساب شما برای همهٔ دستگاه‌ها ذخیره می‌شوند. فرم تماس برای کاربران واردشده نام و ایمیل را از حساب می‌گیرد. راهنمای MCP مراحل اتصال به ChatGPT و استفاده از `@TeamBoard` را توضیح می‌دهد. [نسخهٔ آنلاین](https://teamboardapp.ir/fa) · [راهنمای MCP](https://teamboardapp.ir/fa/mcp)
+تیم‌برد ابزار رایگان و متن‌باز مدیریت کار تیمی است. نسخهٔ آنلاین در مرورگر و بدون نیاز به نصب در دسترس است. می‌توانید پروژه و کار بسازید، گفتگو و فایل خصوصی داشته باشید و از تقویم، گزارش‌ها و یادآورها استفاده کنید. رابط فارسی راست‌چین است و هر دو زبان تم روشن و تیره دارند. در **نمایه ← تاریخ و ساعت** می‌توانید تقویم میلادی یا شمسی و منطقهٔ زمانی UTC یا ایران را انتخاب کنید. پیش‌فرض هر دو زبان تقویم میلادی و UTC است و تنظیمات در حساب شما برای همهٔ دستگاه‌ها ذخیره می‌شوند. فرم تماس برای کاربران واردشده نام و ایمیل را از حساب می‌گیرد. ورود با گوگل در استقرارهایی که آن را تنظیم کرده‌اند در دسترس است. راهنمای MCP مراحل اتصال به ChatGPT و استفاده از `@TeamBoard` را توضیح می‌دهد. [نسخهٔ آنلاین](https://teamboardapp.ir/fa) · [راهنمای MCP](https://teamboardapp.ir/fa/mcp)
 
 [تصاویر محصول](#screenshots) نمای داشبورد انگلیسی و برد فارسی را نشان می‌دهند.
 
 برای اجرای محلی، Docker و Compose را نصب کنید، `.env.example` را به `.env` کپی کنید و `SECRET_KEY` و `POSTGRES_PASSWORD` را تنظیم کنید. سپس `docker compose up -d --build` را از ریشهٔ مخزن اجرا کنید. سایت روی `localhost:3000` در دسترس است. [معماری](docs/architecture.md) · [استقرار و بازیابی](docs/deployment.md)
 
-ایده‌ها، گزارش باگ، ترجمه، مستندات و Pull Request خوش‌آمدند. [راهنمای مشارکت](CONTRIBUTING.md) · [قواعد رفتار](CODE_OF_CONDUCT.md) · [گزارش خصوصی امنیتی](SECURITY.md) · [فهرست Issueها](https://github.com/pedimmdi/teamboard/issues)
+از توسعه‌دهندگان، طراحان رابط و تجربهٔ کاربری، مترجمان و سایر مشارکت‌کنندگان استقبال می‌کنیم. [راهنمای مشارکت](CONTRIBUTING.md) · [قواعد رفتار](CODE_OF_CONDUCT.md) · [گزارش خصوصی امنیتی](SECURITY.md) · [Issueهای باز](https://github.com/pedimmdi/teamboard/issues?q=is%3Aissue%20is%3Aopen)
 
-کد پروژه تحت [مجوز MIT](LICENSE) منتشر شده است. [حمایت داوطلبانه](https://teamboardapp.ir/fa/support) به هزینهٔ سرور و ادامهٔ توسعه کمک می‌کند.
+کد پروژه تحت مجوز MIT منتشر شده است. حمایت داوطلبانه به تأمین هزینهٔ سرور، نگهداری و ادامهٔ توسعه کمک می‌کند. [مجوز MIT](LICENSE) · [حمایت داوطلبانه](https://teamboardapp.ir/fa/support)

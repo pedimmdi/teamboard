@@ -2,6 +2,8 @@
 
 TeamBoard exposes an opt-in Streamable HTTP endpoint at `/mcp`. An OAuth connection acts as the user who approved it. The existing backend enforces current workspace, project, task and conversation access. The default Django application continues to serve the existing web product and REST API.
 
+For the hosted TeamBoard service, add `https://teamboardapp.ir/mcp` in ChatGPT Plugins, select OAuth and approve access in TeamBoard. The local workflow below uses a separate development profile. [Hosted connection guide](https://teamboardapp.ir/mcp) · [Technical client compatibility](mcp-clients.md)
+
 ## Run locally
 
 Use a disposable PostgreSQL database and Redis. Start with the environment described in the [README](../README.md#start-locally). The two browser origins must use the same hostname, with explicit ports. The commands here use PowerShell from the repository root:
@@ -69,6 +71,7 @@ Use `DJANGO_SETTINGS_MODULE=config.mcp_settings` with the same ASGI application 
 | `TEAMBOARD_MCP_ISSUER` | The canonical HTTPS API origin, with no trailing slash or path. The resource URL is the issuer plus `/mcp`. |
 | `FRONTEND_URL` | The HTTPS TeamBoard frontend origin. Use an API and frontend under the same site for first-party consent cookies. |
 | `TEAMBOARD_MCP_ALLOWED_CALLBACKS` | JSON object mapping exact approved HTTPS OAuth callback URLs to operator-controlled client names. Dynamic registration is advertised once callbacks are configured. |
+| `TEAMBOARD_MCP_GEMINI_ENVIRONMENTS` | Opt-in Gemini callback environments. The official TeamBoard origin accepts only its `production` environment. |
 | `TEAMBOARD_MCP_UI` | Set to `1` in the Next.js server environment to enable first-party consent, approvals and connection management. |
 | `TEAMBOARD_MCP_PUBLIC_URL` | Set in Next.js after the official HTTPS endpoint is online. The public guide then exposes the URL and copy control. |
 
@@ -99,4 +102,4 @@ The MCP browser fixture starts the actual Uvicorn backend and a built Next.js fr
 
 To run the optional pinned Inspector smoke check, set `E2E_MCP_INSPECTOR=1` and run `npm exec -- playwright test --config playwright.mcp.config.mjs`. The fixture exercises `tools/list` and `teamboard_whoami` over real HTTP using the short-lived browser test credential. If you install Inspector 2.5.0 separately, point `E2E_MCP_INSPECTOR_ENTRY` at its `mcp-inspector` JavaScript entry. See the [Inspector CLI reference](https://github.com/modelcontextprotocol/inspector/tree/main/clients/cli).
 
-Entry points are [ASGI](../config/config/mcp_local_asgi.py), [OAuth and consent](../config/teamboard_mcp/oauth.py), [read tools](../config/teamboard_mcp/tools.py), [write tools](../config/teamboard_mcp/write_tools.py), and [bilingual consent](../client/src/app/(auth)/ai/authorize/page.tsx). The [design notes](mcp-design.md) record the architecture, risk controls and outstanding live tests.
+Entry points include the ASGI wrapper, OAuth and consent, and read and write tools. The design notes record the architecture, risk controls and outstanding live tests. [ASGI](../config/config/mcp_local_asgi.py) · [OAuth and consent](../config/teamboard_mcp/oauth.py) · [Read tools](../config/teamboard_mcp/tools.py) · [Write tools](../config/teamboard_mcp/write_tools.py) · [Bilingual consent](../client/src/app/%28auth%29/ai/authorize/page.tsx) · [Design notes](mcp-design.md)

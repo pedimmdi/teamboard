@@ -151,13 +151,52 @@ activemq-data/
 
 # Environments
 .env
+.env.*
+.env-*
+*.env
+!.env.example
 .envrc
+.envrc.*
 .venv
 env/
 venv/
 ENV/
 env.bak/
 venv.bak/
+
+# Credentials and private keys
+secrets/
+.secrets/
+secrets.json
+secrets.toml
+secrets.yaml
+secrets.yml
+credentials.json
+service-account*.json
+*.key
+*.pem
+*.p12
+*.pfx
+*.ppk
+id_rsa
+id_ed25519
+
+# Local database and deployment backups
+backups/
+backup/
+*.bak
+*.backup
+*.dump
+*.dump.gz
+*.dump.zst
+*.sql.gz
+*.sql.zst
+*.sqlite3
+backup*.sql
+dump*.sql
+.teamboard-backup.lock
+.teamboard-[0-9]*T[0-9]*Z.*/
+teamboard-[0-9]*T[0-9]*Z/
 
 # Spyder project settings
 .spyderproject
