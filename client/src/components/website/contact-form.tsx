@@ -5,6 +5,7 @@ import Link from "next/link";
 import styles from "@/app/(public)/website.module.css";
 import { websitePath, type WebsiteLocale } from "@/lib/website";
 import { retentionSchedule, websiteCopy } from "@/lib/website-copy";
+import { useAuth } from "@/lib/auth";
 
 const fields = [
   { name: "name", maxLength: 120, autoComplete: "name" },
@@ -15,6 +16,8 @@ const fields = [
 
 export default function ContactForm({ locale, retentionDays }: { locale: WebsiteLocale; retentionDays: number | null }) {
   const copy = websiteCopy[locale];
+  const { accessToken, isAuthenticated, isLoading, sessionUnavailable, retrySession } = useAuth();
+  const visibleFields = isAuthenticated ? fields.slice(2) : fields;
   const busy = useRef(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -36,7 +39,10 @@ export default function ContactForm({ locale, retentionDays }: { locale: Website
         `${process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000"}/api/v1/website/contact/`,
         {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            ...(isAuthenticated && accessToken ? { Authorization: "Bearer " + accessToken } : {}),
+          },
           body: JSON.stringify(data),
           credentials: "omit",
           signal: AbortSignal.timeout(15_000),
@@ -55,7 +61,7 @@ export default function ContactForm({ locale, retentionDays }: { locale: Website
       } else if (response.status === 400) {
         const body = await response.json().catch(() => ({}));
         const errors = body?.errors ?? body ?? {};
-        const matchingErrors = fields.flatMap(({ name }) => {
+        const matchingErrors = visibleFields.flatMap(({ name }) => {
           const value = errors[name];
           return value
             ? [[name, locale === "fa" ? copy.form.field : Array.isArray(value) ? value.join(" ") : String(value)]]
@@ -63,6 +69,8 @@ export default function ContactForm({ locale, retentionDays }: { locale: Website
         });
         setFieldErrors(Object.fromEntries(matchingErrors));
         setError(matchingErrors.length ? copy.form.check : copy.form.failed);
+      } else if (response.status === 401) {
+        setError(locale === "fa" ? "نشست شما منقضی شده است. دوباره وارد شوید و پیام را ارسال کنید." : "Your session expired. Sign in again to send your message.");
       } else if (!response.ok) {
         setError(copy.form.failed);
       } else {
@@ -87,6 +95,12 @@ export default function ContactForm({ locale, retentionDays }: { locale: Website
     field.setCustomValidity(message);
   }
 
+  if (isLoading) return <p role="status">{locale === "fa" ? "در حال آماده‌سازی فرم…" : "Loading contact form…"}</p>;
+  if (sessionUnavailable) return <div role="status">
+    <p>{locale === "fa" ? "وضعیت ورود مشخص نیست." : "Could not check your sign-in status."}</p>
+    <button type="button" onClick={retrySession}>{locale === "fa" ? "تلاش دوباره" : "Try again"}</button>
+  </div>;
+
   return (
     <form className={styles.form} onSubmit={submit} onInvalid={localizeValidation} onInput={(event) => {
       const field = event.target;
@@ -94,7 +108,7 @@ export default function ContactForm({ locale, retentionDays }: { locale: Website
     }}>
       {success && <p role="status">{copy.form.success}</p>}
       {error && <p role="alert">{error}</p>}
-      {fields.map(({ name, ...options }) => {
+      {visibleFields.map(({ name, ...options }) => {
         const field = {
           id: `contact-${name}`, name, required: true, maxLength: options.maxLength, disabled: pending,
           "aria-invalid": Boolean(fieldErrors[name]),

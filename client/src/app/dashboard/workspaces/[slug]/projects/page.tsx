@@ -12,7 +12,7 @@ import { useWorkspace } from "../workspace-context";
 import ProjectDialog from "./project-dialog";
 import ProjectForm from "./project-form";
 import styles from "./projects.module.css";
-import { projectRoleLabel, formatProjectDate } from "./project-utils";
+import { projectRoleLabel } from "./project-utils";
 
 function subscribeToMobile(callback: () => void) {
   const query = window.matchMedia("(max-width: 767px)");
@@ -21,7 +21,8 @@ function subscribeToMobile(callback: () => void) {
 }
 
 export default function ProjectsPage() {
-  const { ui, locale, formatNumber } = useWorkspaceLocale();
+  const { ui, formatDate, formatNumber } = useWorkspaceLocale();
+  const createdDate = (date: string) => formatDate(date, { month: "short", day: "2-digit", year: "numeric" });
   const workspace = useWorkspace();
   const { accessToken } = useAuth();
   const [result, setResult] = useState<PaginatedProjects | null>(null);
@@ -127,7 +128,7 @@ export default function ProjectsPage() {
                     <p className={styles.rowDescription}>{project.description}</p>
                     <div className={styles.mobileFooter}>
                       {badge(project.role)}
-                      <span>{formatProjectDate(project.created_at, locale)}</span>
+                      <span>{createdDate(project.created_at)}</span>
                     </div>
                   </Link>
                 ))}
@@ -159,7 +160,7 @@ export default function ProjectsPage() {
                         </p>
                       </td>
                       <td>{badge(project.role)}</td>
-                      <td>{formatProjectDate(project.created_at, locale)}</td>
+                      <td>{createdDate(project.created_at)}</td>
                       <td>
                         <Link
                           href={`${base}/${project.id}/tasks`}
@@ -188,7 +189,7 @@ export default function ProjectsPage() {
                   </div>
                   <p className={styles.rowDescription}>{project.description}</p>
                   <div className={styles.mobileFooter}>
-                    <span>{ui("Created")} {formatProjectDate(project.created_at, locale)}</span>
+                    <span>{ui("Created")} {createdDate(project.created_at)}</span>
                     <Link
                       href={`${base}/${project.id}/tasks`}
                       aria-label={ui("Open {0}", project.name)}

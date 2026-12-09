@@ -2,11 +2,9 @@ import Link from "next/link";
 import McpUrlCopy from "@/components/website/mcp-url-copy";
 import { WebsiteIcon } from "@/components/website/website-icons";
 import { getLocale } from "@/lib/server-preferences";
-import { getMcpPublicUrl, mcpPageCopy, mcpProviders } from "@/lib/mcp-public";
+import { chatGptGuide, getMcpPublicUrl, mcpPageCopy, officialMcpUrl } from "@/lib/mcp-public";
 import { publicMetadata, websitePath } from "@/lib/website";
 import styles from "../website.module.css";
-
-const connectionGuide = "https://github.com/pedimmdi/teamboard/blob/main/docs/mcp-clients.md";
 
 export async function generateMetadata() {
   const locale = await getLocale();
@@ -26,7 +24,7 @@ export default async function McpPage() {
           <p>{copy.lead}</p>
           <div className={styles.mcpActions}>
             <Link className={styles.primary} href="#setup">{copy.seeSetup}</Link>
-            <Link className={styles.secondary} href={connectionGuide}>{copy.developerGuide}</Link>
+            <Link className={styles.secondary} href={chatGptGuide}>{copy.developerGuide}</Link>
           </div>
         </div>
       </header>
@@ -42,11 +40,12 @@ export default async function McpPage() {
           <h2 id="mcp-prompts">{copy.promptsTitle}</h2>
           <p>{copy.promptsDescription}</p>
           <div className={styles.mcpGrid}>
-            {copy.prompts.map(({ question, caption, icon }) => (
+            {copy.prompts.map(({ question, caption, capability, icon }) => (
               <div className={styles.mcpCard} key={caption}>
                 <span className={styles.featureIcon}><WebsiteIcon name={icon} /></span>
                 <h3>{caption}</h3>
-                <p>{question}</p>
+                <p>{capability}</p>
+                <p><q>{question}</q></p>
               </div>
             ))}
           </div>
@@ -54,17 +53,19 @@ export default async function McpPage() {
 
         <section className={styles.mcpGroup} aria-labelledby="setup">
           <h2 id="setup">{copy.setupTitle}</h2>
-          <p>{copy.setupDescription}</p>
-          <div className={styles.mcpGrid}>
-            {mcpProviders.map(({ id, name, docs }) => (
-              <section className={styles.mcpCard} key={id}>
-                <h3><bdi>{name}</bdi></h3>
-                <p>{copy.providers[id].availability}</p>
-                <ol>{copy.providers[id].steps.map((step) => <li key={step}>{step}</li>)}</ol>
-                <Link href={docs}>{copy.providerGuide(name)}</Link>
-              </section>
-            ))}
+          <div className={styles.mcpCard}>
+            <ol>{copy.setupSteps.map((step, index) => (
+              <li key={step}>{step}{index === 1 && <p><code dir="ltr">{officialMcpUrl}</code></p>}</li>
+            ))}</ol>
+            <p>{copy.developerNote}</p>
+            <Link href="https://chatgpt.com/plugins">{copy.openChatGpt}</Link>
           </div>
+        </section>
+
+        <section className={styles.mcpCard} aria-labelledby="mcp-use">
+          <h2 id="mcp-use">{copy.useTitle}</h2>
+          <p>{copy.useDescription}</p>
+          <p><q><bdi dir="ltr">@TeamBoard</bdi> {copy.useExample}</q></p>
         </section>
 
         <div className={styles.mcpGrid}>
@@ -76,23 +77,10 @@ export default async function McpPage() {
           <section className={styles.mcpCard}>
             <h2>{copy.disconnectTitle}</h2>
             <p>{copy.disconnect}</p>
-            <Link href={websitePath("/contact", locale)}>{copy.contact}</Link>
+            {url && <Link href="/dashboard/security/ai">{copy.manage}</Link>}
           </section>
         </div>
 
-        <section className={styles.mcpGroup} aria-labelledby="mcp-faq">
-          <h2 id="mcp-faq">{copy.faqTitle}</h2>
-          {copy.faq.map(({ question, answer }) => (
-            <details className={styles.mcpCard} key={question}>
-              <summary>{question}</summary>
-              <p>{answer}</p>
-            </details>
-          ))}
-          <div className={styles.mcpActions}>
-            <Link href="https://aistudio.google.com/docs/function-calling#mcp">{copy.sdkGuide}</Link>
-            <Link href="https://geminicli.com/docs/tools/mcp-server/">{copy.cliGuide}</Link>
-          </div>
-        </section>
       </div>
     </article>
   );

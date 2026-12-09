@@ -2,6 +2,7 @@
 from unittest.mock import patch
 
 from django.core.cache import cache
+from django.contrib.auth import get_user_model
 from django.urls import reverse
 
 from rest_framework import status
@@ -132,6 +133,15 @@ class ContactSecurityTests(APITestCase):
         )
 
         self.assertEqual(ContactMessage.objects.count(), 2)
+
+    def test_honeypot_and_ip_throttle_apply_to_authenticated_contact(self):
+        with patch("rest_framework.throttling.ScopedRateThrottle.THROTTLE_RATES", {"website_contact": "2/hour"}):
+            self.assertEqual(self.client.post(self.url, self.payload, format="json").status_code, 201)
+            self.client.force_authenticate(user=get_user_model().objects.create_user(email="spam-fixture@example.com"))
+            payload = {"subject": "Hello", "message": "Message", "website_url": "https://spam.example"}
+            self.assertEqual(self.client.post(self.url, payload, format="json").status_code, 201)
+            self.assertEqual(self.client.post(self.url, self.payload, format="json").status_code, 429)
+        self.assertEqual(ContactMessage.objects.count(), 1)
 
     def test_null_character_is_rejected(self):
         response = self.client.post(

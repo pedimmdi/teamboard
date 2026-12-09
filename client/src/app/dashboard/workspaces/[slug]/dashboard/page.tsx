@@ -125,7 +125,9 @@ export default function WorkspaceDashboardPage() {
                                 ? formatDate(item.run_at, { dateStyle: "medium", timeStyle: "short" })
                                 : null,
                               item.starts_at
-                                ? formatDate(item.starts_at, { dateStyle: "medium", timeStyle: "short" })
+                                ? item.all_day
+                                  ? formatDate(item.starts_at.slice(0, 10), { dateStyle: "medium" })
+                                  : formatDate(item.starts_at, { dateStyle: "medium", timeStyle: "short" })
                                 : null,
                             ]
                               .filter(Boolean)

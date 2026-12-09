@@ -1,6 +1,7 @@
 "use client";
 
 import { useWorkspaceLocale } from "@/lib/workspace-locale";
+import AccountDateInput from "@/components/ui/AccountDateInput";
 import { useState } from "react";
 import type { ProjectMember } from "@/lib/api";
 import AssigneePicker from "./assignee-picker";
@@ -144,14 +145,13 @@ export default function TaskFiltersDialog({
         </div>
         <div className={styles.field}>
           <label htmlFor="task-due-before">{ui("Due before")}</label>
-          <input
+          <AccountDateInput
             id="task-due-before"
-            type="date"
             value={draft.dueBefore}
-            onChange={(event) =>
+            onValueChange={(value) =>
               setDraft((current) => ({
                 ...current,
-                dueBefore: event.target.value,
+                dueBefore: value,
               }))
             }
           />

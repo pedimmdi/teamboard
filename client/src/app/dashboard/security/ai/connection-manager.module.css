@@ -1,6 +1,7 @@
-.list { display: grid; gap: .75rem; padding: 0; list-style: none; }
+.list { margin: 0; padding: 0; list-style: none; }
 .row, .actions { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; }
-.row { justify-content: space-between; padding-block: .8rem; border-block-end: 1px solid var(--border); overflow-wrap: anywhere; }
+.row { justify-content: space-between; padding-block: .65rem; border-block-end: 1px solid var(--border); overflow-wrap: anywhere; }
+.row:first-child { padding-block-start: 0; }
 .row p, .row time { color: var(--text-secondary); }
 .actions { margin-block-start: 1rem; }
 .row button, .actions button {

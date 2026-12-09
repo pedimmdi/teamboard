@@ -1,0 +1,77 @@
+import { expect, test } from "@playwright/test";
+
+const email = "browser-date-preferences@example.com";
+
+async function signIn(page) {
+  await page.goto("/login");
+  await page.getByLabel("Email address", { exact: true }).fill(email);
+  await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_PASSWORD);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page).toHaveURL(/\/dashboard/);
+}
+
+test("date preferences follow the account and Contact uses authenticated identity in both locales", async ({ page, browser, baseURL }) => {
+  test.setTimeout(90_000);
+  await page.goto("/contact");
+  await expect(page.getByLabel("Your name")).toBeVisible();
+  await expect(page.getByLabel("Email address")).toBeVisible();
+  await signIn(page);
+  await page.goto("/dashboard/profile");
+  const calendar = page.getByLabel("Calendar system");
+  const zone = page.getByLabel("Time zone", { exact: true });
+  await expect(calendar).toHaveValue("gregory");
+  await expect(zone).toHaveValue("UTC");
+  await calendar.selectOption("persian");
+  await zone.selectOption("Asia/Tehran");
+  await page.getByRole("button", { name: "Save changes", exact: true }).click();
+  await expect(page.getByText("Your profile has been updated.")).toBeVisible();
+
+  const device = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 } });
+  try {
+    const mobile = await device.newPage();
+    await signIn(mobile);
+    await mobile.goto("/dashboard/profile");
+    await expect(mobile.getByLabel("Calendar system")).toHaveValue("persian");
+    await expect(mobile.getByLabel("Time zone", { exact: true })).toHaveValue("Asia/Tehran");
+    await mobile.goto("/dashboard/workspaces/dateprefs/calendar");
+    await expect(mobile.getByLabel("Event times")).toHaveCount(0);
+    await mobile.getByRole("button", { name: "New event" }).click();
+    const event = mobile.getByRole("dialog", { name: "New event" });
+    await event.getByLabel(/^Project/).selectOption({ label: "Date preferences project" });
+    await event.getByLabel("Title").fill("Persian calendar browser check");
+    const start = event.getByLabel("Starts at (Iran time)");
+    await start.fill("۱۴۰۵/۱۳/۰۱ ۰۹:۰۰");
+    await expect(start).toHaveAttribute("aria-invalid", "true");
+    await start.fill("۱۴۰۵/۰۱/۰۱ ۰۹:۰۰");
+    await event.getByLabel("Ends at (Iran time)").fill("۱۴۰۵/۰۱/۰۱ ۱۰:۰۰");
+    const saved = mobile.waitForResponse((response) => response.request().method() === "POST"
+      && response.url().endsWith("/calendar/") && response.status() === 201);
+    await event.getByRole("button", { name: "Save event" }).click();
+    expect((await (await saved).json()).starts_at).toBe("2026-03-21T05:30:00Z");
+
+    for (const { screen, path, subject, message, send, success } of [
+      { screen: page, path: "/contact", subject: "Subject", message: "Message", send: "Send message", success: /Your message has been received/ },
+      { screen: mobile, path: "/fa/contact", subject: "موضوع", message: "پیام", send: "ارسال پیام", success: /پیامتان دریافت شد/ },
+    ]) {
+      if (path === "/fa/contact") {
+        await device.addCookies([{ url: baseURL, name: "teamboard-theme", value: "dark" }]);
+      }
+      await screen.goto(path);
+      await expect(screen.locator("html")).toHaveAttribute("dir", path.startsWith("/fa") ? "rtl" : "ltr");
+      await expect(screen.locator("html")).toHaveAttribute("data-theme", path.startsWith("/fa") ? "dark" : "light");
+      await expect(screen.locator("#contact-name, #contact-email")).toHaveCount(0);
+      await screen.getByLabel(subject, { exact: true }).fill("Browser contact");
+      await screen.getByLabel(message, { exact: true }).fill("Contact message from an authenticated account.");
+      const submission = screen.waitForRequest((request) => request.method() === "POST"
+        && request.url().endsWith("/api/v1/website/contact/"));
+      await screen.getByRole("button", { name: send }).click();
+      const request = await submission;
+      expect(request.headers().authorization).toMatch(/^Bearer /);
+      expect(Object.keys(request.postDataJSON()).sort()).toEqual(["message", "subject", "website_url"]);
+      await expect(screen.getByRole("status").filter({ hasText: success })).toBeVisible();
+      expect(await screen.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    }
+  } finally {
+    await device.close();
+  }
+});

@@ -2,6 +2,9 @@ import asyncio
 import base64
 import hashlib
 import json
+import os
+import subprocess
+import sys
 from urllib.parse import parse_qs, urlencode, urlsplit
 
 import pytest
@@ -30,6 +33,30 @@ GEMINI_HOSTS = (
     "https://oauth-redirect-sandbox.googleusercontent.com",
 )
 PASSWORD = "Test OAuth client registration only"
+
+
+@pytest.mark.parametrize("official", [True, False])
+def test_hosted_settings_gate_gemini_test_callbacks(official):
+    origin = "https://teamboardapp.ir" if official else FRONTEND
+    env = {
+        **os.environ,
+        "DJANGO_SETTINGS_MODULE": "config.mcp_settings",
+        "FRONTEND_URL": origin,
+        "ALLOWED_HOSTS": urlsplit(origin).hostname,
+        "SECRET_KEY": "teamboard-test-fixture-not-a-production-key-" + "0123456789",
+        "TEAMBOARD_MCP_ISSUER": origin,
+        "TEAMBOARD_MCP_ALLOWED_CALLBACKS": json.dumps({CHATGPT_CALLBACK: "ChatGPT"}),
+        "TEAMBOARD_MCP_GEMINI_ENVIRONMENTS": "production,test,sandbox",
+        "EMAIL_BACKEND": "django.core.mail.backends.locmem.EmailBackend",
+    }
+    runner = (
+        "import json; from teamboard_mcp.security import allowed_callback; "
+        "import sys; print(json.dumps([allowed_callback(url) for url in sys.argv[1:]]))"
+    )
+    callbacks = [CHATGPT_CALLBACK, *(host + "/r/test-fixture" for host in GEMINI_HOSTS)]
+    result = subprocess.run([sys.executable, "-c", runner, *callbacks], env=env, check=True,
+                            capture_output=True, text=True)
+    assert json.loads(result.stdout) == [True, True, not official, not official]
 
 
 @pytest.mark.django_db(transaction=True)

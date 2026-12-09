@@ -16,47 +16,15 @@ export function getMcpPublicUrl(configured: string | undefined): string | null {
   }
 }
 
-export const mcpProviders = [
-  { id: "chatgpt", name: "ChatGPT", docs: "https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt" },
-  { id: "claude", name: "Claude", docs: "https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp" },
-  { id: "gemini", name: "Gemini Apps", docs: "https://support.google.com/gemini/answer/17209137" },
-] as const;
+export const chatGptGuide = "https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt";
+export const officialMcpUrl = "https://teamboardapp.ir/mcp";
 
-type ProviderId = typeof mcpProviders[number]["id"];
-type ProviderGuide = { availability: string; steps: readonly string[] };
-type Prompt = { question: string; caption: string; icon: "board" | "chat" | "inbox" };
-type McpPageCopy = {
-  title: string;
-  description: string;
-  lead: string;
-  seeSetup: string;
-  developerGuide: string;
-  serverUrl: string;
-  endpointDescription: string;
-  copy: { action: string; success: string; failure: string };
-  promptsTitle: string;
-  promptsDescription: string;
-  prompts: readonly Prompt[];
-  setupTitle: string;
-  setupDescription: string;
-  providerGuide: (name: string) => string;
-  providers: Record<ProviderId, ProviderGuide>;
-  securityTitle: string;
-  security: string;
-  disconnectTitle: string;
-  disconnect: string;
-  privacy: string;
-  faqTitle: string;
-  faq: readonly { question: string; answer: string }[];
-  sdkGuide: string;
-  cliGuide: string;
-  contact: string;
-};
+type Prompt = { caption: string; capability: string; question: string; icon: "board" | "chat" | "inbox" | "reports" | "calendar" | "lock" };
 
 export const mcpPageCopy = {
   en: {
     title: "AI integrations with MCP",
-    description: "Explore TeamBoard’s AI integration, available tools, account permissions and connection guides for ChatGPT, Claude and Gemini Apps.",
+    description: "Connect TeamBoard to ChatGPT to read and manage workspaces, projects, tasks and more with your account permissions.",
     lead: "Bring your TeamBoard tasks, project context and conversations into the AI tools you use. Model Context Protocol (MCP) gives those tools a standard way to request the information your account can access.",
     seeSetup: "View connection guides",
     developerGuide: "Developer documentation",
@@ -64,61 +32,38 @@ export const mcpPageCopy = {
     endpointDescription: "Use this address in your AI app’s custom connection settings. TeamBoard uses OAuth for authorization.",
     copy: { action: "Copy URL", success: "Server URL copied.", failure: "Select and copy the URL manually." },
     promptsTitle: "What you can ask",
-    promptsDescription: "Read accessible workspaces, projects, chats, calendars and reports. A separate write permission enables actions such as creating tasks and reminders.",
+    promptsDescription: "The available tools follow your TeamBoard permissions. Creating and editing records requires write access. Task deletion requires your approval in TeamBoard.",
     prompts: [
-      { question: "Show my overdue tasks in the Website workspace.", caption: "Tasks and deadlines", icon: "board" },
-      { question: "Summarize the recent messages in the Backend project chat.", caption: "Project conversations", icon: "chat" },
-      { question: "What are my five most recent unread notifications?", caption: "Your inbox", icon: "inbox" },
-      { question: "Create a task called Review landing page in Website for Ali, due Friday. Ask me if anything is ambiguous.", caption: "Create a task", icon: "board" },
+      { caption: "Workspaces and projects", capability: "View your account and session summary, workspaces, projects, members, invitations and dashboards.", question: "Who can access the Website project, and what is on its dashboard?", icon: "board" },
+      { caption: "Tasks and files", capability: "Find tasks, read their details and comments, and see available attachment information.", question: "Find my overdue Website tasks and show the comments and attachments for the most urgent one.", icon: "board" },
+      { caption: "Chats and notifications", capability: "Read chats, messages, attachment details and unread counts. With write access, start direct chats, send messages or mark notifications as read.", question: "Summarize the latest Backend chat messages and show my unread notifications.", icon: "chat" },
+      { caption: "Calendar and reminders", capability: "Read events, timelines and reminders. With write access, create or edit events and create, edit or cancel your task reminders.", question: "Add a project meeting on Friday at 10:00 Asia/Tehran and remind me one day before the launch task.", icon: "calendar" },
+      { caption: "Reports and articles", capability: "Read task reports, activity history, workload and public blog posts.", question: "Compare this week's task activity with last week and summarize the project workload.", icon: "reports" },
+      { caption: "Create or edit work", capability: "Create or update workspaces, projects, tasks and task comments. Move tasks between board columns.", question: "Create a task called Review landing page in Website for Ali and move it to In progress. Ask if anything is unclear.", icon: "board" },
+      { caption: "Approve task deletion", capability: "Request deletion of a task you can manage. TeamBoard opens a review page where you confirm the exact task before deleting it.", question: "Request deletion of my duplicate task and show me the approval link.", icon: "lock" },
     ],
-    setupTitle: "Connect your AI app",
-    setupDescription: "These steps describe the providers’ custom MCP settings. Setup requires a published TeamBoard endpoint and an eligible account.",
-    providerGuide: (name: string) => `Official ${name} guide`,
-    providers: {
-      chatgpt: {
-        availability: "Full custom MCP is documented for Business and Enterprise/Edu on the web, subject to workspace permissions. Pro supports read and fetch tools.",
-        steps: [
-          "In ChatGPT on the web, go to Plugins and choose Add custom MCP server.",
-          "Enter TeamBoard as the name, add the published server URL and select OAuth.",
-          "Review ChatGPT’s warning, sign in on TeamBoard and review the requested access. Review the discovered tools before using the connection.",
-        ],
-      },
-      claude: {
-        availability: "Claude supports custom remote connectors on Free and paid plans. Free accounts have one custom connector. Organization permissions and supported regions apply.",
-        steps: [
-          "In Customize → Connectors, add a custom connector. For Team or Enterprise, your organization may need to add it first.",
-          "Name the connector TeamBoard and paste the published server URL. Review the detected OAuth settings.",
-          "Connect, sign in on TeamBoard and review the requested access. Enable the connector in the conversation where you want to use it.",
-        ],
-      },
-      gemini: {
-        availability: "Google currently documents custom apps for US adults with personal Google accounts, enabled History and English. Setup starts on the web.",
-        steps: [
-          "In Gemini on the web, open Settings → Connected Apps and find Custom apps.",
-          "Paste the published server URL and follow the connection setup. Use OAuth configuration provided by TeamBoard if the setup requests it.",
-          "Sign in on TeamBoard and review the requested access. In Gemini, select the linked app with @ when you want to use it.",
-        ],
-      },
-    },
+    setupTitle: "Connect ChatGPT",
+    setupSteps: [
+      "Sign in to ChatGPT on the web and open Plugins. Select the plus button and choose Add custom MCP server.",
+      "Enter TeamBoard as the name. Under Connection, select Server URL and paste the address below.",
+      "Select OAuth. Review the connection warning and create the plugin.",
+      "Sign in to TeamBoard when prompted, approve the requested access and review the discovered tools in ChatGPT.",
+    ],
+    developerNote: "The current Plugins flow opens directly from Plugins. Developer Mode is unnecessary for this flow.",
+    openChatGpt: "Open ChatGPT Plugins",
+    useTitle: "Use @TeamBoard in a chat",
+    useDescription: "In a ChatGPT conversation, type @TeamBoard and select TeamBoard from the list. Mention it again when a follow-up needs fresh data or another action.",
+    useExample: "Show my open tasks in the Website project.",
     securityTitle: "You control access",
-    security: "Sign in and approve access on TeamBoard. Each call uses an MCP credential and checks your current permissions. Your chosen AI provider receives the results of the calls it makes, so review its data settings before sharing workspace information.",
+    security: "Sign in and approve access on TeamBoard. Each call uses an MCP credential and checks your current permissions. ChatGPT receives the results of the calls it makes.",
     disconnectTitle: "Disconnect and revoke",
-    disconnect: "In TeamBoard, open Security → AI connections to revoke one client or all clients. Then remove TeamBoard from the AI app’s plugin or connector settings. Review the provider’s settings to manage data already sent there.",
+    disconnect: "In TeamBoard, open Security → AI connections to revoke one client or all clients. You can also remove TeamBoard from ChatGPT Plugins.",
     privacy: "TeamBoard privacy policy",
-    faqTitle: "Questions and troubleshooting",
-    faq: [
-      { question: "Why can’t I find the connection option?", answer: "Check your AI provider’s account, region and workspace requirements. If your account is managed by an organization, ask its administrator to check your permissions." },
-      { question: "Why does the connection fail or show no tools?", answer: "Use the official HTTPS server address, including its path. Check if the integration is available, finish TeamBoard sign-in and verify the connection is enabled in your AI app." },
-      { question: "Can AI create tasks or download files?", answer: "A write connection can create a task within your existing permissions. Attachment metadata is available to authorized connections. Open attachments in TeamBoard." },
-      { question: "How do Gemini Apps, API and CLI differ?", answer: "Gemini Apps is the consumer connection described above. Gemini API and Gemini CLI each have their own developer configuration and compatibility checks." },
-    ],
-    sdkGuide: "Gemini API documentation",
-    cliGuide: "Gemini CLI documentation",
-    contact: "Contact TeamBoard support",
+    manage: "Manage AI connections",
   },
   fa: {
     title: "اتصال به هوش مصنوعی با MCP",
-    description: "راهنمای اتصال تیم‌برد به هوش مصنوعی، ابزارهای موجود، دسترسی‌های حساب و مراحل تنظیم در ChatGPT، Claude و Gemini Apps.",
+    description: "تیم‌برد را به ChatGPT وصل کنید تا فضاهای کاری، پروژه‌ها و کارها را در محدودهٔ دسترسی حساب‌تان بررسی و مدیریت کنید.",
     lead: "کارها، اطلاعات پروژه‌ها و گفتگوهای تیم‌برد را در ابزار هوش مصنوعی‌تان بررسی کنید. پروتکل زمینهٔ مدل (MCP) راهی استاندارد برای درخواست اطلاعاتی است که حساب شما در تیم‌برد به آن‌ها دسترسی دارد.",
     seeSetup: "مشاهدهٔ راهنمای اتصال",
     developerGuide: "مستندات توسعه‌دهندگان",
@@ -126,56 +71,33 @@ export const mcpPageCopy = {
     endpointDescription: "این نشانی را در تنظیمات اتصال سفارشی ابزار هوش مصنوعی وارد کنید. تیم‌برد دسترسی را با OAuth تأیید می‌کند.",
     copy: { action: "کپی نشانی", success: "نشانی سرور کپی شد.", failure: "نشانی را انتخاب کنید و دستی کپی کنید." },
     promptsTitle: "چه سؤال‌هایی می‌توانید بپرسید؟",
-    promptsDescription: "فضاهای کاری، پروژه‌ها، گفتگوها، تقویم و گزارش‌های مجاز را بررسی کنید. با مجوز جداگانهٔ نوشتن می‌توانید کار و یادآور بسازید.",
+    promptsDescription: "ابزارها تابع مجوزهای حساب شما در تیم‌برد هستند. ایجاد و ویرایش به دسترسی نوشتن نیاز دارد و حذف کار با تأیید شما در تیم‌برد انجام می‌شود.",
     prompts: [
-      { question: "کارهای عقب‌افتادهٔ من در فضای کاری وب‌سایت را نشان بده.", caption: "کارها و مهلت‌ها", icon: "board" },
-      { question: "پیام‌های اخیر گفتگوی پروژهٔ بک‌اند را خلاصه کن.", caption: "گفتگوهای پروژه", icon: "chat" },
-      { question: "پنج اعلان خوانده‌نشدهٔ آخر من چه هستند؟", caption: "صندوق اعلان‌ها", icon: "inbox" },
-      { question: "در پروژهٔ وب‌سایت، کار «بازبینی صفحهٔ خانه» را برای علی تا جمعه ثبت کن. اگر موردی مبهم است، از من بپرس.", caption: "ساخت کار", icon: "board" },
+      { caption: "فضاهای کاری و پروژه‌ها", capability: "اطلاعات حساب و خلاصهٔ نشست‌ها، فضاهای کاری، پروژه‌ها، اعضا، دعوت‌ها و داشبوردها را ببینید.", question: "چه کسانی به پروژهٔ وب‌سایت دسترسی دارند و داشبورد آن چه وضعیتی دارد؟", icon: "board" },
+      { caption: "کارها و پیوست‌ها", capability: "کارها را پیدا کنید و جزئیات، نظرها و مشخصات پیوست‌های مجاز را ببینید.", question: "کارهای عقب‌افتادهٔ من در وب‌سایت را پیدا کن و نظرها و پیوست‌های فوری‌ترین کار را نشان بده.", icon: "board" },
+      { caption: "گفتگو و اعلان‌ها", capability: "گفتگوها، پیام‌ها، مشخصات پیوست‌ها و تعداد موارد خوانده‌نشده را ببینید. با مجوز نوشتن، گفتگوی مستقیم شروع کنید، پیام بفرستید یا اعلان‌ها را خوانده‌شده کنید.", question: "پیام‌های اخیر گفتگوی بک‌اند را خلاصه کن و اعلان‌های خوانده‌نشدهٔ من را نشان بده.", icon: "chat" },
+      { caption: "تقویم و یادآورها", capability: "رویدادها، خط زمانی و یادآورها را ببینید. با مجوز نوشتن، رویداد بسازید یا ویرایش کنید و یادآور کار را بسازید، تغییر دهید یا لغو کنید.", question: "برای جمعه ساعت ۱۰ به وقت ایران یک جلسهٔ پروژه بگذار و یک روز قبل از مهلت انتشار به من یادآوری کن.", icon: "calendar" },
+      { caption: "گزارش‌ها و مقاله‌ها", capability: "گزارش کارها، تاریخچهٔ فعالیت، حجم کار اعضا و مقاله‌های عمومی بلاگ را بخوانید.", question: "فعالیت این هفته را با هفتهٔ قبل مقایسه کن و حجم کار اعضای پروژه را خلاصه کن.", icon: "reports" },
+      { caption: "ایجاد و ویرایش کار", capability: "فضای کاری، پروژه، کار و نظر بسازید یا ویرایش کنید و کارها را بین ستون‌های برد جابه‌جا کنید.", question: "در پروژهٔ وب‌سایت کار «بازبینی صفحهٔ خانه» را برای علی ثبت کن و به ستون در حال انجام ببر. اگر موردی مبهم است، بپرس.", icon: "board" },
+      { caption: "حذف کار با تأیید", capability: "برای کاری که اجازهٔ مدیریت آن را دارید درخواست حذف بدهید و در صفحهٔ بررسی تیم‌برد، حذف همان کار را تأیید کنید.", question: "برای کار تکراری‌ام درخواست حذف بده و لینک تأیید را نشان بده.", icon: "lock" },
     ],
-    setupTitle: "راهنمای اتصال به سرویس‌ها",
-    setupDescription: "این مراحل تنظیمات اتصال سفارشی هر سرویس را توضیح می‌دهند. برای اتصال، نشانی عمومی تیم‌برد و حسابی با شرایط لازم نیاز است.",
-    providerGuide: (name: string) => `راهنمای رسمی ${name}`,
-    providers: {
-      chatgpt: {
-        availability: "اتصال کامل سفارشی در نسخهٔ وب برای طرح‌های Business و Enterprise/Edu تابع مجوزهای فضای کاری است. طرح Pro از ابزارهای خواندن و دریافت پشتیبانی می‌کند.",
-        steps: [
-          "در نسخهٔ وب ChatGPT به بخش Plugins بروید و Add custom MCP server را بزنید.",
-          "نام TeamBoard و نشانی عمومی سرور را وارد کنید و OAuth را انتخاب کنید.",
-          "هشدار ChatGPT را بخوانید، در تیم‌برد وارد شوید و دسترسی درخواستی را بررسی کنید. قبل از استفاده، ابزارهای شناسایی‌شده را بررسی کنید.",
-        ],
-      },
-      claude: {
-        availability: "Claude در طرح رایگان و پولی از اتصال سفارشی پشتیبانی می‌کند. حساب رایگان می‌تواند یک اتصال سفارشی داشته باشد. مجوزهای سازمانی و مناطق پشتیبانی‌شده نیز اعمال می‌شوند.",
-        steps: [
-          "در بخش Customize و سپس Connectors، یک اتصال سفارشی اضافه کنید. در طرح سازمانی ممکن است مدیر ابتدا اتصال را اضافه کند.",
-          "نام TeamBoard و نشانی عمومی سرور را وارد کنید و تنظیمات شناسایی‌شدهٔ OAuth را بررسی کنید.",
-          "در تیم‌برد وارد شوید و دسترسی درخواستی را بررسی کنید. سپس اتصال را در گفتگوی دلخواه فعال کنید.",
-        ],
-      },
-      gemini: {
-        availability: "گوگل فعلاً اتصال سفارشی را برای افراد بزرگسال در آمریکا با حساب شخصی، فعال بودن History و زبان انگلیسی ارائه می‌کند. تنظیم اتصال از نسخهٔ وب انجام می‌شود.",
-        steps: [
-          "در نسخهٔ وب Gemini به Settings و سپس Connected Apps بروید و بخش Custom apps را پیدا کنید.",
-          "نشانی عمومی سرور را وارد کنید. اگر تنظیمات OAuth درخواست شد، از اطلاعاتی که تیم‌برد برای اتصال ارائه می‌کند استفاده کنید.",
-          "در تیم‌برد وارد شوید و دسترسی درخواستی را بررسی کنید. برای استفاده در Gemini، اتصال را با نشانهٔ @ انتخاب کنید.",
-        ],
-      },
-    },
+    setupTitle: "اتصال به ChatGPT",
+    setupSteps: [
+      "در نسخهٔ وب ChatGPT وارد حساب شوید و Plugins را باز کنید. دکمهٔ مثبت را بزنید و Add custom MCP server را انتخاب کنید.",
+      "نام TeamBoard را وارد کنید. در بخش Connection، گزینهٔ Server URL را انتخاب کنید و نشانی زیر را وارد کنید.",
+      "روش OAuth را انتخاب کنید، هشدار اتصال را بخوانید و افزونه را بسازید.",
+      "وقتی از شما خواسته شد وارد تیم‌برد شوید و دسترسی درخواستی را تأیید کنید. سپس ابزارهای شناسایی‌شده را در ChatGPT بررسی کنید.",
+    ],
+    developerNote: "در رابط فعلی، اتصال از خود Plugins شروع می‌شود و به فعال‌سازی Developer Mode نیاز ندارد.",
+    openChatGpt: "باز کردن Plugins در ChatGPT",
+    useTitle: "استفاده از @TeamBoard در گفتگو",
+    useDescription: "در گفتگوی ChatGPT عبارت @TeamBoard را بنویسید و تیم‌برد را از فهرست انتخاب کنید. اگر پیام بعدی به دادهٔ تازه یا انجام کار دیگری نیاز دارد، دوباره آن را انتخاب کنید.",
+    useExample: "کارهای باز من در پروژهٔ وب‌سایت را نشان بده.",
     securityTitle: "دسترسی در اختیار شماست",
-    security: "ورود و تأیید دسترسی در خود تیم‌برد انجام می‌شود. هر درخواست با اعتبارنامهٔ MCP و بر اساس مجوزهای فعلی حساب بررسی می‌شود. سرویس هوش مصنوعی انتخابی شما نتیجهٔ درخواست‌هایش را دریافت می‌کند. پیش از اشتراک اطلاعات فضای کاری، تنظیمات دادهٔ آن سرویس را بررسی کنید.",
+    security: "ورود و تأیید دسترسی در خود تیم‌برد انجام می‌شود. هر درخواست با اعتبارنامهٔ MCP و مجوزهای فعلی حساب بررسی می‌شود. ChatGPT نتیجهٔ درخواست‌هایش را دریافت می‌کند.",
     disconnectTitle: "قطع اتصال و لغو دسترسی",
-    disconnect: "در تیم‌برد، بخش «امنیت» و سپس «اتصال‌های هوش مصنوعی» را باز کنید و دسترسی یک برنامه یا همهٔ برنامه‌ها را لغو کنید. سپس تیم‌برد را از تنظیمات سرویس هوش مصنوعی بردارید. داده‌های قبلاً ارسال‌شده را در تنظیمات همان سرویس مدیریت کنید.",
+    disconnect: "در تیم‌برد، بخش «امنیت» و سپس «اتصال‌های هوش مصنوعی» را باز کنید و دسترسی یک برنامه یا همهٔ برنامه‌ها را لغو کنید. می‌توانید تیم‌برد را از Plugins در ChatGPT هم بردارید.",
     privacy: "سیاست حریم خصوصی تیم‌برد",
-    faqTitle: "سؤال‌های متداول و رفع مشکل",
-    faq: [
-      { question: "چرا گزینهٔ اتصال را پیدا نمی‌کنم؟", answer: "شرایط حساب، منطقه و فضای کاری را در راهنمای سرویس بررسی کنید. اگر حسابتان سازمانی است، از مدیر بخواهید مجوزهای اتصال را بررسی کند." },
-      { question: "چرا اتصال برقرار نمی‌شود یا ابزارها نمایش داده نمی‌شوند؟", answer: "نشانی رسمی HTTPS را همراه مسیر کامل وارد کنید، فعال بودن اتصال را بررسی کنید و ورود به تیم‌برد را کامل کنید. سپس اتصال را در سرویس هوش مصنوعی فعال کنید." },
-      { question: "هوش مصنوعی می‌تواند کار جدید بسازد یا فایلی دانلود کند؟", answer: "اتصال دارای مجوز نوشتن، در محدودهٔ دسترسی حسابتان می‌تواند کار بسازد. اتصال مجاز می‌تواند مشخصات پیوست را ببیند. برای باز کردن پیوست وارد تیم‌برد شوید." },
-      { question: "تفاوت برنامهٔ Gemini با API و CLI چیست؟", answer: "برنامهٔ Gemini همان مسیر اتصال کاربران عادی است که در بالا توضیح داده شده. API و CLI هر کدام تنظیمات توسعه‌دهنده و بررسی سازگاری جداگانه دارند." },
-    ],
-    sdkGuide: "مستندات Gemini API",
-    cliGuide: "مستندات Gemini CLI",
-    contact: "تماس با پشتیبانی تیم‌برد",
+    manage: "مدیریت اتصال‌های هوش مصنوعی",
   },
-} satisfies Record<WebsiteLocale, McpPageCopy>;
+} satisfies Record<WebsiteLocale, { prompts: Prompt[]; [key: string]: unknown }>;

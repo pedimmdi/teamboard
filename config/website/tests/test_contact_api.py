@@ -2,6 +2,7 @@
 from unittest.mock import patch
 
 from django.core.cache import cache
+from django.contrib.auth import get_user_model
 from django.urls import reverse
 from django.test import override_settings
 
@@ -72,6 +73,25 @@ class WebsiteContactAPITests(APITestCase):
         self.assertNotIn("id", response.data)
         self.assertNotIn("email", response.data)
         self.assertNotIn("message", response.data)
+
+    def test_guest_requires_name_and_email(self):
+        data = {field: self.payload[field] for field in ("subject", "message")}
+        response = self.client.post(self.url, data, format="json")
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(set(response.data), {"name", "email"})
+
+    def test_authenticated_sender_identity_is_taken_from_account(self):
+        user = get_user_model().objects.create_user(email="sender@example.com")
+        user.profile.first_name = "علی"
+        user.profile.last_name = "رضایی"
+        user.profile.save(update_fields=["first_name", "last_name"])
+        self.client.force_authenticate(user=user)
+        data = {field: self.payload[field] for field in ("subject", "message")}
+        for extra in ({}, {"name": {"untrusted": True}, "email": "impersonation@example.com"}):
+            self.assertEqual(self.client.post(self.url, {**data, **extra}, format="json").status_code, 201)
+        self.assertEqual(list(ContactMessage.objects.values_list("name", "email")), [
+            ("علی رضایی", user.email), ("علی رضایی", user.email),
+        ])
 
     def test_invalid_fields_are_rejected(self):
         invalid_cases = (

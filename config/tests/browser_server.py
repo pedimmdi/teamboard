@@ -101,6 +101,8 @@ from tasks.reminders import process_reminder
 reminder_user, _ = User.objects.get_or_create(email="browser-reminder@example.com", defaults={"is_email_verified": True})
 reminder_user.set_password(password)
 reminder_user.save(update_fields=["password"])
+reminder_user.profile.time_zone = "Asia/Tehran"
+reminder_user.profile.save(update_fields=["time_zone"])
 reminder_workspace, _ = Workspace.objects.get_or_create(slug="reminders", defaults={"name": "Reminder browser tests"})
 WorkspaceMembership.objects.get_or_create(workspace=reminder_workspace, user=reminder_user, defaults={"role":"owner"})
 with transaction.atomic():
@@ -119,6 +121,23 @@ WorkspaceMembership.objects.get_or_create(workspace=dashboard_empty, user=remind
 quality_user, _ = User.objects.get_or_create(email="browser-quality@example.com", defaults={"is_email_verified": True})
 quality_user.set_password(password)
 quality_user.save(update_fields=["password"])
+
+date_user, _ = User.objects.get_or_create(
+    email="browser-date-preferences@example.com", defaults={"is_email_verified": True},
+)
+date_user.set_password(password)
+date_user.save(update_fields=["password"])
+date_user.profile.calendar_system = "gregory"
+date_user.profile.time_zone = "UTC"
+date_user.profile.save(update_fields=["calendar_system", "time_zone"])
+date_workspace, _ = Workspace.objects.get_or_create(slug="dateprefs", defaults={"name": "Date preferences"})
+WorkspaceMembership.objects.get_or_create(workspace=date_workspace, user=date_user, defaults={"role": "owner"})
+with transaction.atomic():
+    date_project, _ = Project.objects.get_or_create(
+        workspace=date_workspace, name="Date preferences project", defaults={"created_by": date_user},
+    )
+    ProjectMembership.objects.get_or_create(project=date_project, user=date_user, defaults={"role": "manager"})
+
 quality_workspace, _ = Workspace.objects.get_or_create(slug="uiquality", defaults={"name": "UI quality workspace"})
 WorkspaceMembership.objects.get_or_create(workspace=quality_workspace, user=quality_user, defaults={"role": "owner"})
 with transaction.atomic():

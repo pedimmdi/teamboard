@@ -2,10 +2,11 @@ import { headers } from "next/headers";
 import { cache } from "react";
 import Link from "next/link";
 import Markdown from "react-markdown";
+import ArticleDate from "@/components/website/article-date";
 import { notFound } from "next/navigation";
 import { WebsiteIcon } from "@/components/website/website-icons";
 import { getLocale } from "@/lib/server-preferences";
-import { articleDescription, publicMetadata, jsonLd, siteUrl, websitePath, websiteDate } from "@/lib/website";
+import { articleDescription, publicMetadata, jsonLd, siteUrl, websitePath } from "@/lib/website";
 import { post } from "@/lib/website-data";
 import { websiteCopy } from "@/lib/website-copy";
 import styles from "../../website.module.css";
@@ -87,7 +88,7 @@ export default async function Article({ params }: ArticleProps) {
       <div lang={contentLocale} dir={contentLocale === "fa" ? "rtl" : "ltr"}>
         <header className={styles.documentHeading}>
           <h1>{item.title}</h1>
-          <time dateTime={item.published_at}>{websiteDate(item.published_at, contentLocale)}</time>
+          <ArticleDate value={item.published_at} language={contentLocale} />
           {item.excerpt && <p>{item.excerpt}</p>}
         </header>
         <div className={styles.markdown}>

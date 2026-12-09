@@ -572,9 +572,9 @@ paths:
   /api/v1/website/contact/:
     post:
       operationId: website_contact_submit
-      description: Accept a contact message from a visitor. Authentication is not
-        required. Submitted messages are private and cannot be retrieved through this
-        endpoint.
+      description: Guests provide a name and email. With a valid account access token,
+        the server derives both fields from the account. Submitted messages are private
+        and cannot be retrieved through this endpoint.
       summary: Submit a public contact message
       tags:
       - Website
@@ -584,6 +584,9 @@ paths:
             schema:
               $ref: '#/components/schemas/ContactMessageSubmitRequest'
         required: true
+      security:
+      - BearerAuth: []
+      - {}
       responses:
         '201':
           content:
@@ -593,6 +596,8 @@ paths:
           description: ''
         '400':
           description: Invalid contact form data.
+        '401':
+          description: The supplied access token is invalid.
         '413':
           description: Contact JSON payload exceeds 32 KB.
         '415':
@@ -3599,6 +3604,14 @@ components:
         * `event` - Event
         * `meeting` - Meeting
         * `deadline` - Deadline
+    CalendarSystemEnum:
+      enum:
+      - gregory
+      - persian
+      type: string
+      description: |-
+        * `gregory` - Gregorian
+        * `persian` - Solar Hijri
     CalendarTimelineItem:
       type: object
       properties:
@@ -3908,9 +3921,7 @@ components:
           writeOnly: true
           maxLength: 200
       required:
-      - email
       - message
-      - name
       - subject
     ContactMessageSubmitResponse:
       type: object
@@ -3992,6 +4003,10 @@ components:
         is_email_verified:
           type: boolean
           readOnly: true
+        calendar_system:
+          $ref: '#/components/schemas/CalendarSystemEnum'
+        time_zone:
+          $ref: '#/components/schemas/TimeZoneEnum'
       required:
       - date_joined
       - email
@@ -4922,6 +4937,10 @@ components:
           type: string
           format: binary
           nullable: true
+        calendar_system:
+          $ref: '#/components/schemas/CalendarSystemEnum'
+        time_zone:
+          $ref: '#/components/schemas/TimeZoneEnum'
     PatchedProjectMemberRoleUpdateRequest:
       type: object
       properties:
@@ -5723,6 +5742,14 @@ components:
         * `in_progress` - In Progress
         * `in_review` - In Review
         * `done` - Done
+    TimeZoneEnum:
+      enum:
+      - UTC
+      - Asia/Tehran
+      type: string
+      description: |-
+        * `UTC` - UTC
+        * `Asia/Tehran` - Iran time
     TypeEnum:
       enum:
       - project

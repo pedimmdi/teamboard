@@ -4,7 +4,8 @@ import { useWorkspaceLocale } from "@/lib/workspace-locale";
 import {useEffect, useId, useRef, useState, type FormEvent} from "react";
 import {getTaskReminders, saveTaskReminder, cancelTaskReminder, ApiError, type TaskReminder, type Task, type ReminderInput} from "@/lib/api";
 import {useTransientMessage} from "@/hooks/use-transient-message";
-import {IRAN_TIME_ZONE} from "@/lib/iran-time";
+import AccountDateInput from "@/components/ui/AccountDateInput";
+import { useLocale } from "@/lib/preferences";
 import {reminderLocalInput, futureReminderTime} from "./reminder-utils";
 import styles from "./reminders.module.css";
 
@@ -14,8 +15,8 @@ function errorText(error: unknown) {
 export default function TaskReminders({token, slug, projectId, task, onBusyChange}: {
   token: string; slug: string; projectId: string; task: Task; onBusyChange: (busy: boolean) => void;
 }) {
-  const { ui, locale, formatDate, formatNumber } = useWorkspaceLocale();
-  const defaultZone = () => locale === "fa" ? IRAN_TIME_ZONE : Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  const { ui, timeZone, formatDate, formatNumber } = useWorkspaceLocale();
+  const { t } = useLocale();
   const [rows, setRows] = useState<TaskReminder[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -24,7 +25,7 @@ export default function TaskReminders({token, slug, projectId, task, onBusyChang
   const [editing, setEditing] = useState<TaskReminder | null>(null);
   const [form, setForm] = useState(false);
   const [kind, setKind] = useState<"absolute" | "relative">("absolute");
-  const [zone, setZone] = useState(defaultZone);
+  const zone = kind === "relative" && editing?.kind === "relative" ? editing.timezone : timeZone;
   const [date, setDate] = useState("");
   const [days, setDays] = useState(0);
   const [clock, setClock] = useState("09:00");
@@ -48,8 +49,8 @@ export default function TaskReminders({token, slug, projectId, task, onBusyChang
   const active = rows.filter((row) => ["pending", "disabled", "invalid", "failed"].includes(row.status)).length;
   function open(row?: TaskReminder) {
     setEditing(row ?? null); setForm(true); setError("");
-    setKind(row?.kind ?? "absolute"); setZone(row?.timezone ?? defaultZone());
-    setDate(row?.run_at ? reminderLocalInput(row.run_at, row.timezone) : "");
+    setKind(row?.kind ?? "absolute");
+    setDate(row?.run_at ? reminderLocalInput(row.run_at, timeZone) : "");
     setDays(row?.days_before ?? 0); setClock(row?.local_time?.slice(0, 5) ?? "09:00");
   }
   async function action(work: () => Promise<unknown>, message: string) {
@@ -72,8 +73,7 @@ export default function TaskReminders({token, slug, projectId, task, onBusyChang
   }
   function time(row: TaskReminder) {
     if (!row.run_at) return "Waiting for a due date";
-    try {return formatDate(row.run_at, { dateStyle: "medium", timeStyle: "short", timeZone: row.timezone }) + ` (${row.timezone})`;}
-    catch {return row.run_at;}
+    return formatDate(row.run_at, { dateStyle: "medium", timeStyle: "short" }) + ` (${timeZone})`;
   }
   return <section className={styles.section} aria-label={ui("Reminders")}>
     <header><h3>{ui("Reminders")}</h3><span>{ui("Private to you · up to 3 active")}</span></header>
@@ -95,9 +95,8 @@ export default function TaskReminders({token, slug, projectId, task, onBusyChang
     {task.status === "done" && <p>{ui("Reopen this task to schedule a new reminder.")}</p>}
     {form && <form onSubmit={submit} className={styles.form}>
       <label htmlFor={id+"kind"}>{ui("Reminder type")}</label><select id={id+"kind"} disabled={busy} value={kind} onChange={(event) => setKind(event.target.value as "absolute" | "relative")}><option value="absolute">{ui("Fixed date and time")}</option><option value="relative" disabled={!task.due_date}>{ui("Relative to due date")}</option></select>
-      <label htmlFor={id+"zone"}>{ui("Timezone (IANA)")}</label><input id={id+"zone"} required maxLength={64} disabled={busy} value={zone} onChange={(event) => setZone(event.target.value)} list={id+"zones"}/>
-      <datalist id={id+"zones"}>{["UTC","Asia/Tehran","Europe/London","Europe/Paris","America/New_York","Asia/Tokyo"].map((value) => <option key={value} value={value}/>)}</datalist>
-      {kind === "absolute" ? <><label htmlFor={id+"date"}>{ui("Reminder date and time")}</label><input id={id+"date"} type="datetime-local" required disabled={busy} value={date} onChange={(event) => setDate(event.target.value)}/><small>{ui("Enter time in the selected timezone. Changing timezone keeps the entered wall-clock time.")}</small></> : <>
+      <small>{t("Schedule time zone", "منطقه زمانی یادآور")} <bdi>{zone}</bdi></small>
+      {kind === "absolute" ? <><label htmlFor={id+"date"}>{ui("Reminder date and time")}</label><AccountDateInput id={id+"date"} timed required disabled={busy} value={date} onValueChange={setDate}/></> : <>
         <label htmlFor={id+"preset"}>{ui("Due date preset")}</label><select id={id+"preset"} value={days} disabled={busy} onChange={(event) => setDays(Number(event.target.value))}><option value={0}>{ui("On the due date")}</option><option value={1}>{ui("One day before")}</option><option value={3}>{ui("Three days before")}</option><option value={7}>{ui("One week before")}</option>{![0,1,3,7].includes(days) && <option value={days}>{formatNumber(days)} {ui("days before")}</option>}</select>
         <label htmlFor={id+"days"}>{ui("Days before due date")}</label><input id={id+"days"} type="number" min={0} max={365} required value={days} disabled={busy} onChange={(event) => setDays(Number(event.target.value))}/>
         <label htmlFor={id+"clock"}>{ui("Local reminder time")}</label><input id={id+"clock"} type="time" required disabled={busy} value={clock} onChange={(event) => setClock(event.target.value)}/><small>{ui("Due dates have no deadline hour. Default: 09:00 in the selected timezone. Invalid or ambiguous DST times must be changed.")}</small>

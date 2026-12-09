@@ -14,7 +14,7 @@ import { useAuth } from "@/lib/auth";
 import Avatar from "@/components/ui/Avatar";
 import { useWorkspace } from "../../../workspace-context";
 import { useProjectContext } from "../project-context";
-import { formatProjectDate, projectPermissions } from "../../project-utils";
+import { projectPermissions } from "../../project-utils";
 import ProjectDialog from "../../project-dialog";
 import AddMemberModal from "./add-member-modal";
 import MemberActions from "./member-actions";
@@ -23,7 +23,8 @@ import styles from "../../projects.module.css";
 type Action = { kind: "role" | "remove"; member: ProjectMember };
 
 export default function ProjectMembersPage() {
-  const { ui, locale, formatNumber } = useWorkspaceLocale();
+  const { ui, formatDate, formatNumber } = useWorkspaceLocale();
+  const joinedDate = (date: string) => formatDate(date, { month: "short", day: "2-digit", year: "numeric" });
   const workspace = useWorkspace();
   const { project, updateProject } = useProjectContext();
   const { accessToken } = useAuth();
@@ -195,7 +196,7 @@ export default function ProjectMembersPage() {
                         {member.role === "manager" ? ui("Manager") : ui("Member")}
                       </span>
                     </td>
-                    <td>{formatProjectDate(member.joined_at, locale)}</td>
+                    <td>{joinedDate(member.joined_at)}</td>
                     <td>{actions(member)}</td>
                   </tr>
                 ))}
@@ -215,7 +216,7 @@ export default function ProjectMembersPage() {
                   >
                     {member.role === "manager" ? ui("Manager") : ui("Member")}
                   </span>
-                  <small>{ui("Joined")} {formatProjectDate(member.joined_at, locale)}</small>
+                  <small>{ui("Joined")} {joinedDate(member.joined_at)}</small>
                 </div>
               </article>
             ))}

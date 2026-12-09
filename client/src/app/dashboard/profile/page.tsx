@@ -11,6 +11,7 @@ import Avatar from "@/components/ui/Avatar";
 import { updateCurrentUser } from "@/lib/api";
 import { CurrentUser } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import type { AccountTimeZone, CalendarSystem } from "@/lib/account-dates";
 
 import styles from "../dashboard.module.css";
 
@@ -31,6 +32,10 @@ function ProfileForm({
   const { locale, t } = useLocale();
   const [firstName, setFirstName] = useState(user.first_name);
   const [lastName, setLastName] = useState(user.last_name);
+  const [calendar, setCalendar] = useState<CalendarSystem>(user.calendar_system ?? "gregory");
+  const [timeZone, setTimeZone] = useState<AccountTimeZone>(user.time_zone ?? "UTC");
+  const calendarChanged = calendar !== (user.calendar_system ?? "gregory");
+  const timeZoneChanged = timeZone !== (user.time_zone ?? "UTC");
   const [avatar, setAvatar] = useState<File | null | undefined>();
   const [preview, setPreview] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -56,6 +61,8 @@ function ProfileForm({
   const handleCancel = () => {
     setFirstName(user.first_name);
     setLastName(user.last_name);
+    setCalendar(user.calendar_system ?? "gregory");
+    setTimeZone(user.time_zone ?? "UTC");
     setAvatar(undefined);
     setPreview(null);
     if (fileInput.current) fileInput.current.value = "";
@@ -85,6 +92,8 @@ function ProfileForm({
       const image = pending && pending.file === avatar ? await pending.prepared : avatar;
       const updatedUser = await updateCurrentUser(accessToken, {
         ...(namesChanged ? { first_name: normalizedFirstName, last_name: normalizedLastName } : {}),
+        ...(calendarChanged ? { calendar_system: calendar } : {}),
+        ...(timeZoneChanged ? { time_zone: timeZone } : {}),
         ...(image !== undefined ? { avatar: image } : {}),
       });
 
@@ -108,6 +117,7 @@ function ProfileForm({
   };
 
   const hasChanges =
+    calendarChanged || timeZoneChanged ||
     avatar !== undefined ||
     firstName.trim() !== user.first_name ||
     lastName.trim() !== user.last_name;
@@ -240,6 +250,25 @@ function ProfileForm({
           {user.is_email_verified && (
             <span className={styles.successBadge}>{t("Verified", "تأییدشده")}</span>
           )}
+        </div>
+      </div>
+
+      <div className={styles.divider} />
+      <h2>{t("Date and time", "تاریخ و ساعت")}</h2>
+      <div className={styles.fieldRow}>
+        <div className={styles.field}>
+          <label htmlFor="profile-calendar">{t("Calendar system", "نوع تقویم")}</label>
+          <select id="profile-calendar" value={calendar} disabled={isSaving} onChange={(event) => setCalendar(event.target.value as CalendarSystem)}>
+            <option value="gregory">{t("Gregorian", "میلادی")}</option>
+            <option value="persian">{t("Solar Hijri", "شمسی")}</option>
+          </select>
+        </div>
+        <div className={styles.field}>
+          <label htmlFor="profile-time-zone">{t("Time zone", "منطقهٔ زمانی")}</label>
+          <select id="profile-time-zone" value={timeZone} disabled={isSaving} onChange={(event) => setTimeZone(event.target.value as AccountTimeZone)}>
+            <option value="UTC">UTC</option>
+            <option value="Asia/Tehran">{t("Iran time (Asia/Tehran)", "وقت ایران (Asia/Tehran)")}</option>
+          </select>
         </div>
       </div>
 

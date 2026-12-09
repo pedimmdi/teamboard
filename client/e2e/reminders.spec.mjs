@@ -22,7 +22,7 @@ test("private reminders support timezone-aware CRUD, due date changes, mobile an
   await drawer.getByRole("button",{name:"Reminders",exact:true}).click();
   await expect(reminders.getByText(/\bsent\b/i)).toBeVisible();
   await reminders.getByRole("button",{name:"New reminder",exact:true}).click();
-  await reminders.getByLabel("Timezone (IANA)").fill("Asia/Tehran");
+  await expect(reminders.getByText(/Schedule time zone Asia\/Tehran/)).toBeVisible();
   await reminders.getByLabel("Reminder date and time",{exact:true}).fill("2030-05-20T09:00");
   let fail=true;
   await page.route("**/tasks/*/reminders/",async route=>{
@@ -46,7 +46,7 @@ test("private reminders support timezone-aware CRUD, due date changes, mobile an
   await expect(reminders.getByText("Reminder cancelled.",{exact:true})).toBeVisible();
   await reminders.getByRole("button",{name:"New reminder",exact:true}).click();
   await reminders.getByLabel("Reminder type").selectOption("relative");
-  await reminders.getByLabel("Timezone (IANA)").fill("Asia/Tehran");
+  await expect(reminders.getByLabel("Timezone (IANA)")).toHaveCount(0);
   await reminders.getByLabel("Due date preset").selectOption("1");
   await reminders.getByRole("button",{name:"Create reminder",exact:true}).click();
   await expect(reminders.getByText(/1 day\(s\) before due date/)).toBeVisible();

@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import Button from "@/components/ui/Button";
 import { apiFetch } from "@/lib/api";
@@ -14,7 +13,7 @@ type ConnectionPage = { results: Connection[]; next_page: number | null };
 const base = "/api/v1/ai/connections/";
 
 export default function ConnectionManager() {
-  const { locale, t } = useLocale();
+  const { formatDate, t } = useLocale();
   const { accessToken } = useAuth();
   const [page, setPage] = useState(1);
   const [revision, setRevision] = useState(0);
@@ -59,16 +58,12 @@ export default function ConnectionManager() {
   }
 
   const data = load?.token === accessToken && load?.key === key ? load.data : undefined;
-  const dateFormat = new Intl.DateTimeFormat(locale === "fa" ? "fa-IR-u-ca-persian" : "en", {
-    dateStyle: "medium", timeStyle: "short", ...(locale === "fa" ? { timeZone: "Asia/Tehran" } : {}),
-  });
 
   return (
-    <section className={styles.page}>
+    <section className={`${styles.page} ${styles.securityPage}`}>
       <div className={styles.content}>
         <header className={styles.pageHeader}>
           <div>
-            <Link href="/dashboard/security">{t("Security", "امنیت")}</Link>
             <h1>{t("AI connections", "اتصال‌های هوش مصنوعی")}</h1>
             <p>{t("Review the clients that can access your account. Revocation applies immediately.", "برنامه‌های دارای دسترسی به حساب را بررسی کنید. لغو دسترسی بلافاصله اعمال می‌شود.")}</p>
           </div>
@@ -90,7 +85,7 @@ export default function ConnectionManager() {
                     <div>
                       <strong><bdi>{connection.name}</bdi></strong>
                       <p>{connection.scopes.includes("teamboard.write") ? t("Read and write access", "دسترسی خواندن و نوشتن") : t("Read access", "دسترسی خواندن")}</p>
-                      <time dateTime={connection.current_grant_at}>{dateFormat.format(new Date(connection.current_grant_at))}</time>
+                      <time dateTime={connection.current_grant_at}>{formatDate(connection.current_grant_at, { dateStyle: "medium", timeStyle: "short" })}</time>
                     </div>
                     <Button type="button" disabled={pending} onClick={() => void revoke(connection.id)}>
                       {t(`Revoke ${connection.name}`, `لغو دسترسی ${connection.name}`)}

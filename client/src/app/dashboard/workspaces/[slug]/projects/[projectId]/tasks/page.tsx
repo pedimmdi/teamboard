@@ -35,7 +35,6 @@ import {
   hasTaskFilters,
   overdueDays,
   readTaskFilters,
-  taskDate,
   taskFilterQuery,
   taskInput,
   taskPriorities,
@@ -60,7 +59,10 @@ type Column = PaginatedTasks & { page: number };
 type Move = { task: Task; status: TaskStatus; first: boolean };
 
 export default function TasksPage() {
-  const { ui, locale, formatNumber } = useWorkspaceLocale();
+  const { ui, formatDate, formatNumber } = useWorkspaceLocale();
+  const taskDate = (date: string, withYear = false) => formatDate(date, {
+    month: "short", day: "2-digit", year: withYear ? "numeric" : undefined,
+  });
   const { project } = useProjectContext();
   const workspace = useWorkspace();
   const { accessToken } = useAuth();
@@ -450,7 +452,7 @@ export default function TasksPage() {
         className={`${styles.due} ${overdueDays(task.due_date, task.status) ? styles.overdue : ""}`}
       >
         <TaskIcon name="calendar" />
-        <time dateTime={task.due_date}>{taskDate(task.due_date, year, locale)}</time>
+        <time dateTime={task.due_date}>{taskDate(task.due_date, year)}</time>
       </span>
     ) : (
       <span className={styles.hint}>{year ? ui("No due date") : ""}</span>
@@ -532,7 +534,7 @@ export default function TasksPage() {
     ...(filters.dueBefore
       ? [
           {
-            label: ui("Due before {0}", taskDate(filters.dueBefore, false, locale)),
+            label: ui("Due before {0}", taskDate(filters.dueBefore)),
             clear: () => applyFilters({ ...filters, dueBefore: "" }),
           },
         ]

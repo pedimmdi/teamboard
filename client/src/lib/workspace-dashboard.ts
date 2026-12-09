@@ -10,6 +10,7 @@ export type DashboardItem = {
   due_date?: string;
   run_at?: string;
   starts_at?: string;
+  all_day?: boolean;
 };
 export type DashboardSection = {
   count: number;
