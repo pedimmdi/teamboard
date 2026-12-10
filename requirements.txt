@@ -1,19 +1,19 @@
-asgiref==3.12.1
-Django==5.2.18
+asgiref==3.13.0
+Django==5.2.20
 django-environ==0.14.0
 djangorestframework==3.18.3
 django-cors-headers==4.9.0
-psycopg==3.3.6
-psycopg-binary==3.3.6
-sqlparse==0.6.0
-tzdata==2026.5
+psycopg==3.3.9
+psycopg-binary==3.3.9
+sqlparse==0.6.1
+tzdata==2026.6
 djangorestframework_simplejwt==5.5.1
 PyJWT==2.15.1
 drf-spectacular[sidecar]==0.30.0
-pytest==9.1.1
+pytest==9.2.0
 pytest-django==4.14.0
 Pillow==13.0.0
-channels[daphne]>=4.2,<5
+channels[daphne]>=4.3.2,<5
 
 channels-redis==4.3.0
 celery[redis]==5.7.0
