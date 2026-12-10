@@ -1749,6 +1749,40 @@ class TaskAPITests(APITestCase):
             5,
         )
 
+    def test_filtered_search_paginates_tied_tasks_in_stable_order(self):
+        tasks = [self.create_task(title=f"Review {i}", status="todo") for i in range(4)]
+        self.create_task(title="Review excluded", status="done")
+        self.create_task(title="Other title", status="todo")
+        self.client.force_authenticate(user=self.owner)
+        params = {"status": "todo", "search": "review", "ordering": "priority", "page_size": 2}
+
+        first = self.client.get(self.list_url, params)
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(first.data["count"], 4)
+        self.assertIsNone(first.data["previous"])
+        second = self.client.get(first.data["next"])
+        self.assertEqual(second.status_code, 200)
+        self.assertIsNone(second.data["next"])
+        expected = sorted((task.pk for task in tasks), reverse=True)
+        for response, page in [(first, expected[:2]), (second, expected[2:])]:
+            self.assertEqual(
+                [str(item["id"]) for item in response.data["results"]],
+                [str(pk) for pk in page],
+            )
+        repeated = self.client.get(second.data["previous"])
+        self.assertEqual(repeated.data["results"], first.data["results"])
+        past_end = self.client.get(self.list_url, {**params, "page": 3})
+        self.assertEqual(past_end.status_code, 404)
+
+    def test_empty_task_search_has_one_empty_page(self):
+        self.create_task(title="Existing task")
+        self.client.force_authenticate(user=self.owner)
+        params = {"search": "no match", "page_size": 2}
+        response = self.client.get(self.list_url, params)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data, {"count": 0, "next": None, "previous": None, "results": []})
+        self.assertEqual(self.client.get(self.list_url, {**params, "page": 2}).status_code, 404)
+
     def test_project_member_can_retrieve_task(self):
         task = self.create_task()
 
