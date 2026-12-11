@@ -8,7 +8,9 @@ from rest_framework.response import Response
 from rest_framework.exceptions import ValidationError
 from rest_framework.throttling import ScopedRateThrottle
 from drf_spectacular.utils import (
+    OpenApiExample,
     OpenApiParameter,
+    OpenApiResponse,
     OpenApiTypes,
     extend_schema,
     extend_schema_view,
@@ -474,10 +476,73 @@ class TaskDetailView(generics.GenericAPIView):
 @extend_schema_view(
     post=extend_schema(
         tags=["Tasks"],
-        summary="Move or reorder task",
+        summary="Move a task within or between status columns",
         operation_id="tasks_move",
+        description=(
+            "Move the task identified by the workspace slug, project ID, and task ID. "
+            "Set status to the destination column and send exactly one selector: "
+            "position (a zero-based index, excluding the moving task), "
+            "before_task (the ID of a task in the destination column), or "
+            "placement (first or last). Use the current status to reorder within "
+            "the same column. The response is the updated task, not the whole column."
+        ),
         request=TaskMoveSerializer,
-        responses={200: TaskSerializer},
+        responses={
+            200: TaskSerializer,
+            400: OpenApiResponse(
+                description=(
+                    "Invalid status or selector: missing or multiple selectors, "
+                    "an out-of-range position, an invalid placement, or an anchor "
+                    "that is the moving task itself or in a different column."
+                ),
+            ),
+            404: OpenApiResponse(description="The task or destination anchor was not found."),
+        },
+        examples=[
+            OpenApiExample(
+                "Move by index",
+                value={"status": "in_review", "position": 0},
+                request_only=True,
+            ),
+            OpenApiExample(
+                "Move before a task",
+                value={
+                    "status": "in_review",
+                    "before_task": "00000000-0000-4000-8000-000000000003",
+                },
+                request_only=True,
+            ),
+            OpenApiExample(
+                "Move to the end",
+                value={"status": "in_review", "placement": "last"},
+                request_only=True,
+            ),
+            OpenApiExample(
+                "Updated task",
+                value={
+                    "id": "00000000-0000-4000-8000-000000000001",
+                    "project": "00000000-0000-4000-8000-000000000002",
+                    "title": "Review the draft",
+                    "description": "",
+                    "status": "in_review",
+                    "priority": "medium",
+                    "assignee": 7,
+                    "assignee_email": "reviewer@example.com",
+                    "assignee_avatar": None,
+                    "created_by": 5,
+                    "created_by_email": "author@example.com",
+                    "created_by_avatar": None,
+                    "due_date": None,
+                    "position": 0,
+                    "comment_count": 0,
+                    "created_at": "2026-12-01T09:00:00Z",
+                    "completed_at": None,
+                    "updated_at": "2026-12-01T10:00:00Z",
+                },
+                response_only=True,
+                status_codes=["200"],
+            ),
+        ],
     ),
 )
 class TaskMoveView(generics.GenericAPIView):
