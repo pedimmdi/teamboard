@@ -1,4 +1,4 @@
-from unittest.mock import patch
+﻿from unittest.mock import patch
 from django.core.cache import cache
 from django.test import override_settings
 from django.contrib.auth import get_user_model
@@ -6,7 +6,7 @@ from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from projects.models import Project, ProjectMembership
+from projects.models import AIIdentity, Project, ProjectAIMembership, ProjectMembership
 from projects.services import create_project
 from workspaces.models import Workspace, WorkspaceMembership
 
@@ -1363,4 +1363,243 @@ class ProjectAPITests(APITestCase):
                 status.HTTP_401_UNAUTHORIZED,
                 status.HTTP_403_FORBIDDEN,
             ],
+        )
+
+
+class AIIdentityAPITests(APITestCase):
+    def setUp(self):
+        self.owner = User.objects.create_user(
+            email="ai-owner@example.com",
+            password="Strong-password-2026!",
+        )
+        self.admin = User.objects.create_user(
+            email="ai-admin@example.com",
+            password="Strong-password-2026!",
+        )
+        self.member = User.objects.create_user(
+            email="ai-member@example.com",
+            password="Strong-password-2026!",
+        )
+        self.outsider = User.objects.create_user(
+            email="ai-outsider@example.com",
+            password="Strong-password-2026!",
+        )
+
+        self.workspace = Workspace.objects.create(name="AI Workspace")
+
+        for user, role in (
+            (self.owner, WorkspaceMembership.Role.OWNER),
+            (self.admin, WorkspaceMembership.Role.ADMIN),
+            (self.member, WorkspaceMembership.Role.MEMBER),
+        ):
+            WorkspaceMembership.objects.create(
+                workspace=self.workspace,
+                user=user,
+                role=role,
+            )
+
+        self.project = Project.objects.create(
+            workspace=self.workspace,
+            name="AI Project",
+            created_by=self.owner,
+        )
+        ProjectMembership.objects.create(
+            project=self.project,
+            user=self.owner,
+            role=ProjectMembership.Role.MANAGER,
+        )
+        ProjectMembership.objects.create(
+            project=self.project,
+            user=self.member,
+            role=ProjectMembership.Role.MEMBER,
+        )
+
+        self.identity_url = reverse(
+            "workspaces_api_v1:workspace-ai-identity-list-create",
+            kwargs={"slug": self.workspace.slug},
+        )
+
+        self.project_ai_url = reverse(
+            "workspaces_api_v1:projects_api_v1:project-ai-member-list-create",
+            kwargs={
+                "slug": self.workspace.slug,
+                "project_id": self.project.pk,
+            },
+        )
+
+    def create_identity(self, name="Research Assistant"):
+        self.client.force_authenticate(user=self.owner)
+        response = self.client.post(
+            self.identity_url,
+            {
+                "name": name,
+                "description": "AI assistant for project research",
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        return response.data
+
+    def test_owner_can_create_ai_identity(self):
+        self.client.force_authenticate(user=self.owner)
+
+        response = self.client.post(
+            self.identity_url,
+            {"name": "Research AI"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertTrue(
+            AIIdentity.objects.filter(
+                workspace=self.workspace,
+                name="Research AI",
+                created_by=self.owner,
+            ).exists()
+        )
+
+    def test_admin_can_create_ai_identity(self):
+        self.client.force_authenticate(user=self.admin)
+
+        response = self.client.post(
+            self.identity_url,
+            {"name": "Admin AI"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+    def test_regular_member_cannot_create_ai_identity(self):
+        self.client.force_authenticate(user=self.member)
+
+        response = self.client.post(
+            self.identity_url,
+            {"name": "Unauthorized AI"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(AIIdentity.objects.count(), 0)
+
+    def test_outsider_cannot_list_ai_identities(self):
+        self.client.force_authenticate(user=self.outsider)
+
+        response = self.client.get(self.identity_url)
+
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_project_manager_can_add_ai_member(self):
+        identity = self.create_identity()
+
+        self.client.force_authenticate(user=self.owner)
+        response = self.client.post(
+            self.project_ai_url,
+            {"ai_identity_id": identity["id"]},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertTrue(
+            ProjectAIMembership.objects.filter(
+                project=self.project,
+                ai_identity_id=identity["id"],
+            ).exists()
+        )
+
+    def test_regular_project_member_cannot_add_ai_member(self):
+        identity = self.create_identity()
+
+        self.client.force_authenticate(user=self.member)
+        response = self.client.post(
+            self.project_ai_url,
+            {"ai_identity_id": identity["id"]},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(ProjectAIMembership.objects.count(), 0)
+
+    def test_duplicate_ai_membership_is_rejected(self):
+        identity = self.create_identity()
+
+        self.client.force_authenticate(user=self.owner)
+
+        first_response = self.client.post(
+            self.project_ai_url,
+            {"ai_identity_id": identity["id"]},
+            format="json",
+        )
+        second_response = self.client.post(
+            self.project_ai_url,
+            {"ai_identity_id": identity["id"]},
+            format="json",
+        )
+
+        self.assertEqual(first_response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(
+            second_response.status_code,
+            status.HTTP_400_BAD_REQUEST,
+        )
+        self.assertEqual(ProjectAIMembership.objects.count(), 1)
+
+    def test_ai_identity_from_another_workspace_cannot_be_added(self):
+        other_workspace = Workspace.objects.create(name="Other Workspace")
+        identity = AIIdentity.objects.create(
+            workspace=other_workspace,
+            name="Foreign AI",
+            created_by=self.owner,
+        )
+
+        self.client.force_authenticate(user=self.owner)
+        response = self.client.post(
+            self.project_ai_url,
+            {"ai_identity_id": str(identity.pk)},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(ProjectAIMembership.objects.count(), 0)
+
+    def test_project_manager_can_list_ai_members(self):
+        identity = self.create_identity()
+        ProjectAIMembership.objects.create(
+            project=self.project,
+            ai_identity_id=identity["id"],
+        )
+
+        self.client.force_authenticate(user=self.owner)
+        response = self.client.get(self.project_ai_url)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["count"], 1)
+        self.assertEqual(
+            response.data["results"][0]["ai_name"],
+            "Research Assistant",
+        )
+
+    def test_removing_ai_membership_preserves_ai_identity(self):
+        identity = self.create_identity()
+        membership = ProjectAIMembership.objects.create(
+            project=self.project,
+            ai_identity_id=identity["id"],
+        )
+
+        remove_url = reverse(
+            "workspaces_api_v1:projects_api_v1:project-ai-member-remove",
+            kwargs={
+                "slug": self.workspace.slug,
+                "project_id": self.project.pk,
+                "membership_id": membership.pk,
+            },
+        )
+
+        self.client.force_authenticate(user=self.owner)
+        response = self.client.delete(remove_url)
+
+        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+        self.assertFalse(
+            ProjectAIMembership.objects.filter(pk=membership.pk).exists()
+        )
+        self.assertTrue(
+            AIIdentity.objects.filter(pk=identity["id"]).exists()
         )

@@ -69,6 +69,7 @@ export default function WorkspaceDashboardPage() {
         <div className={styles.quickLinks}>
           <Link href={`${base}/projects`}>{ui("Projects")}</Link>
           <Link href={`${base}/calendar`}>{ui("Calendar")}</Link>
+          <Link href={`${base}/ai-identities`}>{ui("AI identities")}</Link>
         </div>
       </header>
       {error ? (
