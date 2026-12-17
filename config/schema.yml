@@ -783,6 +783,59 @@ paths:
           description: Only the workspace owner can delete the workspace.
         '404':
           description: Workspace not found.
+  /api/v1/workspaces/{slug}/ai-identities/:
+    get:
+      operationId: v1_workspaces_ai_identities_retrieve
+      summary: List workspace AI identities
+      parameters:
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - AI Members
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedAIIdentity'
+          description: ''
+    post:
+      operationId: v1_workspaces_ai_identities_create
+      summary: Create workspace AI identity
+      parameters:
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - AI Members
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AIIdentityCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AIIdentityCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AIIdentityCreateRequest'
+        required: true
+      security:
+      - BearerAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AIIdentity'
+          description: ''
   /api/v1/workspaces/{slug}/calendar/:
     get:
       operationId: calendar_workspace_events_list
@@ -1667,6 +1720,100 @@ paths:
         required: true
       tags:
       - Projects
+      security:
+      - BearerAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/workspaces/{slug}/projects/{project_id}/ai-members/:
+    get:
+      operationId: v1_workspaces_projects_ai_members_retrieve
+      summary: List project AI members
+      parameters:
+      - in: path
+        name: project_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - AI Members
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedProjectAIMembership'
+          description: ''
+    post:
+      operationId: v1_workspaces_projects_ai_members_create
+      summary: Add AI member to project
+      parameters:
+      - in: path
+        name: project_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - AI Members
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProjectAIAddRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ProjectAIAddRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ProjectAIAddRequest'
+        required: true
+      security:
+      - BearerAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectAIMembership'
+          description: ''
+  /api/v1/workspaces/{slug}/projects/{project_id}/ai-members/{membership_id}/:
+    delete:
+      operationId: v1_workspaces_projects_ai_members_destroy
+      summary: Remove AI member from project
+      parameters:
+      - in: path
+        name: membership_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: project_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - AI Members
       security:
       - BearerAuth: []
       responses:
@@ -3545,6 +3692,45 @@ paths:
           description: Authentication is required.
 components:
   schemas:
+    AIIdentity:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        description:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - description
+      - id
+      - name
+      - updated_at
+    AIIdentityCreateRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 150
+        description:
+          type: string
+          maxLength: 5000
+      required:
+      - name
     AttachmentMetadata:
       type: object
       properties:
@@ -4522,6 +4708,28 @@ components:
     NullEnum:
       enum:
       - null
+    PaginatedAIIdentity:
+      type: object
+      properties:
+        count:
+          type: integer
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/AIIdentity'
+      required:
+      - count
+      - next
+      - previous
+      - results
     PaginatedCalendarEventList:
       type: object
       required:
@@ -4658,6 +4866,28 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Project'
+      required:
+      - count
+      - next
+      - previous
+      - results
+    PaginatedProjectAIMembership:
+      type: object
+      properties:
+        count:
+          type: integer
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProjectAIMembership'
       required:
       - count
       - next
@@ -5114,6 +5344,41 @@ components:
       - name
       - role
       - updated_at
+    ProjectAIAddRequest:
+      type: object
+      properties:
+        ai_identity_id:
+          type: string
+          format: uuid
+      required:
+      - ai_identity_id
+    ProjectAIMembership:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        ai_identity_id:
+          type: string
+          format: uuid
+          readOnly: true
+        ai_name:
+          type: string
+          readOnly: true
+        ai_description:
+          type: string
+          readOnly: true
+        joined_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - ai_description
+      - ai_identity_id
+      - ai_name
+      - id
+      - joined_at
     ProjectCreateRequest:
       type: object
       properties:

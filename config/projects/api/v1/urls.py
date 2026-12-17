@@ -1,5 +1,4 @@
-
-from django.urls import path
+﻿from django.urls import path
 
 from .views import (
     ProjectListCreateView,
@@ -8,6 +7,8 @@ from .views import (
     ProjectMemberRoleUpdateView,
     ProjectMemberRemoveView,
     ProjectLeaveView,
+    ProjectAIMemberListCreateView,
+    ProjectAIMemberRemoveView,
 )
 
 app_name = "projects_api_v1"
@@ -42,5 +43,15 @@ urlpatterns = [
         "<uuid:project_id>/members/<uuid:membership_id>/",
         ProjectMemberRemoveView.as_view(),
         name="project-member-remove",
+    ),
+    path(
+        "<uuid:project_id>/ai-members/",
+        ProjectAIMemberListCreateView.as_view(),
+        name="project-ai-member-list-create",
+    ),
+    path(
+        "<uuid:project_id>/ai-members/<uuid:membership_id>/",
+        ProjectAIMemberRemoveView.as_view(),
+        name="project-ai-member-remove",
     ),
 ]
