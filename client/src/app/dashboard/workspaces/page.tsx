@@ -137,19 +137,22 @@ export default function WorkspacesPage() {
             <h1>{t("Workspaces", "فضاهای کاری")}</h1>
 
             <p>
-              {t("Workspaces you belong to.", "فضاهای کاری که در آن‌ها عضویت دارید.")}
+              {t("Workspaces you belong to.", "فضاهایی که در آن‌ها عضو هستید")}
             </p>
-            <Link href="/accept-invitation/">{t("Accept an invitation", "پذیرش دعوت")}</Link>
+
           </div>
 
-          <button
-            type="button"
-            className={styles.primaryButton}
-            onClick={() => setIsCreateOpen(true)}
-            disabled={!accessToken}
-          >
-            {t("Create workspace", "ایجاد فضای کاری")}
-          </button>
+          <div className={styles.headerActions}>
+            <Link className={styles.secondaryButton} href="/accept-invitation/">{t("Accept an invitation", "پذیرش دعوت")}</Link>
+            {(isLoading || error || count > 0) && <button
+              type="button"
+              className={styles.primaryButton}
+              onClick={() => setIsCreateOpen(true)}
+              disabled={!accessToken}
+            >
+              {t("Create workspace", "ایجاد فضای کاری")}
+            </button>}
+          </div>
         </header>
 
         {isLoading ? (
@@ -179,9 +182,11 @@ export default function WorkspacesPage() {
             <p>
               {t("Create your first workspace, or accept an invitation sent to your email address.", "اولین فضای کاری خود را بسازید یا دعوتی را که به ایمیل‌تان رسیده بپذیرید.")}
             </p>
+            <button type="button" className={styles.primaryButton} onClick={() => setIsCreateOpen(true)} disabled={!accessToken}>{t("Create workspace", "ایجاد فضای کاری")}</button>
           </section>
         ) : (
           <>
+            <strong className={styles.total}>{formatNumber(count)} {t("workspaces", "فضای کاری")}</strong>
             <div className={styles.workspaceList}>
               {workspaces.map((workspace) => (
                 <Link
@@ -222,7 +227,7 @@ export default function WorkspacesPage() {
               ))}
             </div>
 
-            <div className={styles.pagination}>
+            {(hasPrevious || hasNext) && <div className={styles.pagination}>
               <span className={styles.paginationInfo}>
                 {t("Showing", "نمایش")} <bdi>{formatNumber(startItem)}–{formatNumber(endItem)}</bdi> {t("of", "از")} {formatNumber(count)}
               </span>
@@ -252,7 +257,7 @@ export default function WorkspacesPage() {
                   {t("Next", "بعدی")}
                 </button>
               </div>
-            </div>
+            </div>}
           </>
         )}
       </div>

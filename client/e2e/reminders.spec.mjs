@@ -1,3 +1,4 @@
+import { pickDate } from "./pick-date.mjs";
 import {expect,test} from "@playwright/test";
 
 test("private reminders support timezone-aware CRUD, due date changes, mobile and Inbox links", async ({page})=>{
@@ -15,15 +16,14 @@ test("private reminders support timezone-aware CRUD, due date changes, mobile an
   const reminders=drawer.getByRole("region",{name:"Reminders",exact:true});
   await expect(drawer).toBeVisible();
   const desktopDrawer=await drawer.boundingBox();
-  expect(desktopDrawer.width).toBeGreaterThanOrEqual(640);
-  expect(desktopDrawer.x+desktopDrawer.width).toBeCloseTo(1440);
-  await expect(reminders).toBeHidden();
-  await expect(drawer.getByRole("button",{name:/^Comments/})).toHaveAttribute("aria-pressed","true");
-  await drawer.getByRole("button",{name:"Reminders",exact:true}).click();
+  expect(desktopDrawer.width).toBeCloseTo(1080);
+  expect(desktopDrawer.x + desktopDrawer.width / 2).toBeCloseTo(720);
+  await expect(reminders).toBeVisible();
+  await expect(drawer.getByRole("heading",{name:/^Comments/})).toBeVisible();
   await expect(reminders.getByText(/\bsent\b/i)).toBeVisible();
   await reminders.getByRole("button",{name:"New reminder",exact:true}).click();
   await expect(reminders.getByText(/Schedule time zone Asia\/Tehran/)).toBeVisible();
-  await reminders.getByLabel("Reminder date and time",{exact:true}).fill("2030-05-20T09:00");
+  await pickDate(page, reminders.getByLabel("Reminder date and time",{exact:true}), "2030-05-20T09:00");
   let fail=true;
   await page.route("**/tasks/*/reminders/",async route=>{
     if(route.request().method()==="POST" && fail){fail=false;await route.fulfill({status:503,contentType:"application/json",body:JSON.stringify({detail:"Temporary reminder failure"})});}
@@ -31,43 +31,43 @@ test("private reminders support timezone-aware CRUD, due date changes, mobile an
   });
   await reminders.getByRole("button",{name:"Create reminder",exact:true}).click();
   await expect(reminders.getByRole("alert")).toBeVisible();
-  await expect(reminders.getByLabel("Reminder date and time",{exact:true})).toHaveValue("2030-05-20T09:00");
+  await expect(reminders.getByLabel("Reminder date and time",{exact:true})).toHaveValue("2030-05-20 09:00");
   const created=page.waitForResponse(response=>response.url().endsWith("/reminders/")&&response.request().method()==="POST"&&response.status()===201);
   await reminders.getByRole("button",{name:"Create reminder",exact:true}).click();
   const body=await(await created).json();
   expect(body.run_at).toBe("2030-05-20T05:30:00Z");
-  await expect(reminders.getByText("Reminder created.",{exact:true})).toBeVisible();
+  await expect(reminders.getByText("Reminder created",{exact:true})).toBeVisible();
   await reminders.getByRole("button",{name:"Edit reminder",exact:true}).click();
-  await expect(reminders.getByLabel("Reminder date and time",{exact:true})).toHaveValue("2030-05-20T09:00");
-  await reminders.getByLabel("Reminder date and time",{exact:true}).fill("2030-05-21T09:30");
+  await expect(reminders.getByLabel("Reminder date and time",{exact:true})).toHaveValue("2030-05-20 09:00");
+  await pickDate(page, reminders.getByLabel("Reminder date and time",{exact:true}), "2030-05-21T09:30");
   await reminders.getByRole("button",{name:"Save reminder",exact:true}).click();
-  await expect(reminders.getByText("Reminder updated.",{exact:true})).toBeVisible();
+  await expect(reminders.getByText("Reminder updated",{exact:true})).toBeVisible();
   await reminders.getByRole("button",{name:"Cancel reminder",exact:true}).click();
-  await expect(reminders.getByText("Reminder cancelled.",{exact:true})).toBeVisible();
+  await expect(reminders.getByText("Reminder cancelled",{exact:true})).toBeVisible();
   await reminders.getByRole("button",{name:"New reminder",exact:true}).click();
   await reminders.getByLabel("Reminder type").selectOption("relative");
   await expect(reminders.getByLabel("Timezone (IANA)")).toHaveCount(0);
   await reminders.getByLabel("Due date preset").selectOption("1");
   await reminders.getByRole("button",{name:"Create reminder",exact:true}).click();
   await expect(reminders.getByText(/1 day\(s\) before due date/)).toBeVisible();
-  await drawer.getByRole("button",{name:"Details",exact:true}).click();
+  await expect(drawer.getByRole("heading",{name:"Details",exact:true})).toBeVisible();
   const due=new Date();due.setUTCDate(due.getUTCDate()+20);
-  await drawer.getByLabel("Due date",{exact:true}).fill(due.toISOString().slice(0,10));
+  await pickDate(page, drawer.getByLabel("Due date",{exact:true}), due.toISOString().slice(0,10));
   await drawer.getByRole("button",{name:"Save changes",exact:true}).click();
   await expect(drawer.getByRole("button",{name:"Save changes",exact:true})).toBeDisabled();
-  await expect(reminders).toBeHidden();
-  await drawer.getByRole("button",{name:"Reminders",exact:true}).click();
+  await expect(reminders).toBeVisible();
   await expect(reminders.getByRole("button",{name:"Edit reminder",exact:true})).toBeVisible();
   await reminders.getByRole("button",{name:"Edit reminder",exact:true}).click();
   await expect(reminders.getByLabel("Local reminder time")).toHaveValue("09:00");
   await page.screenshot({path:"test-results/reminders-desktop.png",fullPage:true});
   await page.setViewportSize({width:390,height:844});
-  await reminders.getByLabel("Local reminder time").fill("10:15");
+  await drawer.getByRole("button",{name:"Reminders",exact:true}).click();
+  await pickDate(page, reminders.getByLabel("Local reminder time"), "10:15");
   await reminders.getByRole("button",{name:"Save reminder",exact:true}).click();
   await expect(reminders.getByText(/before due date at 10:15/)).toBeVisible();
   const lastReminder=await reminders.locator("li").last().boundingBox();
   const newReminder=await reminders.getByRole("button",{name:"New reminder",exact:true}).boundingBox();
-  expect(newReminder.y-lastReminder.y-lastReminder.height).toBeGreaterThanOrEqual(16);
+  expect(lastReminder.y-newReminder.y-newReminder.height).toBeGreaterThanOrEqual(16);
   await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await page.screenshot({path:"test-results/reminders-mobile.png",fullPage:true});
   await drawer.getByRole("button",{name:/^Comments/}).click();
@@ -82,8 +82,8 @@ test("private reminders support timezone-aware CRUD, due date changes, mobile an
   const inputBox=await input.boundingBox();
   const sendBox=await drawer.getByRole("button",{name:"Post comment",exact:true}).boundingBox();
   expect(attachBox.height).toBeGreaterThanOrEqual(40);
-  expect(attachBox.x+attachBox.width).toBeLessThanOrEqual(inputBox.x);
-  expect(inputBox.x+inputBox.width).toBeLessThanOrEqual(sendBox.x);
+  expect(inputBox.y+inputBox.height).toBeLessThanOrEqual(attachBox.y);
+  expect(attachBox.x+attachBox.width).toBeLessThanOrEqual(sendBox.x);
   await page.screenshot({path:"test-results/comments-mobile.png",fullPage:true});
   await drawer.getByRole("button",{name:"Post comment",exact:true}).click();
   await expect(drawer.getByText(message,{exact:true})).toBeVisible();
@@ -97,8 +97,8 @@ test("private reminders support timezone-aware CRUD, due date changes, mobile an
   }
   await drawer.getByRole("button",{name:/^Comments/}).click();
   await page.setViewportSize({width:1440,height:900});
-  await expect(reminders).toBeHidden();
-  await expect(drawer.getByRole("textbox",{name:"Title",exact:true})).toBeHidden();
+  await expect(reminders).toBeVisible();
+  await expect(drawer.getByRole("textbox",{name:"Title",exact:true})).toBeVisible();
   await page.screenshot({path:"test-results/comments-desktop.png",fullPage:true});
   await page.setViewportSize({width:390,height:844});
   await drawer.getByRole("button",{name:"Back to tasks",exact:true}).click();

@@ -88,10 +88,9 @@ export default function NotificationsPage() {
     <div className={dashboardStyles.page}>
       <section className={styles.inbox} aria-labelledby="inbox-title">
         <header className={styles.heading}>
-          <span className={styles.headingIcon}><BellIcon /></span>
           <div>
             <h1 id="inbox-title">{t("Notifications", "اعلان‌ها")}</h1>
-            <p>{t("Activity across your workspaces, projects and tasks.", "فعالیت‌های فضاهای کاری، پروژه‌ها و وظایف شما.")}</p>
+            <p>{t("Activity across your workspaces, projects and tasks.", "فعالیت‌های فضاهای کاری، پروژه‌ها و کارهای شما")}</p>
           </div>
         </header>
 
@@ -115,7 +114,7 @@ export default function NotificationsPage() {
               {count !== null && <span aria-live="polite">{t(`${formatNumber(count)} unread`, `${formatNumber(count)} خوانده‌نشده`)}</span>}
               <button type="button" disabled={pending || loading || (!failed && count === 0)}
                 onClick={() => void markRead()}>
-                {t("Mark all as read", "علامت‌گذاری همه به‌عنوان خوانده‌شده")}
+                {t("Mark all as read", "خواندن همه")}
               </button>
             </div>
           </div>
@@ -162,7 +161,7 @@ export default function NotificationsPage() {
                           <button type="button" disabled={pending}
                             aria-label={t(`Mark as read: ${title}`, `علامت‌گذاری «${title}» به‌عنوان خوانده‌شده`)}
                             onClick={() => void markRead(notification.id)}>
-                            {t("Mark as read", "علامت‌گذاری به‌عنوان خوانده‌شده")}
+                            {t("Mark as read", "خوانده شد")}
                           </button>
                         )}
                       </div>

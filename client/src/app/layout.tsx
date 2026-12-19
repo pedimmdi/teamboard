@@ -1,18 +1,11 @@
 import type { Metadata } from "next";
-import localFont from "next/font/local";
+import { inter } from "./fonts";
 import "./globals.css";
 import { AuthProvider } from "@/lib/auth";
 import { direction } from "@/lib/locale";
 import { persianFontAssets } from "@/lib/persian-font";
 import { PreferencesProvider } from "@/lib/preferences";
 import { getPreferences } from "@/lib/server-preferences";
-
-const inter = localFont({
-  src: "../../public/fonts/open/inter-latin-wght-normal.woff2",
-  weight: "100 900",
-  display: "swap",
-  variable: "--font-inter",
-});
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),

@@ -6,8 +6,10 @@ export default async function NotFound() {
   return (
     <main>
       <RouteFeedback
+        pageHeader
+        language={locale}
         title={locale === "fa" ? "۴۰۴ — صفحه پیدا نشد" : "404 — Page not found"}
-        description={locale === "fa" ? "این نشانی وجود ندارد یا صفحه جابه‌جا شده است." : "This address doesn’t exist or the page has moved."}
+        description={locale === "fa" ? "این نشانی وجود ندارد یا صفحه جابه‌جا شده است" : "This address doesn’t exist or the page has moved"}
       />
     </main>
   );

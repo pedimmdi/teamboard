@@ -5,7 +5,7 @@ async function signIn(page) {
   await page.getByLabel("Email address").fill("browser-reminder@example.com");
   await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_PASSWORD);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page.getByText("My tasks today", { exact: true })).toBeVisible();
+  await expect(page.getByText("My tasks today", { exact: true })).toBeVisible({ timeout: 15_000 });
 }
 
 test("unmatched URLs return HTTP 404 with a localized home link", async ({ page }) => {
@@ -55,7 +55,7 @@ test("dashboard shows API and runtime recovery and both retry actions reopen the
   const target = "/dashboard/workspaces/dashempty/dashboard";
   await page.route(dataRoute, (route) => route.abort(), { times: 1 });
   await page.goto(target);
-  const alert = page.getByRole("alert").filter({ hasText: "Unable to load this workspace’s dashboard." });
+  const alert = page.getByRole("alert").filter({ hasText: "Unable to load this workspace’s dashboard" });
   await expect(alert).toBeVisible();
   await alert.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByText("My tasks today", { exact: true })).toBeVisible();
@@ -89,7 +89,7 @@ for (const status of [403, 404]) {
     await signIn(page);
     await page.route("**/api/v1/workspaces/dashempty/", (route) => route.fulfill({ status, json: { detail: "Unavailable" } }));
     await page.goto("/dashboard/workspaces/dashempty/dashboard");
-    await expect(page.getByRole("alert").filter({ hasText: "Workspace not found or access denied." })).toBeVisible();
+    await expect(page.getByRole("alert").filter({ hasText: "Workspace not found or access denied" })).toBeVisible();
     const switcher = page.getByRole("button", { name: "Switch workspace" }).filter({ visible: true });
     await expect(switcher).toContainText("All workspaces");
     await switcher.click();

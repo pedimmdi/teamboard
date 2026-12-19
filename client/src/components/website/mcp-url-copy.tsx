@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { WebsiteIcon } from "./website-icons";
 import styles from "@/app/(public)/website.module.css";
 
 export default function McpUrlCopy({ url, labels }: {
@@ -21,7 +22,9 @@ export default function McpUrlCopy({ url, labels }: {
   return (
     <div className={styles.mcpUrl}>
       <code dir="ltr">{url}</code>
-      <button className={styles.secondary} type="button" onClick={() => void copy()}>{labels.action}</button>
+      <button className={styles.secondary} type="button" onClick={() => void copy()}>
+        {labels.action}<WebsiteIcon name="copy" width="16" height="16" />
+      </button>
       {message && <p role="status">{message}</p>}
     </div>
   );

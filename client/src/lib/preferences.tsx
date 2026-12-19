@@ -9,7 +9,7 @@ import { formatAccountDate, type AccountTimeZone, type CalendarSystem } from "./
 export type { Locale, Theme } from "./locale";
 
 const PreferencesContext = createContext({
-  locale: "en" as Locale,
+  locale: "fa" as Locale,
   theme: "light" as Theme,
   setLocale: (_locale: Locale) => { void _locale; },
   setTheme: (_theme: Theme) => { void _theme; },
@@ -67,7 +67,7 @@ export function useLocale() {
       locale,
       calendar,
       timeZone,
-      t: (english: string, persian: string) => locale === "fa" ? persian : english,
+      t: (english: string, persian: string) => (locale === "fa" ? persian : english).replace(/\.{3}$/, "…").replace(/\.$/, ""),
       formatDate: (value: string | number | Date, options?: Intl.DateTimeFormatOptions) =>
         formatAccountDate(value, locale, calendar, timeZone, options),
       formatNumber: (value: number, options?: Intl.NumberFormatOptions) => new Intl.NumberFormat(region, options).format(value),

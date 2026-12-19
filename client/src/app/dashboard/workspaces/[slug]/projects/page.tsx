@@ -21,7 +21,7 @@ function subscribeToMobile(callback: () => void) {
 }
 
 export default function ProjectsPage() {
-  const { ui, formatDate, formatNumber } = useWorkspaceLocale();
+  const { ui, t, formatDate, formatNumber } = useWorkspaceLocale();
   const createdDate = (date: string) => formatDate(date, { month: "short", day: "2-digit", year: "numeric" });
   const workspace = useWorkspace();
   const { accessToken } = useAuth();
@@ -76,10 +76,10 @@ export default function ProjectsPage() {
             <h1>{ui("Projects")}</h1>
             <p>
               {canCreate ? ui("All projects in") : ui("Projects you’re a member of in")}{" "}
-              {workspace.name}.
+              <bdi>{workspace.name}</bdi>
             </p>
           </div>
-          {canCreate && (
+          {canCreate && (loading || error || !!result?.count) && (
             <button
               className={styles.primaryButton}
               onClick={() => setCreating(true)}
@@ -87,6 +87,7 @@ export default function ProjectsPage() {
           )}
         </header>
         <div hidden={mobile} className={mobile ? undefined : styles.projectView} role="group" aria-label={ui("Project view")}>
+          <span>{formatNumber(result?.count ?? 0)} {t("projects", "پروژه")}</span>
           {(["board", "list"] as const).map((option) => (
             <button
               type="button"
@@ -201,10 +202,10 @@ export default function ProjectsPage() {
               ))}
             </div>
             </>}
-            <div className={styles.pagination}>
+            {(result.previous || result.next) && <div className={styles.pagination}>
               <span>
-                {ui("Showing")} {formatNumber(start)}–{start ? start + result.results.length - 1 : 0}{" "}
-                {ui("of")} {result.count}
+                {ui("Showing")} {formatNumber(start)}–{formatNumber(start ? start + result.results.length - 1 : 0)}{" "}
+                {ui("of")} {formatNumber(result.count)}
               </span>
               <div className={styles.paginationButtons}>
                 <button
@@ -218,7 +219,7 @@ export default function ProjectsPage() {
                   onClick={() => setPage((value) => value + 1)}
                 >{ui("Next")}</button>
               </div>
-            </div>
+            </div>}
           </div>
         ) : (
           <section className={styles.empty}>
@@ -233,6 +234,7 @@ export default function ProjectsPage() {
                 ? ui("Create your first project to start organizing your team’s work.")
                 : ui("Ask a project manager or a workspace admin to add you to a project.")}
             </p>
+            {canCreate && <button className={styles.primaryButton} onClick={() => setCreating(true)}>{ui("New project")}</button>}
           </section>
         )}
         {!canCreate && Boolean(result?.results.length) && (

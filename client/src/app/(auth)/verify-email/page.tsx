@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useLocale } from "@/lib/preferences";
@@ -9,11 +8,11 @@ import { useSearchParams } from "next/navigation";
 import AccountCodeFlow from "@/components/auth/AccountCodeFlow";
 import { Suspense } from "react";
 
-import VerificationShell from "@/components/auth/VerificationShell";
+import AuthShell from "@/components/auth/AuthShell";
 import VerificationStatus from "@/components/auth/VerificationStatus";
 import { ApiError, verifyEmail } from "@/lib/api";
 
-import styles from "./verify-email.module.css";
+import styles from "@/components/auth/auth-form.module.css";
 
 type VerificationState = "ready" | "loading" | "success" | "error";
 
@@ -63,7 +62,7 @@ function VerifyEmailContent() {
         );
       } else {
         setMessage(
-          t("Unable to verify your email. Please try again.", "تأیید ایمیل انجام نشد. دوباره تلاش کنید."),
+          t("Please try verifying your email again", "ایمیل تأیید نشد، دوباره تلاش کنید"),
         );
       }
 
@@ -71,17 +70,17 @@ function VerifyEmailContent() {
     }
   }
 
-  if (missingParams) return <AccountCodeFlow mode="verify" />;
+  if (missingParams && status !== "success") return <AccountCodeFlow mode="verify" />;
 
   return (
-    <VerificationShell>
+    <AuthShell variant="recovery">
       {status === "success" ? (
         <VerificationStatus
           tone="success"
           title={t("Email verified", "ایمیل تأیید شد")}
-          description={t("Your email address is verified. Your account is ready to use.", "نشانی ایمیل‌تان تأیید شد. حسابتان آماده استفاده است.")}
+          description={t("Your account is ready to use", "حالا می‌توانید وارد حسابتان شوید")}
         >
-          <Link href="/login" className={styles.primaryButton}>
+          <Link href="/login" className={styles.submit}>
             {t("Continue to sign in", "رفتن به صفحه ورود")}
           </Link>
         </VerificationStatus>
@@ -91,14 +90,14 @@ function VerifyEmailContent() {
           title={t("Unable to verify email", "تأیید ایمیل انجام نشد")}
           description={
             missingParams
-              ? t("This verification link is missing or invalid.", "پیوند تأیید ناقص یا نامعتبر است.")
-              : localizeAccountMessage(locale, message, "تأیید ایمیل انجام نشد. دوباره تلاش کنید.")
+              ? t("This verification link is missing or invalid", "لینک تأیید ناقص یا نامعتبر است")
+              : localizeAccountMessage(locale, message, "ایمیل تأیید نشد، دوباره تلاش کنید")
           }
         >
           {!missingParams && (
             <button
               type="button"
-              className={styles.primaryButton}
+              className={styles.submit}
               onClick={() => setStatus("ready")}
             >
               {t("Try again", "تلاش دوباره")}
@@ -107,36 +106,36 @@ function VerifyEmailContent() {
 
           <Link
             href="/resend-verification"
-            className={styles.secondaryLink}
+            className={styles.backLink}
           >
-            {t("Send a new link", "ارسال پیوند جدید")}
+            {t("Request a new code", "دریافت کد جدید")}
           </Link>
 
-          <Link href="/login" className={styles.secondaryLink}>
-            {t("Back to sign in", "بازگشت به ورود")}
+          <Link href="/login" className={styles.backLink}>
+            {t("Back to sign in", "بازگشت به صفحه ورود")}
           </Link>
         </VerificationStatus>
       ) : (
         <VerificationStatus
           tone="info"
-          title={t("Verify your email", "ایمیل‌تان را تأیید کنید")}
-          description={t("Confirm your email address to activate your TeamBoard account.", "نشانی ایمیل‌تان را تأیید کنید تا حساب تیم‌بورد شما فعال شود.")}
+          title={t("Verify your email", "ایمیلتان را تأیید کنید")}
+          description={t("Confirm your email address to activate your TeamBoard account", "برای فعال‌سازی حساب تیم‌برد، ایمیلتان را تأیید کنید")}
         >
           <button
             type="button"
-            className={styles.primaryButton}
+            className={styles.submit}
             onClick={() => void handleVerify()}
             disabled={status === "loading"}
           >
-            {status === "loading" ? t("Verifying...", "در حال تأیید…") : t("Verify email", "تأیید ایمیل")}
+            {status === "loading" ? t("Verifying…", "در حال تأیید…") : t("Verify email", "تأیید ایمیل")}
           </button>
 
-          <Link href="/login" className={styles.secondaryLink}>
-            {t("Back to sign in", "بازگشت به ورود")}
+          <Link href="/login" className={styles.backLink}>
+            {t("Back to sign in", "بازگشت به صفحه ورود")}
           </Link>
         </VerificationStatus>
       )}
-    </VerificationShell>
+    </AuthShell>
   );
 }
 

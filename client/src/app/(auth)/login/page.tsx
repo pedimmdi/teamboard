@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useLocale } from "@/lib/preferences";
@@ -24,7 +23,7 @@ import {
   saveInvitationReturn,
 } from "@/lib/invitation-return";
 
-import styles from "./login.module.css";
+import styles from "@/components/auth/auth-form.module.css";
 
 export default function LoginPage() {
   const { locale, t } = useLocale();
@@ -79,7 +78,7 @@ export default function LoginPage() {
       setError(
         err instanceof ApiError || err instanceof Error
           ? err.message
-          : t("Unable to sign in. Please try again.", "ورود انجام نشد. دوباره تلاش کنید."),
+          : t("Please try signing in again", "ورود به حساب انجام نشد، دوباره تلاش کنید"),
       );
     } finally {
       setLoading(false);
@@ -105,14 +104,14 @@ export default function LoginPage() {
     <AuthShell>
       <div className={styles.header}>
         <h1>{t("Welcome back", "خوش برگشتید")}</h1>
-        <p>{t("Sign in to your TeamBoard account.", "وارد حساب تیم‌بورد خود شوید.")}</p>
+        <p>{t("Sign in to your TeamBoard account", "وارد حساب تیم‌برد خود شوید")}</p>
       </div>
 
       <form className={styles.form} onSubmit={handleSubmit}>
         {error && (
           <div className={styles.errorBanner} role="alert">
             <span aria-hidden="true">!</span>
-            <p>{localizeAccountMessage(locale, error, "ورود انجام نشد. دوباره تلاش کنید.")}</p>
+            <p>{localizeAccountMessage(locale, error, "ورود به حساب انجام نشد، دوباره تلاش کنید")}</p>
           </div>
         )}
 
@@ -156,7 +155,7 @@ export default function LoginPage() {
           <strong id="verify-link-title">{t("Verify your email", "تأیید ایمیل")}</strong>
           <span id="verify-link-detail" className={styles.verifyDetail}>{t("Request a five-digit verification code", "دریافت کد پنج‌رقمی تأیید ایمیل")}</span>
         </span>
-        <WebsiteIcon name="arrow" className={styles.verifyArrow} width="18" height="18" />
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" className={styles.verifyArrow} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="m6 4 4 4-4 4" /></svg>
       </Link>
 
       <p className={styles.footer}>

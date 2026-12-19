@@ -1,34 +1,30 @@
-
 .content {
-  text-align: center;
+  display: flex;
+  flex-direction: column;
+  min-block-size: 216px;
+  gap: 8px;
 }
 
 .icon {
   display: grid;
   place-items: center;
-  width: 52px;
-  height: 52px;
-  margin: 0 auto 19px;
-  border-radius: 50%;
+  inline-size: 40px;
+  block-size: 40px;
+  border-radius: 9px;
 }
 
 .icon svg {
-  width: 25px;
-  height: 25px;
+  width: 23px;
+  height: 23px;
   stroke: currentColor;
   stroke-width: 1.7;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
-.info {
-  background: var(--primary-soft);
+.info, .success {
+  background: var(--surface-subtle);
   color: var(--primary);
-}
-
-.success {
-  background: var(--success-background);
-  color: var(--success);
 }
 
 .error {
@@ -36,24 +32,6 @@
   color: var(--danger);
 }
 
-.content h1 {
-  color: var(--foreground);
-  font-size: 21px;
-  font-weight: 700;
-  letter-spacing: -0.4px;
-}
-
-.description {
-  margin-top: 9px;
-  color: var(--text-secondary);
-  font-size: 13px;
-  line-height: 1.7;
-  overflow-wrap: anywhere;
-}
-
-.actions {
-  display: flex;
-  flex-direction: column;
-  gap: 13px;
-  margin-top: 24px;
-}
+.content h1 { font-size: 1.25rem; line-height: 1.5; }
+.description { color: var(--muted); font-size: .875rem; overflow-wrap: anywhere; }
+.actions { display: grid; gap: 8px; padding-block-start: 16px; margin-block-start: auto; }

@@ -7,7 +7,7 @@ test("public website is accessible, searchable and supports safe articles and co
    new PerformanceObserver(list=>{for(const entry of list.getEntries())if(!entry.hadRecentInput)window.websiteMetrics.cls+=entry.value;}).observe({type:"layout-shift",buffered:true});} catch {}
  });
  await page.goto("/");
- await expect(page.getByRole("heading",{level:1})).toContainText("Ship together");
+ await expect(page.getByRole("heading",{level:1})).toContainText("Bring your team together");
  await expect(page.getByRole("heading", { name: "Website article 0" })).toBeVisible();
  await expect(page.getByRole("navigation",{name:"Main navigation"})).toBeVisible();
  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content",/TeamBoard/);
@@ -69,7 +69,7 @@ test("public translations have independent SEO and readable desktop and mobile l
   await expect(page.locator("html")).toHaveAttribute("lang", "fa");
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("با هم پیش ببرید");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("همکاری بهتر تیم‌ها");
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", /\/fa$/);
   await expect.poll(async () => {
     const href = await page.locator('link[hreflang="en"]').getAttribute("href");
@@ -80,7 +80,7 @@ test("public translations have independent SEO and readable desktop and mobile l
 
   await page.setViewportSize({ width: 390, height: 844 });
   for (const [path, title] of [
-    ["/fa", "با هم پیش ببرید"],
+    ["/fa", "همکاری بهتر تیم‌ها"],
     ["/fa/about", "کار تیمی خوب"],
     ["/fa/blog", "ایده‌هایی برای کار تیمی بهتر"],
     ["/fa/blog/website-0", "اولین نوشته تیم‌برد"],
@@ -103,7 +103,7 @@ test("public translations have independent SEO and readable desktop and mobile l
   await expect(page.locator('link[hreflang="fa"]')).toHaveAttribute("href", /\/fa\/blog\/website-0$/);
 
   await page.goto("/fa/blog/website-1");
-  await expect(page.getByText("این نوشته فعلاً به زبان انگلیسی در دسترس است.")).toBeVisible();
+  await expect(page.getByText("این نوشته فعلاً فقط به انگلیسی منتشر شده")).toBeVisible();
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
   await expect(page.locator('link[hreflang="fa"]')).toHaveCount(0);
 

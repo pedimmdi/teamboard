@@ -2,7 +2,6 @@
 
 import { useWorkspaceLocale } from "@/lib/workspace-locale";
 import { useEffect, useId, useRef, type ReactNode } from "react";
-import Image from "next/image";
 import styles from "./tasks.module.css";
 
 export default function TaskDialog({
@@ -12,7 +11,6 @@ export default function TaskDialog({
   onClose,
   busy = false,
   drawer = false,
-  headerAction,
 }: {
   title: string;
   description?: string;
@@ -20,7 +18,6 @@ export default function TaskDialog({
   onClose: () => void;
   busy?: boolean;
   drawer?: boolean;
-  headerAction?: ReactNode;
 }) {
   const { ui } = useWorkspaceLocale();
   const id = useId();
@@ -111,20 +108,8 @@ export default function TaskDialog({
               disabled={busy}
               aria-label={drawer ? ui("Back to tasks") : ui("Close dialog")}
             >
-              {drawer ? (
-                <>
-                  <span className={styles.desktopClose}>
-                    <Image src="/icons/comments/close.svg" alt="" width={20} height={20} />
-                  </span>
-                  <span className={styles.mobileBack}>
-                    <Image src="/icons/comments/back.svg" alt="" width={20} height={20} />
-                  </span>
-                </>
-              ) : (
-                "×"
-              )}
+              <span aria-hidden="true">×</span>
             </button>
-            {headerAction}
           </div>
         </header>
         {description && (

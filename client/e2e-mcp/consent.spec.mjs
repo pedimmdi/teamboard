@@ -37,6 +37,7 @@ for (const locale of ["en", "fa"]) {
   test(`local MCP consent uses real TeamBoard login in ${locale}`, async ({ page, request, baseURL }, testInfo) => {
     if (process.env.E2E_MCP_INSPECTOR === "1") test.setTimeout(120_000);
     const persian = locale === "fa";
+    if (!persian) await page.context().addCookies([{ name: "teamboard-locale", value: "en", url: baseURL }]);
     if (persian) await page.setViewportSize({ width: 390, height: 844 });
     await page.context().addCookies([
       { name: "teamboard-theme", value: persian ? "dark" : "light", url: baseURL },
@@ -109,7 +110,7 @@ for (const locale of ["en", "fa"]) {
     await expect(page.getByText("Read and write access", { exact: true })).toBeVisible();
     page.once("dialog", (dialog) => dialog.accept());
     await page.getByRole("button", { name: "Revoke Browser fixture", exact: true }).click();
-    await expect(page.getByText("You have no active AI connections.")).toBeVisible();
+    await expect(page.getByText("You have no active AI connections", { exact: true })).toBeVisible();
     const revoked = await request.post(`${api}/mcp`, {
       headers: { Authorization: `Bearer ${token.access_token}`, Accept: "application/json, text/event-stream" },
       data: { jsonrpc: "2.0", method: "tools/list", id: 2 },

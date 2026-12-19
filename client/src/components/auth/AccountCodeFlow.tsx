@@ -13,6 +13,7 @@ import VerificationStatus from "./VerificationStatus";
 import PasswordField from "./PasswordField";
 import CodeField from "./CodeField";
 import styles from "./account-code.module.css";
+import form from "./auth-form.module.css";
 
 export default function AccountCodeFlow({ mode, initialEmail = "" }: { mode: "verify" | "reset"; initialEmail?: string }) {
   const { t, locale, formatNumber } = useLocale();
@@ -59,40 +60,40 @@ export default function AccountCodeFlow({ mode, initialEmail = "" }: { mode: "ve
     });
   }
 
-  if (stage === "done") return <AuthShell><VerificationStatus tone="success"
+  if (stage === "done") return <AuthShell variant="recovery"><VerificationStatus tone="success"
     title={verify ? t("Email verified", "ایمیل تأیید شد") : t("Password updated", "گذرواژه تغییر کرد")}
-    description={t("You can now sign in to TeamBoard.", "اکنون می‌توانید وارد تیم‌برد شوید.")}>
-    <Link className={styles.continueLink} href="/login">{t("Sign in", "ورود")}</Link></VerificationStatus></AuthShell>;
+    description={t("You can now sign in to TeamBoard", "حالا می‌توانید وارد تیم‌برد شوید")}>
+    <Link className={form.submit} href="/login">{t("Sign in", "ورود")}</Link></VerificationStatus></AuthShell>;
 
-  return <AuthShell>
-    <header className={styles.header}>
-      <span className={styles.headerIcon}><WebsiteIcon name={verify ? "inbox" : "lock"} width="23" height="23" /></span>
-      <h1>{verify ? t("Verify your email", "ایمیل‌تان را تأیید کنید") : t("Reset your password", "گذرواژه را بازنشانی کنید")}</h1>
+  return <AuthShell variant={stage === "code" ? "review" : "recovery"}>
+    <header className={form.header}>
+      <span className={form.headerIcon}><WebsiteIcon name={verify ? "inbox" : "lock"} width="23" height="23" /></span>
+      <h1>{verify ? t("Verify your email", "ایمیلتان را تأیید کنید") : t("Reset your password", "بازیابی گذرواژه")}</h1>
       <p>{stage === "email"
-        ? t("Enter your email to request a five-digit code.", "ایمیل‌تان را وارد کنید تا کد پنج‌رقمی بگیرید.")
-        : t("Enter the five-digit code sent to this address.", "کد پنج‌رقمی ارسال‌شده به این نشانی را وارد کنید.")}</p>
+        ? t("Enter your email to receive a five-digit code", "برای دریافت کد پنج‌رقمی، ایمیلتان را وارد کنید")
+        : t("Enter the five-digit code sent to this address", "کد پنج‌رقمی ارسال‌شده به این ایمیل را وارد کنید")}</p>
     </header>
-    <form className={styles.flow} onSubmit={onSubmit}>
-      {stage === "email" ? <Input id="code-email" type="email" autoComplete="email" label={t("Email address", "نشانی ایمیل")} value={email} onChange={(event) => setEmail(event.target.value)} required /> : <>
+    <form className={form.form} onSubmit={onSubmit}>
+      {stage === "email" ? <Input id="code-email" placeholder="you@example.com" type="email" autoComplete="email" label={t("Email address", "نشانی ایمیل")} value={email} onChange={(event) => setEmail(event.target.value)} required /> : <>
         <div className={styles.recipient}>
           <bdi>{email.trim()}</bdi>
           <Button className={styles.textButton} type="button" disabled={busy} onClick={() => { setStage("email"); setError(""); }}>{t("Change email", "تغییر ایمیل")}</Button>
         </div>
         <CodeField label={t("Five-digit code", "کد پنج‌رقمی")} value={code} onChange={setCode} autoFocus />
         {!verify && <>
-          <PasswordField id="new-password" name="new_password" label={t("New password", "گذرواژه جدید")} autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} required />
-          <PasswordField id="password-confirm" name="password_confirm" label={t("Confirm password", "تکرار گذرواژه")} autoComplete="new-password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} required />
+          <PasswordField id="new-password" placeholder={t("Enter a new password", "گذرواژه جدید را وارد کنید")} name="new_password" label={t("New password", "گذرواژه جدید")} autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} required />
+          <PasswordField id="password-confirm" placeholder={t("Repeat your password", "گذرواژه را دوباره وارد کنید")} name="password_confirm" label={t("Confirm password", "تکرار گذرواژه")} autoComplete="new-password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} required />
         </>}
-        <p className={styles.hint}>{t("Codes expire after 10 minutes. Check spam if needed.", "کد پس از ۱۰ دقیقه منقضی می‌شود. در صورت نیاز پوشهٔ هرزنامه را بررسی کنید.")}</p>
+        <p className={styles.hint}>{t("Codes expire after 10 minutes. Check spam if needed", "کد تا ۱۰ دقیقه معتبر است، پوشه هرزنامه را هم بررسی کنید")}</p>
       </>}
-      {error && <p className={styles.error} role="alert">{localizeAccountMessage(locale, error, "درخواست انجام نشد. دوباره تلاش کنید.")}</p>}
-      <Button className={styles.submit} type="submit" loading={busy} disabled={stage === "code" && code.length !== 5}>
+      {error && <p className={form.errorBanner} role="alert">{localizeAccountMessage(locale, error, "درخواست انجام نشد، دوباره تلاش کنید")}</p>}
+      <Button className={form.submit} type="submit" loading={busy} disabled={stage === "code" && code.length !== 5}>
         {stage === "email" ? t("Send code", "ارسال کد") : verify ? t("Verify and continue", "تأیید و ادامه") : t("Reset password", "بازنشانی گذرواژه")}
       </Button>
       <div className={styles.actions}>
-        <Link className={styles.backLink} href="/login"><WebsiteIcon name="arrow" width="16" height="16" />{t("Back to sign in", "بازگشت به ورود")}</Link>
+        <Link className={styles.backLink} href="/login"><WebsiteIcon name="arrow" width="16" height="16" />{t("Back to sign in", "بازگشت به صفحه ورود")}</Link>
         {stage === "code" && <Button className={styles.textButton} type="button" disabled={busy || remaining > 0} onClick={() => void submit(send)}>
-          {remaining ? `${t("Resend in", "ارسال دوباره تا")} ${formatNumber(remaining)} ${t("s", "ثانیه")}` : t("Resend code", "ارسال دوبارهٔ کد")}
+          {remaining ? `${t("Resend in", "ارسال مجدد تا")} ${formatNumber(remaining)} ${t("s", "ثانیه")}` : t("Resend code", "ارسال مجدد کد")}
         </Button>}
       </div>
     </form>

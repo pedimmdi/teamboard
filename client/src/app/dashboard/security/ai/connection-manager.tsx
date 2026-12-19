@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { RouteLoading } from "@/components/route-feedback";
 import Button from "@/components/ui/Button";
 import { apiFetch } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -59,48 +60,69 @@ export default function ConnectionManager() {
 
   const data = load?.token === accessToken && load?.key === key ? load.data : undefined;
 
+  const connected = Boolean(data?.results.length);
+
   return (
     <section className={`${styles.page} ${styles.securityPage}`}>
-      <div className={styles.content}>
+      <div className={`${styles.content} ${connectionStyles.content}`}>
         <header className={styles.pageHeader}>
           <div>
             <h1>{t("AI connections", "اتصال‌های هوش مصنوعی")}</h1>
-            <p>{t("Review the clients that can access your account. Revocation applies immediately.", "برنامه‌های دارای دسترسی به حساب را بررسی کنید. لغو دسترسی بلافاصله اعمال می‌شود.")}</p>
+            <p>{t("Manage the apps that can access your account", "دسترسی برنامه‌ها به حساب خود را مدیریت کنید")}</p>
           </div>
         </header>
-        <div className={styles.card}>
-          {notice === "success" && <p role="status">{t("Access revoked.", "دسترسی لغو شد.")}</p>}
-          {notice === "failure" && <p role="alert">{t("Revocation failed. Try again.", "لغو دسترسی انجام نشد. دوباره تلاش کنید.")}</p>}
-          {data === undefined && <p role="status">{t("Loading connections…", "در حال بارگیری اتصال‌ها…")}</p>}
-          {data === null && <div className={connectionStyles.actions}>
-            <p role="alert">{t("Connections could not be loaded.", "بارگیری اتصال‌ها انجام نشد.")}</p>
-            <Button type="button" onClick={() => setRevision(revision + 1)}>{t("Try again", "تلاش دوباره")}</Button>
-          </div>}
-          {data?.results.length === 0 && <p>{t("You have no active AI connections.", "اتصال هوش مصنوعی فعالی ندارید.")}</p>}
-          {!!data?.results.length && (
-            <>
+        {notice === "success" && <p role="status">{t("Access revoked", "دسترسی لغو شد")}</p>}
+        {notice === "failure" && <p role="alert">{t("Revocation failed. Please try again", "دسترسی لغو نشد، دوباره تلاش کنید")}</p>}
+        {data === undefined && <RouteLoading label={t("Loading connections…", "در حال بارگذاری اتصال‌ها…")} />}
+        {data === null && <div className={connectionStyles.actions}>
+          <p role="alert">{t("Connections could not be loaded", "فهرست اتصال‌ها بارگذاری نشد")}</p>
+          <Button type="button" onClick={() => setRevision(revision + 1)}>{t("Try again", "تلاش دوباره")}</Button>
+        </div>}
+        {data && !connected && (
+          <p className={connectionStyles.empty}>{t("You have no active AI connections", "هنوز برنامه هوش مصنوعی به حساب شما متصل نشده است")}</p>
+        )}
+        {data && connected && (
+          <>
+            <div className={connectionStyles.table}>
+              <div className={connectionStyles.columns} aria-hidden="true">
+                <span>{t("App", "برنامه")}</span>
+                <span>{t("Access", "دسترسی")}</span>
+                <span>{t("Connected on", "تاریخ اتصال")}</span>
+              </div>
               <ul className={connectionStyles.list}>
                 {data.results.map((connection) => (
                   <li key={connection.id} className={connectionStyles.row}>
-                    <div>
-                      <strong><bdi>{connection.name}</bdi></strong>
-                      <p>{connection.scopes.includes("teamboard.write") ? t("Read and write access", "دسترسی خواندن و نوشتن") : t("Read access", "دسترسی خواندن")}</p>
-                      <time dateTime={connection.current_grant_at}>{formatDate(connection.current_grant_at, { dateStyle: "medium", timeStyle: "short" })}</time>
-                    </div>
-                    <Button type="button" disabled={pending} onClick={() => void revoke(connection.id)}>
-                      {t(`Revoke ${connection.name}`, `لغو دسترسی ${connection.name}`)}
+                    <span className={connectionStyles.icon}>
+                      <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round">
+                        <path d="m10 3 2.4 6.6L19 12l-6.6 2.4L10 21l-2.4-6.6L1 12l6.6-2.4L10 3ZM20 2v6m-3-3h6" />
+                      </svg>
+                    </span>
+                    <strong><bdi>{connection.name}</bdi></strong>
+                    <span className={connectionStyles.scope}>{connection.scopes.includes("teamboard.write")
+                      ? t("Read and write access", "دسترسی مشاهده و ویرایش")
+                      : t("Read access", "فقط مشاهده")}</span>
+                    <time dateTime={connection.current_grant_at}>{formatDate(connection.current_grant_at, { dateStyle: "medium", timeStyle: "short" })}</time>
+                    <Button type="button" className={connectionStyles.revoke} disabled={pending}
+                      aria-label={t(`Revoke ${connection.name}`, `لغو دسترسی ${connection.name}`)}
+                      onClick={() => void revoke(connection.id)}>
+                      {t("Revoke", "لغو دسترسی")}
                     </Button>
                   </li>
                 ))}
               </ul>
-              <div className={connectionStyles.actions}>
-                <Button type="button" disabled={pending} onClick={() => void revoke()}>{t("Revoke all", "لغو همهٔ دسترسی‌ها")}</Button>
-                {page > 1 && <Button type="button" onClick={() => setPage(page - 1)}>{t("Previous", "قبلی")}</Button>}
-                {data.next_page && <Button type="button" onClick={() => setPage(data.next_page!)}>{t("Next", "بعدی")}</Button>}
-              </div>
-            </>
-          )}
-        </div>
+            </div>
+            <Button className={`${connectionStyles.revoke} ${connectionStyles.all}`} type="button" disabled={pending} onClick={() => void revoke()}>
+              {t("Revoke all", "لغو همه دسترسی‌ها")}
+            </Button>
+            <p className={connectionStyles.hint}>{t("Revoking access takes effect immediately", "دسترسی برنامه بلافاصله لغو می‌شود")}</p>
+          </>
+        )}
+        {data && (page > 1 || data.next_page) && (
+          <div className={connectionStyles.actions}>
+            {page > 1 && <Button type="button" onClick={() => setPage(page - 1)}>{t("Previous", "قبلی")}</Button>}
+            {data.next_page && <Button type="button" onClick={() => setPage(data.next_page!)}>{t("Next", "بعدی")}</Button>}
+          </div>
+        )}
       </div>
     </section>
   );

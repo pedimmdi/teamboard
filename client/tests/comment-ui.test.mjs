@@ -32,6 +32,7 @@ test("drawer opens Comments first and a reply jumps to its parent", async () => 
   const workspaceLocale = {
     useWorkspaceLocale: () => ({
       ui: (message) => message,
+      t: (english) => english,
       formatDate: (value, options) => new Intl.DateTimeFormat("en-US", options).format(new Date(value)),
       formatNumber: (value) => String(value),
     }),
@@ -65,10 +66,10 @@ test("drawer opens Comments first and a reply jumps to its parent", async () => 
     const detailsTab = buttons().find((button) => button.textContent.trim() === "Details");
     const remindersTab = buttons().find((button) => button.textContent.trim() === "Reminders");
     assert.ok(commentsTab.compareDocumentPosition(remindersTab) & 4);
-    assert.ok(remindersTab.compareDocumentPosition(detailsTab) & 4);
+    assert.ok(detailsTab.compareDocumentPosition(commentsTab) & 4);
     assert.equal(commentsTab.getAttribute("aria-pressed"), "true");
     assert.equal(container.querySelector("#comment-reply").className, "reply");
-    await act(async () => buttons().find((button) => button.textContent.includes("Reply to Alex")).click());
+    await act(async () => buttons().find((button) => button.getAttribute("aria-label") === "Reply to Alex").click());
     assert.equal(document.activeElement.id, "comment-parent");
     assert.deepEqual(calls, ["comment-parent", ["var(--primary-soft)", 2400]]);
     const reminderPanel = [...container.querySelectorAll("p")].find((p) => p.textContent === "Private reminders").parentElement;

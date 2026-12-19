@@ -1,12 +1,12 @@
 .page {
   width: 100%;
   min-height: 100vh;
-  padding: 40px 56px;
+  padding: 28px 26px;
   box-sizing: border-box;
 }
 
 .content {
-  width: 1060px;
+  width: 1240px;
   max-width: 100%;
   margin-inline: auto;
   display: flex;
@@ -92,20 +92,20 @@
 
 .workspaceList {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(310px, 100%), 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
 }
 
 .workspaceCard {
   width: 100%;
-  min-height: 84px;
+  min-height: 90px;
   box-sizing: border-box;
   display: flex;
   align-items: center;
   gap: 16px;
-  padding: 16px 20px;
+  padding: 14px;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: 12px;
   background: var(--surface);
   text-decoration: none;
 }
@@ -121,9 +121,9 @@
 }
 
 .workspaceIcon {
-  width: 40px;
-  height: 40px;
-  flex: 0 0 40px;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -291,7 +291,7 @@
 
 @media (max-width: 768px) {
   .page {
-    padding: 24px 20px 96px;
+    padding: 16px;
   }
 
   .content {
@@ -339,3 +339,19 @@
     width: 100%;
   }
 }
+
+.headerActions { display: flex; gap: 12px; flex-wrap: wrap; }
+.headerActions > * { min-width: 156px; flex: 1; font-size: 13px; }
+.headerActions .primaryButton::before { content: ""; width: 12px; height: 12px; margin-inline-end: 10px; background: linear-gradient(currentColor 0 0) center / 100% 1.5px no-repeat, linear-gradient(currentColor 0 0) center / 1.5px 100% no-repeat; }
+.total { font-size: 13px; line-height: 26px; color: var(--muted); }
+.workspaceName { text-align: match-parent; }
+@media (max-width: 1100px) {
+  .workspaceList { grid-template-columns: minmax(0,1fr); }
+  .header { flex-wrap: wrap; gap: 12px; }
+  .header h1 { font-size: 24px; }
+}
+
+.emptyState { display: flex; flex-direction: column; align-items: flex-start; text-align: start; width: min(100%,520px); margin-inline: auto; min-height: 266px; padding: 16px 20px; gap: 8px; border-radius: 12px; }
+.emptyState .emptyIcon { width: 38px; height: 38px; display: grid; place-items: center; padding: 8px; background: var(--surface-subtle); color: var(--primary); border-radius: 9px; }
+.emptyState h2 { margin: 0; }
+.emptyState .primaryButton { margin-top: auto; width: 100%; }

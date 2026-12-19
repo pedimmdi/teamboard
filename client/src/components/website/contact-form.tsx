@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, type FormEvent } from "react";
+import { WebsiteIcon } from "./website-icons";
 import Link from "next/link";
 import styles from "@/app/(public)/website.module.css";
 import { websitePath, type WebsiteLocale } from "@/lib/website";
@@ -55,8 +56,8 @@ export default function ContactForm({ locale, retentionDays }: { locale: Website
         const seconds = new Intl.NumberFormat(locale).format(delay);
         setError(delay > 0 && Number.isFinite(delay)
           ? locale === "fa"
-            ? `تعداد پیام‌ها زیاد است. لطفاً ${seconds} ثانیه صبر کنید و دوباره تلاش کنید.`
-            : `Too many messages. Please wait ${seconds} seconds before trying again.`
+            ? `برای ارسال پیام بعدی، ${seconds} ثانیه صبر کنید`
+            : `Too many messages. Please wait ${seconds} seconds before trying again`
           : copy.form.rate);
       } else if (response.status === 400) {
         const body = await response.json().catch(() => ({}));
@@ -64,13 +65,13 @@ export default function ContactForm({ locale, retentionDays }: { locale: Website
         const matchingErrors = visibleFields.flatMap(({ name }) => {
           const value = errors[name];
           return value
-            ? [[name, locale === "fa" ? copy.form.field : Array.isArray(value) ? value.join(" ") : String(value)]]
+            ? [[name, locale === "fa" ? copy.form.field : Array.isArray(value) ? value.join(" ").replace(/\.$/, "") : String(value).replace(/\.$/, "")]]
             : [];
         });
         setFieldErrors(Object.fromEntries(matchingErrors));
         setError(matchingErrors.length ? copy.form.check : copy.form.failed);
       } else if (response.status === 401) {
-        setError(locale === "fa" ? "نشست شما منقضی شده است. دوباره وارد شوید و پیام را ارسال کنید." : "Your session expired. Sign in again to send your message.");
+        setError(locale === "fa" ? "برای ارسال پیام، دوباره وارد حساب کاربری‌تان شوید" : "Your session expired. Sign in again to send your message");
       } else if (!response.ok) {
         setError(copy.form.failed);
       } else {
@@ -89,15 +90,15 @@ export default function ContactForm({ locale, retentionDays }: { locale: Website
     if (locale !== "fa") return;
     const field = event.target;
     if (!(field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement)) return;
-    const message = field.validity.valueMissing ? "لطفاً این فیلد را پر کنید."
-      : field.validity.typeMismatch ? "لطفاً یک نشانی ایمیل معتبر وارد کنید."
+    const message = field.validity.valueMissing ? "تکمیل این قسمت ضروری است"
+      : field.validity.typeMismatch ? "لطفاً یک نشانی ایمیل معتبر وارد کنید"
       : copy.form.field;
     field.setCustomValidity(message);
   }
 
   if (isLoading) return <p role="status">{locale === "fa" ? "در حال آماده‌سازی فرم…" : "Loading contact form…"}</p>;
   if (sessionUnavailable) return <div role="status">
-    <p>{locale === "fa" ? "وضعیت ورود مشخص نیست." : "Could not check your sign-in status."}</p>
+    <p>{locale === "fa" ? "بررسی وضعیت ورود ممکن نشد" : "Could not check your sign-in status"}</p>
     <button type="button" onClick={retrySession}>{locale === "fa" ? "تلاش دوباره" : "Try again"}</button>
   </div>;
 
@@ -117,7 +118,7 @@ export default function ContactForm({ locale, retentionDays }: { locale: Website
         return (
           <div className={name === "name" || name === "email" ? styles.formSplit : undefined} key={name}>
             <label htmlFor={field.id}>{copy.form[name]}</label>
-            {name === "message" ? <textarea {...field} dir="auto" rows={6} /> : (
+            {name === "message" ? <textarea {...field} dir="auto" rows={4} /> : (
               <input {...field} dir={name === "email" ? "ltr" : "auto"} type={name === "email" ? "email" : "text"}
                 autoComplete={"autoComplete" in options ? options.autoComplete : undefined} />
             )}
@@ -132,6 +133,7 @@ export default function ContactForm({ locale, retentionDays }: { locale: Website
       <p>{retentionSchedule(locale, retentionDays)} <Link href={websitePath("/privacy", locale)}>{copy.privacyTitle}</Link></p>
       <button type="submit" className={styles.primary} disabled={pending}>
         {pending ? copy.form.pending : copy.form.submit}
+        <WebsiteIcon name="arrow" className={styles.arrow} />
       </button>
     </form>
   );

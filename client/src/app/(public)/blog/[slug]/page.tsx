@@ -83,18 +83,26 @@ export default async function Article({ params }: ArticleProps) {
           }}
         />
       )}
-      <Link className={styles.textLink} href={blogUrl}><WebsiteIcon name="arrow" className={styles.directionBack} />{copy.backToBlog}</Link>
       {fallback && <p className={styles.notice}>{copy.noTranslation}</p>}
       <div lang={contentLocale} dir={contentLocale === "fa" ? "rtl" : "ltr"}>
         <header className={styles.documentHeading}>
           <h1>{item.title}</h1>
-          <ArticleDate value={item.published_at} language={contentLocale} />
+          <div className={styles.articleDate}>
+            <WebsiteIcon name="calendar" width="16" height="16" />
+            <ArticleDate value={item.published_at} language={contentLocale} />
+          </div>
           {item.excerpt && <p>{item.excerpt}</p>}
         </header>
+        <div className={styles.illustration} aria-hidden="true">
+          {websiteCopy[contentLocale].previewStatuses.map((status, index) => (
+            <div key={status}>{status}<i />{index === 1 && <i />}</div>
+          ))}
+        </div>
         <div className={styles.markdown}>
           <Markdown skipHtml components={{ img: ({ alt }) => <span>{alt}</span> }}>{item.content ?? ""}</Markdown>
         </div>
       </div>
+      <Link className={styles.textLink} href={blogUrl}><WebsiteIcon name="arrow" className={styles.directionBack} />{copy.backToBlog}</Link>
     </article>
   );
 }

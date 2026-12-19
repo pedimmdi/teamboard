@@ -23,12 +23,12 @@ test("authentication screens retain Persian and dark mode on a narrow viewport",
   const password = page.getByLabel("گذرواژه", { exact: true });
   const eye = page.getByRole("button", { name: "نمایش گذرواژه" });
   await expect(password).toHaveCSS("direction", "ltr");
-  await expect(password).toHaveCSS("padding-right", "45px");
-  expect((await eye.boundingBox()).x).toBeGreaterThan((await password.boundingBox()).x + (await password.boundingBox()).width / 2);
+  await expect(password).toHaveCSS("padding-left", "45px");
+  expect((await eye.boundingBox()).x).toBeLessThan((await password.boundingBox()).x + (await password.boundingBox()).width / 2);
   await eye.focus();
   await page.keyboard.press("Space");
   await expect(password).toHaveAttribute("type", "text");
-  await expect(password).toHaveCSS("padding-right", "45px");
+  await expect(password).toHaveCSS("padding-left", "45px");
   await page.getByRole("button", { name: "پنهان کردن گذرواژه" }).click();
   await expect(password).toHaveAttribute("type", "password");
 
@@ -52,21 +52,21 @@ test("authentication screens retain Persian and dark mode on a narrow viewport",
   await page.getByLabel("نشانی ایمیل").fill("wrong@example.com");
   await password.fill("not-the-password");
   await page.getByRole("button", { name: "ورود", exact: true }).click();
-  await expect(page.locator("form").getByRole("alert")).toContainText("ایمیل یا گذرواژه درست نیست.");
+  await expect(page.locator("form").getByRole("alert")).toContainText("ایمیل یا گذرواژه درست نیست");
   await page.unroute("**/api/v1/accounts/login/");
 
   await page.getByRole("link", { name: "گذرواژه را فراموش کرده‌اید؟" }).click();
-  await expect(page.getByRole("heading", { name: "گذرواژه را بازنشانی کنید" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "بازیابی گذرواژه" })).toBeVisible();
   await page.reload();
   await expect(document).toHaveAttribute("dir", "rtl");
   await expect(document).toHaveAttribute("data-theme", "dark");
 
   for (const [route, heading] of [
     ["/register", "حساب کاربری بسازید"],
-    ["/resend-verification", "ایمیل‌تان را تأیید کنید"],
-    ["/reset-password", "گذرواژه را بازنشانی کنید"],
-    ["/verify-email", "ایمیل‌تان را تأیید کنید"],
-    ["/accept-invitation", "دعوت‌تان را بپذیرید"],
+    ["/resend-verification", "ایمیلتان را تأیید کنید"],
+    ["/reset-password", "بازیابی گذرواژه"],
+    ["/verify-email", "ایمیلتان را تأیید کنید"],
+    ["/accept-invitation", "پذیرش دعوت‌نامه"],
   ]) {
     await page.goto(route);
     await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
@@ -102,7 +102,7 @@ test("account and workspace navigation support both layouts in Persian dark mode
   await page.goto("/dashboard/workspaces/reminders/calendar");
   const agenda = page.getByRole("region", { name: "برنامهٔ روز", exact: true });
   await expect(agenda.getByLabel("نمایش زمان رویدادها")).toHaveCount(0);
-  await expect(page.getByText("ساعت ایران", { exact: false })).toBeVisible();
+  await expect(page.getByTitle("ساعت ایران").locator("time")).toBeVisible();
   const calendarButton = page.getByRole("button", { name: "رویداد جدید", exact: true });
   await calendarButton.focus();
   await page.keyboard.press("Enter");

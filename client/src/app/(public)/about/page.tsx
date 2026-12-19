@@ -20,7 +20,6 @@ export default async function About() {
     <article>
       <header className={styles.masthead}>
         <div>
-          <p className={styles.eyebrow}>{copy.about}</p>
           <h1>{copy.aboutTitle}</h1>
           <p>{copy.aboutDescription}</p>
         </div>

@@ -45,7 +45,6 @@ export default async function Blog({ searchParams }: BlogPageProps) {
     <>
       <header className={styles.masthead}>
         <div>
-          <p className={styles.eyebrow}>{locale === "fa" ? "وبلاگ تیم‌برد" : "TeamBoard Blog"}</p>
           <h1>{copy.blogHeading}</h1>
           <p>{copy.blogDescription}</p>
         </div>

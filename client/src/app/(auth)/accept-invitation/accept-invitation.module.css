@@ -1,220 +1,71 @@
-
-.page {
-  min-height: 100dvh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 40px 20px;
-  background: radial-gradient(ellipse at 15% 0, var(--primary-soft), transparent 45%), var(--background);
-}
-
-.container {
-  width: 100%;
-  max-width: 440px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 28px;
-}
-
-.header {
-  width: 100%;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-
-.brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--foreground);
-  text-decoration: none;
-  font-size: 15px;
-  font-weight: 700;
-}
-
-.brandMark {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: var(--radius-md);
-  background: var(--primary);
-  color: var(--primary-foreground);
-  font-size: 14px;
-}
-
 .card {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  width: 100%;
-  padding: 36px 32px 30px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--surface);
-  box-shadow: var(--shadow-card);
-  text-align: center;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
 }
 
 .iconCircle {
   display: grid;
   place-items: center;
-  width: 52px;
-  height: 52px;
-  margin-bottom: 22px;
-  border-radius: 50%;
+  inline-size: 44px;
+  block-size: 44px;
+  border-radius: 10px;
 }
 
 .iconCircle svg {
-  width: 22px;
-  height: 22px;
+  inline-size: 24px;
+  block-size: 24px;
   stroke: currentColor;
-  stroke-width: 1.7;
-  stroke-linecap: round;
+  stroke-width: 1.6;
   stroke-linejoin: round;
+  stroke-linecap: round;
 }
 
-.ready {
+.ready, .success {
   background: var(--primary-soft);
   color: var(--primary);
 }
 
-.success {
-  background: var(--success-background);
-  color: var(--success);
-}
-
-.error {
+.error, .errorMessage {
   background: var(--danger-background);
   color: var(--danger);
 }
 
-.card h1 {
-  margin: 0;
-  color: var(--foreground);
-  font-size: 21px;
-  font-weight: 700;
-  line-height: 1.35;
+.errorMessage { padding: 10px 12px; border-radius: 8px; font-size: .8125rem; }
+.description, .helpText { color: var(--muted); font-size: .875rem; }
+.description { margin-block-end: 10px; text-wrap: pretty; }
+.accountHint {
+  display: grid;
+  text-align: center;
+  padding: 7px;
+  min-height: 58px;
+  background: var(--surface-subtle);
+  color: var(--muted);
+  border-radius: 8px;
+  font-size: .8125rem;
 }
 
-.description {
-  max-width: 340px;
-  margin: 10px 0 22px;
-  color: var(--text-secondary);
-  font-size: 13px;
-  line-height: 1.7;
-}
-
-.primaryButton {
+.accountHint bdi { color: var(--foreground); }
+.primaryButton, .textButton, .secondaryLink {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 100%;
-  min-height: 42px;
-  padding: 10px 16px;
-  border: 0;
-  border-radius: 7px;
-  background: var(--primary);
-  color: var(--primary-foreground);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  text-decoration: none;
-  cursor: pointer;
-}
-
-.primaryButton:hover:not(:disabled) {
-  background: var(--primary-hover);
-}
-
-.primaryButton:disabled {
-  opacity: 0.65;
-  cursor: not-allowed;
-}
-
-.secondaryLink {
-  margin-top: 15px;
-  color: var(--primary);
-  font-size: 12px;
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.secondaryLink:hover {
-  text-decoration: underline;
-}
-
-.errorMessage {
-  width: 100%;
-  margin: 0 0 18px;
-  padding: 12px;
-  border: 1px solid var(--danger-border);
-  border-radius: 7px;
-  background: var(--danger-background);
-  color: var(--danger);
-  font-size: 12px;
-  line-height: 1.6;
-  text-align: start;
-  overflow-wrap: anywhere;
-}
-
-.accountHint {
-  margin: 12px 0 0;
-  color: var(--text-secondary);
-  font-size: 12px;
-  overflow-wrap: anywhere;
-}
-
-.helpText {
-  margin: 20px 0 0;
-  color: var(--muted);
-  font-size: 11px;
-  line-height: 1.6;
-}
-
-@media (max-width: 480px) {
-  .page {
-    padding: 24px 16px;
-  }
-
-  .container {
-    gap: 22px;
-  }
-
-  .card {
-    padding: 30px 20px 26px;
-  }
-
-  .card h1 {
-    font-size: 19px;
-  }
-
-  .description {
-    font-size: 12px;
-  }
-}
-
-.textButton {
-  margin-top: 15px;
-  padding: 4px;
-  border: 0;
+  border: none;
+  border-radius: 8px;
+  min-block-size: 32px;
   background: transparent;
   color: var(--primary);
-  font: inherit;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
+  font-weight: 650;
+  font-size: .8125rem;
 }
 
-.textButton:hover:not(:disabled) {
-  text-decoration: underline;
+.primaryButton {
+  min-block-size: 46px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-size: .875rem;
 }
 
-.textButton:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
+.primaryButton:hover:not(:disabled) { background: var(--primary-hover); }
+.primaryButton:disabled { background: var(--primary-soft); color: var(--muted); }
+.secondaryLink:hover, .textButton:hover:not(:disabled) { text-decoration: underline; text-underline-offset: .2em; }

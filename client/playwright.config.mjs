@@ -8,7 +8,16 @@ const frontendUrl = `http://localhost:${port}`;
 export default defineConfig({
   testDir: "./e2e",
   retries: 0,
-  use: { baseURL: frontendUrl, trace: "retain-on-failure" },
+  use: {
+    baseURL: frontendUrl,
+    trace: "retain-on-failure",
+    // Existing English flows represent a returning user who selected English.
+    storageState: {
+      cookies: [{ name: "teamboard-locale", value: "en", domain: "localhost", path: "/",
+        httpOnly: false, secure: false, sameSite: "Lax", expires: -1 }],
+      origins: [],
+    },
+  },
   projects: [{
     name: "chromium",
     use: { ...devices["Desktop Chrome"], channel: process.env.E2E_BROWSER_CHANNEL },

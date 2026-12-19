@@ -59,9 +59,8 @@ export default function AssigneePicker({
       })),
   ];
   const selected = options.find((option) => option.value === value);
-  const label =
-    selected?.label ??
-    (value ? "Current assignee" : filter ? "Anyone" : "Select a member");
+  const label = ui(selected?.label ??
+    (value ? "Current assignee" : filter ? "Anyone" : "Select a member"));
   useEffect(() => {
     if (!open) return;
     const button = trigger.current;
@@ -181,7 +180,7 @@ export default function AssigneePicker({
             <div className={styles.pickerOptions}>
               {options
                 .filter((option) =>
-                  option.label.toLowerCase().includes(search.toLowerCase()),
+                  ui(option.label).toLowerCase().includes(search.toLowerCase()),
                 )
                 .map((option) => (
                   <button
@@ -197,7 +196,7 @@ export default function AssigneePicker({
                   >
                     <Avatar
                       src={option.avatar}
-                      fallback={option.label.charAt(0).toUpperCase()}
+                      fallback={ui(option.label).charAt(0).toUpperCase()}
                       className={styles.avatar}
                       size={24}
                     />
@@ -209,7 +208,7 @@ export default function AssigneePicker({
                 ))}
             </div>
             {!options.some((option) =>
-              option.label.toLowerCase().includes(search.toLowerCase()),
+              ui(option.label).toLowerCase().includes(search.toLowerCase()),
             ) && <p className={styles.hint}>{ui("No members match your search.")}</p>}
             <button
               className={`${styles.secondaryButton} ${styles.pickerClose}`}

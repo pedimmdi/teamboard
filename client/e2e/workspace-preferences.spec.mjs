@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 const workspace = "/dashboard/workspaces/chatunread";
 const workspaceViews = [
-  ["dashboard", "Dashboard", "داشبورد"],
+  ["dashboard", "Hello", "سلام"],
   ["projects", "Projects", "پروژه‌ها"],
   ["calendar", "Calendar", "تقویم"],
   ["chats", "Chats", "گفت‌وگوها"],
@@ -72,8 +72,8 @@ for (const locale of ["en", "fa"]) {
             expect(response.headers()["x-robots-tag"]).toContain("noindex");
             await expect(root).toHaveAttribute("lang", locale);
             await expect(root).toHaveAttribute("data-theme", theme);
-            const role = route === "tasks" ? "button" : "heading";
-            const target = page.getByRole(role, { name: label(english, persian), exact: true }).filter({ visible: true }).first();
+            const role = route === "tasks" ? "button" : ["chat", "chats"].includes(route) ? "region" : "heading";
+            const target = page.getByRole(role, { name: label(english, persian), exact: route !== "dashboard" }).filter({ visible: true }).first();
             await expect(target).toBeVisible();
             if (route === "dashboard") {
               await expect(page.getByText(label("My tasks today", "کارهای امروز من"), { exact: true })).toBeVisible();

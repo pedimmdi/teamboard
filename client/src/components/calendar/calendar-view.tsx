@@ -8,7 +8,6 @@ import { useAuth } from "@/lib/auth";
 import { adjacentMonth, dayOfMonth, itemsForDay, monthDays, monthStart, shiftDay, timelineBounds, weekStart } from "./calendar-dates";
 import { iranCivilDay, IRAN_TIME_ZONE } from "@/lib/iran-time";
 import { useLocale } from "@/lib/preferences";
-import CalendarIcon from "./calendar-icon";
 import EventDialog from "./event-dialog";
 import IranClock from "./iran-clock";
 import styles from "./calendar.module.css";
@@ -28,7 +27,7 @@ export default function CalendarView({ slug, projectId, canCreateEvent = false, 
   canDeleteEvent?: boolean;
 }) {
   const { ui, calendar, timeZone, formatDate, formatNumber } = useWorkspaceLocale();
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const { accessToken } = useAuth();
   const iranTime = timeZone === IRAN_TIME_ZONE;
   const [view, setView] = useState<"month" | "week" | "day">("month");
@@ -88,42 +87,44 @@ export default function CalendarView({ slug, projectId, canCreateEvent = false, 
   return (
     <section className={styles.calendar} aria-label={ui("Calendar")}>
       <header className={styles.header}>
-        <span className={styles.badge}><CalendarIcon /></span>
-        <div><h2>{ui("Calendar")}</h2><p>{iranTime ? t("Events in Iran time and task due dates", "رویدادها به وقت ایران و سررسید کارها") : ui("Events and task due dates · Calendar days in UTC")}</p></div>
-        {iranTime && <IranClock />}
-        {canCreateEvent && <button className={styles.primary} onClick={() => setDialog("new")}>{ui("New event")}</button>}
+        <h2>{ui("Calendar")}</h2>
+        <p>{projectId
+          ? t("Project events and task due dates", "رویدادها و سررسید کارهای پروژه")
+          : t("Workspace events and task due dates", "رویدادها و سررسید کارهای فضای کاری")}</p>
       </header>
+      {canCreateEvent && <button className={styles.create} onClick={() => setDialog("new")}>
+        <span aria-hidden="true">+</span>{ui("New event")}
+      </button>}
       <div className={styles.panel}>
         <div className={styles.toolbar}>
           <h3 aria-live="polite">{view === "day" ? dayLabel(selected) : monthLabel}</h3>
+          {iranTime ? <IranClock /> : <span className={styles.clock}>UTC</span>}
           <div className={styles.controls}>
             <button aria-label={ui("Previous {0}", ui(view))} onClick={() => changePeriod(-1)}><span aria-hidden="true">‹</span></button>
             <button onClick={() => setSelected(null)}>{ui("Today")}</button>
             <button aria-label={ui("Next {0}", ui(view))} onClick={() => changePeriod(1)}><span aria-hidden="true">›</span></button>
           </div>
-          <label className={styles.filter}>{ui("View")}
-            <select value={view} onChange={(event) => setView(event.target.value as typeof view)}>
-              <option value="month">{ui("Month")}</option>
-              <option value="week">{ui("Week")}</option>
-              <option value="day">{ui("Day")}</option>
-            </select>
-          </label>
-          <label className={styles.filter}>{ui("Show")}
-            <select value={filter} onChange={(event) => setFilter(event.target.value as typeof filter)}>
-              <option value="all">{ui("All items")}</option>
-              <option value="event">{ui("Events")}</option>
-              <option value="meeting">{ui("Meetings")}</option>
-              <option value="deadline">{ui("Deadlines")}</option>
-              <option value="task">{ui("Task due dates")}</option>
-            </select>
-          </label>
+        </div>
+        <div className={styles.filters}>
+          <select aria-label={ui("View")} value={view} onChange={(event) => setView(event.target.value as typeof view)}>
+            <option value="month">{ui("Month")}</option>
+            <option value="week">{ui("Week")}</option>
+            <option value="day">{ui("Day")}</option>
+          </select>
+          <select aria-label={ui("Show")} value={filter} onChange={(event) => setFilter(event.target.value as typeof filter)}>
+            <option value="all">{ui("All items")}</option>
+            <option value="event">{ui("Events")}</option>
+            <option value="meeting">{ui("Meetings")}</option>
+            <option value="deadline">{ui("Deadlines")}</option>
+            <option value="task">{ui("Task due dates")}</option>
+          </select>
         </div>
         {!current && <p className={styles.notice} role="status">{ui("Loading calendar…")}</p>}
         {current?.error && <div className={styles.notice} role="alert">
           <p>{ui(current.error)}</p><button onClick={refresh}>{ui("Try again")}</button>
         </div>}
         {view !== "day" && <div className={styles.grid} aria-label={view === "month" ? ui("Month days") : ui("Week days")}>
-          {days.slice(0, 7).map((day) => <span key={day.toISOString()} className={styles.weekday}>{formatDate(day, { weekday: "short", timeZone: "UTC" })}</span>)}
+          {days.slice(0, 7).map((day) => <span key={day.toISOString()} className={styles.weekday}>{formatDate(day, { weekday: locale === "fa" ? "narrow" : "short", timeZone: "UTC" })}</span>)}
           {days.map((day) => {
             const dayItems = itemsForDay(items, day, iranTime);
             return <button key={day.toISOString()} className={styles.day}
@@ -134,23 +135,21 @@ export default function CalendarView({ slug, projectId, canCreateEvent = false, 
               onClick={() => setSelected(day)}>
               <span className={styles.number}>{formatNumber(dayOfMonth(day, calendar))}</span>
               <span className={styles.preview} aria-hidden="true">{dayItems.slice(0, 2).map((item) =>
-                <span key={`${item.item_type}-${item.id}`} data-kind={item.item_type}>{item.title}</span>,
+                <span key={`${item.item_type}-${item.id}`} data-kind={item.event_type ?? item.item_type}>{item.title}</span>,
               )}</span>
-              {dayItems.length > 0 && <span className={styles.dot} aria-hidden="true" />}
               {dayItems.length > 2 && <span className={styles.more} aria-hidden="true">+{formatNumber(dayItems.length - 2)} {ui("more")}</span>}
             </button>;
           })}
         </div>}
       </div>
       <section className={styles.agenda} aria-label={ui("Day agenda")}>
-        <div className={styles.agendaHeader}>
-          <h3>{dayLabel(selected)}</h3>
-        </div>
+        <h3>{ui("Day agenda")}</h3>
+        <p>{formatDate(selected, { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" })}</p>
         {current?.items && (() => {
           const dayItems = itemsForDay(items, selected, iranTime);
           return dayItems.length ? <ul>{dayItems.map((item) => (
             <li key={`${item.item_type}-${item.id}`}>
-              <span className={styles.kind} data-kind={item.item_type}>
+              <span className={styles.kind} data-kind={item.event_type ?? item.item_type}>
                 {item.item_type === "task" ? ui("Task due") : ui(item.event_type ?? "event")}
               </span>
               {item.item_type === "task" ? (
@@ -158,7 +157,7 @@ export default function CalendarView({ slug, projectId, canCreateEvent = false, 
               ) : (
                 <button onClick={() => setDialog(item)}>{item.title}</button>
               )}
-              <time dateTime={item.starts_at}>{item.all_day ? ui("All day") : formatDate(item.starts_at, { timeStyle: "short" })}</time>
+              <time dateTime={item.starts_at}>{item.all_day || item.item_type === "task" ? ui("All day") : formatDate(item.starts_at, { timeStyle: "short", hourCycle: "h23" })}</time>
             </li>
           ))}</ul> : <p>{ui("No items for this day.")}</p>;
         })()}

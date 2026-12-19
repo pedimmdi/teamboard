@@ -72,36 +72,77 @@ export default function TaskReminders({token, slug, projectId, task, onBusyChang
     await action(() => saveTaskReminder(token, slug, projectId, task.id, input, editing?.id), editing ? "Reminder updated." : "Reminder created.");
   }
   function time(row: TaskReminder) {
-    if (!row.run_at) return "Waiting for a due date";
-    return formatDate(row.run_at, { dateStyle: "medium", timeStyle: "short" }) + ` (${timeZone})`;
+    if (!row.run_at) return ui("Waiting for a due date");
+    return formatDate(row.run_at, { dateStyle: "medium", timeStyle: "short", hourCycle: "h23" });
   }
   return <section className={styles.section} aria-label={ui("Reminders")}>
-    <header><h3>{ui("Reminders")}</h3><span>{ui("Private to you · up to 3 active")}</span></header>
+    <header>
+      <h3>{ui("Reminders")}</h3>
+      {!form && <button type="button" className={styles.newReminder} aria-label={ui("New reminder")}
+        disabled={busy || loading || active >= 3 || task.status === "done"} onClick={() => open()}>
+        <span aria-hidden="true">+</span>{t("New", "جدید")}
+      </button>}
+      <span>{ui("Private to you · up to 3 active")}</span>
+    </header>
     {loading && <p role="status">{ui("Loading reminders…")}</p>}
-    {error && <div role="alert"><p>{ui(error)}</p><button type="button" disabled={busy} onClick={() => setRevision((value) => value + 1)}>{ui("Retry reminders")}</button></div>}
+    {error && <div role="alert">
+      <p>{ui(error)}</p>
+      <button type="button" disabled={busy} onClick={() => setRevision((value) => value + 1)}>{ui("Retry reminders")}</button>
+    </div>}
     {success && <p role="status">{ui(success)}</p>}
-    {!loading && !rows.length && <p>{ui("No reminders yet. Schedule a private notification for this task.")}</p>}
+    {!loading && !rows.length && !form && <p>{ui("No reminders yet. Schedule a private notification for this task.")}</p>}
     <ul>{rows.map((row) => <li key={row.id}>
-      <strong>{time(row)}</strong><small>{row.kind === "relative" ? ui("{0} day(s) before due date at {1}", row.days_before, row.local_time?.slice(0,5)) : ui("Fixed time")} · {ui(row.status.charAt(0).toUpperCase() + row.status.slice(1))}</small>
+      <strong title={timeZone}>{time(row)}</strong>
+      <span className={styles.status} data-status={row.status}>{ui(row.status.charAt(0).toUpperCase() + row.status.slice(1))}</span>
+      <small>{row.kind === "relative"
+        ? ui("{0} day(s) before due date at {1}", row.days_before, row.local_time?.slice(0,5))
+        : ui("Fixed time")} · <bdi>{row.kind === "relative" ? row.timezone : timeZone}</bdi></small>
       {row.status === "invalid" && <p>{ui("Choose another time. The due date changed or the local time is invalid.")}</p>}
       {row.status === "failed" && <p>{ui("Delivery will retry automatically. You can also reschedule.")}</p>}
       {["pending", "disabled", "invalid", "failed"].includes(row.status) && <div className={styles.actions}>
-        <button type="button" disabled={busy} onClick={() => open(row)}>{ui("Edit reminder")}</button>
-        <button type="button" disabled={busy} onClick={() => void action(() => cancelTaskReminder(token, slug, projectId, task.id, row.id), "Reminder cancelled.")}>{ui("Cancel reminder")}</button>
+        <button type="button" aria-label={ui("Edit reminder")} disabled={busy} onClick={() => open(row)}>{t("Edit", "ویرایش")}</button>
+        <span aria-hidden="true">·</span>
+        <button type="button" aria-label={ui("Cancel reminder")} disabled={busy}
+          onClick={() => void action(() => cancelTaskReminder(token, slug, projectId, task.id, row.id), "Reminder cancelled.")}>
+          {t("Cancel", "لغو")}
+        </button>
       </div>}
     </li>)}</ul>
     {hasMore && <button type="button" disabled={busy} onClick={() => setPage((value) => value + 1)}>{ui("Load more reminders")}</button>}
-    {!form && <button type="button" className={styles.newReminder} disabled={busy || loading || active >= 3 || task.status === "done"} onClick={() => open()}>{ui("New reminder")}</button>}
     {task.status === "done" && <p>{ui("Reopen this task to schedule a new reminder.")}</p>}
     {form && <form onSubmit={submit} className={styles.form}>
-      <label htmlFor={id+"kind"}>{ui("Reminder type")}</label><select id={id+"kind"} disabled={busy} value={kind} onChange={(event) => setKind(event.target.value as "absolute" | "relative")}><option value="absolute">{ui("Fixed date and time")}</option><option value="relative" disabled={!task.due_date}>{ui("Relative to due date")}</option></select>
-      <small>{t("Schedule time zone", "منطقه زمانی یادآور")} <bdi>{zone}</bdi></small>
-      {kind === "absolute" ? <><label htmlFor={id+"date"}>{ui("Reminder date and time")}</label><AccountDateInput id={id+"date"} timed required disabled={busy} value={date} onValueChange={setDate}/></> : <>
-        <label htmlFor={id+"preset"}>{ui("Due date preset")}</label><select id={id+"preset"} value={days} disabled={busy} onChange={(event) => setDays(Number(event.target.value))}><option value={0}>{ui("On the due date")}</option><option value={1}>{ui("One day before")}</option><option value={3}>{ui("Three days before")}</option><option value={7}>{ui("One week before")}</option>{![0,1,3,7].includes(days) && <option value={days}>{formatNumber(days)} {ui("days before")}</option>}</select>
-        <label htmlFor={id+"days"}>{ui("Days before due date")}</label><input id={id+"days"} type="number" min={0} max={365} required value={days} disabled={busy} onChange={(event) => setDays(Number(event.target.value))}/>
-        <label htmlFor={id+"clock"}>{ui("Local reminder time")}</label><input id={id+"clock"} type="time" required disabled={busy} value={clock} onChange={(event) => setClock(event.target.value)}/><small>{ui("Due dates have no deadline hour. Default: 09:00 in the selected timezone. Invalid or ambiguous DST times must be changed.")}</small>
+      <h4>{editing ? ui("Edit reminder") : ui("New reminder")}</h4>
+      <label htmlFor={id+"kind"}>{ui("Reminder type")}</label>
+      <select id={id+"kind"} disabled={busy} value={kind} onChange={(event) => setKind(event.target.value as "absolute" | "relative")}>
+        <option value="absolute">{ui("Fixed date and time")}</option>
+        <option value="relative" disabled={!task.due_date}>{ui("Relative to due date")}</option>
+      </select>
+      <small>{t("Schedule time zone", "منطقهٔ زمانی یادآور")} <bdi>{zone}</bdi></small>
+      {kind === "absolute" ? <>
+        <label htmlFor={id+"date"}>{ui("Reminder date and time")}</label>
+        <AccountDateInput id={id+"date"} timed required disabled={busy} value={date} onValueChange={setDate}/>
+      </> : <>
+        <div className={styles.times}>
+          <div>
+            <label htmlFor={id+"preset"}>{ui("Due date preset")}</label>
+            <select id={id+"preset"} value={days} disabled={busy} onChange={(event) => setDays(Number(event.target.value))}>
+              {Array.from({ length: 366 }, (_, n) =>
+                <option key={n} value={n}>{n === 0 ? ui("On the due date") : n === 1 ? ui("One day before")
+                  : n === 3 ? ui("Three days before") : n === 7 ? ui("One week before")
+                  : formatNumber(n) + " " + ui("days before")}</option>)}
+            </select>
+          </div>
+          <div>
+            <label htmlFor={id+"clock"}>{ui("Local reminder time")}</label>
+            <AccountDateInput id={id+"clock"} timeOnly required disabled={busy} value={clock} onValueChange={setClock}/>
+          </div>
+        </div>
+        <small>{ui("Due dates have no deadline hour. Default: 09:00 in the selected timezone. Invalid or ambiguous DST times must be changed.")}</small>
       </>}
-      <div className={styles.actions}><button disabled={busy}>{busy ? ui("Saving…") : editing ? ui("Save reminder") : ui("Create reminder")}</button><button type="button" disabled={busy} onClick={() => setForm(false)}>{ui("Close reminder form")}</button></div>
+      <footer>
+        <button type="button" aria-label={ui("Close reminder form")} disabled={busy} onClick={() => setForm(false)}>{ui("Cancel")}</button>
+        <button disabled={busy}>{busy ? ui("Saving…") : editing ? ui("Save reminder") : ui("Create reminder")}</button>
+      </footer>
     </form>}
   </section>;
 }

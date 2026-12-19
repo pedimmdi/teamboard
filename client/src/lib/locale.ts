@@ -6,7 +6,7 @@ export const THEME_COOKIE = "teamboard-theme";
 export const LOCALE_HEADER = "x-teamboard-locale";
 
 export function parseLocale(value?: string | null): Locale {
-  return value === "fa" ? "fa" : "en";
+  return value === "en" ? "en" : "fa";
 }
 
 export function parseTheme(value?: string | null): Theme {

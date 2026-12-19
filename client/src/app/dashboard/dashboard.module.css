@@ -9,13 +9,13 @@
   position: sticky;
   inset-block-start: 0;
   align-self: start;
-  inline-size: 248px;
-  flex: 0 0 248px;
+  inline-size: 234px;
+  flex: 0 0 234px;
   block-size: 100dvh;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  padding: 22px 15px 16px;
+  padding: 27px 16px 22px;
   background: var(--surface);
   border-inline-end: 1px solid var(--border);
 }
@@ -23,14 +23,14 @@
 .sidebarTop {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 16px;
 }
 
 .brand {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 0 12px;
+  padding: 0 6px;
   font-size: 20px;
   font-weight: 750;
   line-height: 24px;
@@ -48,22 +48,7 @@
   font-size: 0.8125rem;
 }
 
-.brandMark {
-  width: 32px;
-  height: 32px;
-  flex: 0 0 32px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 8px;
-  background: var(--primary);
-  color: var(--primary-foreground);
-}
-
-.brandMark svg {
-  width: 18px;
-  height: 18px;
-}
+.sidebar .brand { margin-block-end: 8px; }
 
 .navigation {
   display: flex;
@@ -72,25 +57,31 @@
 }
 
 .sectionLabel {
-  padding: 12px 12px 4px;
+  padding: 5px 12px 8px;
   font-size: 0.7rem;
   font-weight: 700;
   line-height: 16px;
   color: var(--muted);
 }
 
+.sectionLabel:not(:first-child) {
+  border-block-start: 1px solid var(--border);
+  margin-block-start: 10px;
+  padding-top: 15px;
+}
+.sectionLabel:not(:first-child) ~ .navItem { font-size: 13px; }
 .navItem,
 .signOutButton {
   width: 100%;
-  min-height: 36px;
+  min-height: 34px;
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 8px 12px;
+  padding: 7px 12px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 9px;
   background: transparent;
-  color: var(--text-secondary);
+  color: var(--foreground);
   font: inherit;
   font-size: 14px;
   font-weight: 500;
@@ -135,31 +126,24 @@
 }
 
 .sidebarBottom {
-  margin-top: auto;
+  --control-height: 36px;
+  --language-width: 100px;
   display: flex;
+  flex: 1;
   flex-direction: column;
-  gap: 10px;
-  padding-block-start: 18px;
+  gap: 18px;
 }
-
-.sessionActions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-
-.sessionActions > :is(.navItem, .signOutButton) {
-  width: auto;
-  flex: 1 0 auto;
-}
-
+.sidebar .sessionActions > * { font-size: 13px; }
+.mobileAccountNav .sessionActions { display: flex; flex-wrap: wrap; gap: 4px; }
+.mobileAccountNav .sessionActions > * { flex: 1; }
 .userSummary {
+  margin-block-start: auto;
+  min-height: 68px;
   display: flex;
   align-items: center;
   gap: 12px;
   padding: 12px 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
+  border-radius: 12px;
   background: var(--surface-subtle);
 }
 
@@ -176,8 +160,8 @@
 }
 
 .smallAvatar {
-  width: 36px;
-  height: 36px;
+  width: 34px;
+  height: 34px;
   font-size: 12px;
   line-height: 16px;
 }
@@ -190,20 +174,22 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 14px;
-  font-weight: 500;
-  line-height: 20px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 22px;
   color: var(--foreground);
 }
 
 .userEmail {
+  direction: ltr;
+  text-align: match-parent;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 400;
-  line-height: 16px;
-  color: var(--text-secondary);
+  line-height: 20px;
+  color: var(--muted);
 }
 
 .main {
@@ -239,7 +225,7 @@
 }
 
 .content {
-  width: 720px;
+  width: min(100%, 1240px);
   max-width: 100%;
   display: flex;
   flex-direction: column;
@@ -664,19 +650,6 @@
   gap: 12px;
 }
 
-.sessionCard {
-  width: 100%;
-  min-height: 74px;
-  box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 16px 20px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--surface);
-}
-
 .deviceIcon {
   width: 40px;
   height: 40px;
@@ -692,40 +665,6 @@
 .deviceIcon svg {
   width: 20px;
   height: 20px;
-}
-
-.sessionDetails {
-  flex: 1;
-  min-width: 0;
-}
-
-.sessionTitleRow {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
-.sessionTitle {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--foreground);
-  font-size: 14px;
-  font-weight: 500;
-  line-height: 20px;
-}
-
-.sessionDetails p {
-  margin: 2px 0 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--text-secondary);
-  font-size: 12px;
-  font-weight: 400;
-  line-height: 16px;
 }
 
 .sessionHint {
@@ -753,8 +692,8 @@
 }
 
 .mobileLogoutButton {
-  width: 40px;
-  height: 40px;
+  width: 42px;
+  height: 36px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -907,19 +846,21 @@
     display: flex;
     align-items: flex-start;
     gap: 4px;
-    padding: 8px 12px calc(16px + env(safe-area-inset-bottom));
+    padding: 5px 10px calc(6px + env(safe-area-inset-bottom));
     border-top: 1px solid var(--border);
     background: var(--surface);
   }
 
   .mobileTabBar .navItem {
-    min-height: auto;
+    min-height: 58px;
+    min-width: 0;
+    border-radius: 12px;
     flex: 1;
     flex-direction: column;
     justify-content: center;
     gap: 4px;
-    padding: 6px 4px;
-    font-size: 12px;
+    padding: 6px 1px;
+    font-size: 11px;
     line-height: 16px;
     text-align: center;
   }
@@ -954,17 +895,17 @@
 /* Account pages refinements */
 
 .page {
-  padding: clamp(30px, 5vw, 68px) clamp(22px, 5vw, 68px);
+  padding: 28px 26px;
 }
 
 .content {
   margin-inline: auto;
-  gap: 26px;
+  gap: 14px;
 }
 
 .pageHeader h1,
 .pageHeaderWithAction h1 {
-  font-size: clamp(1.55rem, 3vw, 2.2rem);
+  font-size: 30px;
   font-weight: 700;
   line-height: 1.2;
 }
@@ -976,10 +917,10 @@
 }
 
 .card {
-  gap: 22px;
-  padding: 30px;
+  min-width: 0;
+  gap: 16px;
+  padding: 20px;
   border-radius: 12px;
-  box-shadow: var(--shadow-card);
 }
 
 .largeAvatar {
@@ -1023,18 +964,13 @@
   color: var(--success);
 }
 
-.sessionCard {
-  border-radius: 10px;
-  box-shadow: var(--shadow-card);
-}
-
 .deviceIcon {
   background: var(--surface-subtle);
 }
 
 @media (max-width: 767px) {
   .page {
-    padding: 25px 18px;
+    padding: 16px;
   }
 
   .content {
@@ -1110,9 +1046,11 @@
   .mobileHeader {
     position: relative;
     z-index: 45;
-    gap: 10px;
+    gap: 8px;
+    --control-height: 36px;
+    --language-width: 48px;
     flex-wrap: wrap;
-    padding: 12px 14px 10px;
+    padding: 12px 16px 9px;
   }
 
   .mobileWorkspace {
@@ -1132,7 +1070,10 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    min-height: 42px;
+    min-height: 34px;
+    width: 100px;
+    font-size: 13px;
+    justify-content: space-between;
     padding-inline: 10px;
     border: 1px solid var(--border);
     border-radius: var(--radius-md);
@@ -1163,4 +1104,45 @@
   .mobileTabBar .navItem { position: relative; }
   .mobileTabBar .chatBadge { position: absolute; top: 0; inset-inline-end: 6px; margin: 0; }
   .mobileTabBar .navItemActive:hover { background: var(--primary-soft); }
+}
+
+.profileGrid, .securityGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.56fr) minmax(0, 1fr);
+  gap: 16px;
+}
+.profileGrid > :nth-child(n+3) { grid-column: 1 / -1; }
+.card h2 { font-size: 18px; line-height: 30px; }
+.securityGrid { grid-template-columns: minmax(0, 1fr) minmax(0, .56fr); align-items: start; }
+.securityAside { display: grid; min-width: 0; gap: 16px; }
+.securityAside p, .requirement { color: var(--muted); font-size: 14px; }
+.securityAside .requirementMet { color: var(--success); }
+.securityAside .secondaryButton { text-align: center; }
+.sessionsList { padding: 12px 20px; gap: 0; border-radius: 12px; background: var(--surface); }
+.sessionColumns, .sessionCard {
+  display: grid;
+  grid-template-columns: minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr) minmax(140px, .75fr);
+  align-items: center;
+  gap: 12px;
+  min-height: 96px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.sessionColumns { color: var(--muted); font-size: 13px; font-weight: 600; min-height: 44px; }
+.sessionCard { border-block-start: 1px solid var(--border); }
+.sessionDetails { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.sessionTitle { font-weight: 700; font-size: 15px; }
+.sessionCard > :last-child { justify-self: start; }
+.mobileLabel { display: none; }
+@media (max-width: 1040px) {
+  .profileGrid, .securityGrid { grid-template-columns: minmax(0, 1fr); }
+  .sessionColumns { display: none; }
+  .sessionsList { padding: 0; background: transparent; gap: 12px; }
+  .sessionCard { grid-template-columns: 1fr auto; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); padding: 14px; gap: 4px; font-size: 12px; }
+  .sessionCard > :last-child { grid-column: 2; grid-row: 1; }
+  .sessionCard > span:not(:last-child) { grid-column: 1 / -1; }
+  .mobileLabel { display: inline; color: var(--muted); }
+}
+@media (max-width: 500px) {
+  .sessionCard .dangerButton { grid-column: 1 / -1; grid-row: auto; margin-block-start: 6px; justify-self: stretch; }
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useWorkspaceLocale } from "@/lib/workspace-locale";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
   ApiError, chatWebSocketUrl, deleteChatMessage, downloadChatAttachment, editChatMessage,
   getChatMessage, getChatMessages, sendChatMessage, type ChatMessage, type WorkspaceMember,
@@ -11,6 +11,7 @@ import { useChatUnread } from "./chat-unread";
 import Avatar from "@/components/ui/Avatar";
 import ProjectDialog from "@/app/dashboard/workspaces/[slug]/projects/project-dialog";
 import { mergeChatMessages, validateChatFiles } from "./chat-utils";
+import ChatIcon from "./chat-icon";
 import styles from "./chats.module.css";
 
 function messageError(error: unknown) {
@@ -18,10 +19,10 @@ function messageError(error: unknown) {
     || (error instanceof Error ? error.message : "Unable to complete this action.");
 }
 
-export default function ChatThread({ slug, conversation, title, members }: {
-  slug: string; conversation: string; title: string; members: WorkspaceMember[];
+export default function ChatThread({ slug, conversation, title, subtitle, avatar, members }: {
+  slug: string; conversation: string; title: string; subtitle: string; avatar?: string | null; members: WorkspaceMember[];
 }) {
-  const { ui, formatDate, formatNumber } = useWorkspaceLocale();
+  const { ui, locale, formatDate, formatNumber } = useWorkspaceLocale();
   const { accessToken, user } = useAuth();
   const {markRead, refresh: refreshUnread} = useChatUnread();
   const [jumpTarget, setJumpTarget] = useState<string | null>(null);
@@ -243,9 +244,18 @@ export default function ChatThread({ slug, conversation, title, members }: {
     return () => window.clearTimeout(timer);
   }, [messages, conversation, markRead, readRevision]);
 
+  const timestamps = useMemo(() => messages.map(({ created_at }) => ({
+    date: formatDate(created_at, { dateStyle: "long" }),
+    time: formatDate(created_at, { timeStyle: "short" }),
+  })), [messages, formatDate]);
+
   return (
     <section className={styles.thread} aria-label={title}>
-      <header className={styles.threadHeader}><h3><bdi>{title}</bdi></h3><span>{ui(connection)}</span>
+      <header className={styles.threadHeader}>
+        <Avatar src={avatar} fallback={(title === ui("Project chat") && subtitle ? subtitle : title).charAt(0).toUpperCase()}
+          className={styles.threadAvatar} size={38} />
+        <div className={styles.label}><h3><bdi>{title}</bdi></h3><small><bdi>{subtitle}</bdi></small></div>
+        <span className={styles.connection} data-connected={connection === "Live"}>{ui(connection)}</span>
         {connection !== "Live" && <button onClick={() => setRevision((value) => value + 1)}>{ui("Reconnect")}</button>}
       </header>
       {readError && <p className={styles.error} role="alert">{ui("Unable to mark messages as read.")} <button onClick={() => setReadRevision((value) => value + 1)}>{ui("Retry read status")}</button></p>}
@@ -257,34 +267,43 @@ export default function ChatThread({ slug, conversation, title, members }: {
       }}>
         {loading ? <p role="status">{ui("Loading messages…")}</p> : error ? <div role="alert"><p>{ui(error)}</p>
           <button onClick={() => setRevision((value) => value + 1)}>{ui("Try again")}</button></div> : <>
-          {hasMore && <button disabled={loadingOlder} onClick={() => void older()}>{loadingOlder ? ui("Loading…") : ui("Load earlier messages")}</button>}
+          {hasMore && <button className={styles.older} disabled={loadingOlder} onClick={() => void older()}>{loadingOlder ? ui("Loading…") : ui("Load earlier messages")}</button>}
           {olderError && <p role="alert">{ui(olderError)}</p>}
           {!messages.length && <div className={styles.empty}><h3>{ui("Start the conversation")}</h3><p>{ui("Share an update or ask your team a question.")}</p></div>}
-          {messages.map((message) => {
+          {messages.map((message, index) => {
             const member = members.find((member) => member.user_id === message.sender_id);
             const parent = messages.find((parent) => parent.id === message.reply_to);
-            return <article key={message.id} id={"chat-" + message.id} className={styles.message} data-own={message.sender_id === user?.id}>
-              <Avatar className={styles.avatar} src={member?.avatar ?? null} fallback={(member?.user_email ?? "?").charAt(0).toUpperCase()} size={30} />
-              <div className={styles.messageBody}>
-                <header><strong>{member?.user_email ?? (message.sender_id === null ? ui("Deleted user") : ui("Former member"))}</strong>
-                  <time dateTime={message.created_at}>{formatDate(message.created_at, { dateStyle: "medium", timeStyle: "short" })}</time>
-                  {message.edited_at && !message.deleted_at && <span>{ui("Edited")}</span>}
-                </header>
-                {message.reply_to && <button className={styles.replyPreview} onClick={() => void jumpTo(message.reply_to!)}>
-                  {ui("Reply to")} {parent?.deleted_at ? ui("deleted message") : parent?.content || ui("earlier message")}
-                </button>}
-                <p dir="auto">{message.deleted_at ? ui("Message deleted") : message.content}</p>
-                {message.attachments.map((attachment) => <button key={attachment.id} className={styles.attachment}
-                  onClick={() => void download(message, attachment)}>{attachment.filename} · {formatNumber(Math.ceil(attachment.size / 1024))} {ui("KB")}</button>)}
-                {!message.deleted_at && <div className={styles.messageActions}>
-                  <button onClick={() => setReply(message)}>{ui("Reply")}</button>
-                  {message.sender_id === user?.id && <>
-                    <button onClick={() => { setActionError(""); setEditing(message); setEditText(message.content); }}>{ui("Edit")}</button>
-                    <button onClick={() => { setActionError(""); setDeleting(message); }}>{ui("Delete")}</button>
-                  </>}
-                </div>}
-              </div>
-            </article>;
+            const own = message.sender_id === user?.id;
+            const { date, time } = timestamps[index];
+            return <Fragment key={message.id}>
+              {date !== timestamps[index - 1]?.date && <span className={styles.day}>{date}</span>}
+              <article id={"chat-" + message.id} className={styles.message} data-own={own} dir="ltr">
+                <Avatar className={styles.avatar} src={member?.avatar ?? null} fallback={(member?.user_email ?? "?").charAt(0).toUpperCase()} size={30} />
+                <div className={styles.messageBody} dir={locale === "fa" ? "rtl" : "ltr"}>
+                  <header><strong><bdi>{own ? ui("You") : member?.user_email ?? (message.sender_id === null ? ui("Deleted user") : ui("Former member"))}</bdi></strong>
+                    <time dateTime={message.created_at} title={date}>{time}</time>
+                    {message.edited_at && !message.deleted_at && <span>{ui("Edited")}</span>}
+                  </header>
+                  {message.reply_to && <button className={styles.replyPreview} onClick={() => void jumpTo(message.reply_to!)}>
+                    {ui("Reply to")} {parent?.deleted_at ? ui("deleted message") : parent?.content || ui("earlier message")}
+                  </button>}
+                  <p dir="auto">{message.deleted_at ? ui("Message deleted") : message.content}</p>
+                  {message.attachments.map((attachment) => <button key={attachment.id} className={styles.attachment}
+                    onClick={() => void download(message, attachment)}>
+                    <ChatIcon name="file" size={18} />
+                    <span><bdi>{attachment.filename}</bdi><small>{formatNumber(Math.ceil(attachment.size / 1024))} {ui("KB")}</small></span>
+                    <ChatIcon name="download" size={16} />
+                  </button>)}
+                  {!message.deleted_at && <div className={styles.messageActions}>
+                    <button onClick={() => setReply(message)}>{ui("Reply")}</button>
+                    {message.sender_id === user?.id && <>
+                      <button onClick={() => { setActionError(""); setEditing(message); setEditText(message.content); }}>{ui("Edit")}</button>
+                      <button onClick={() => { setActionError(""); setDeleting(message); }}>{ui("Delete")}</button>
+                    </>}
+                  </div>}
+                </div>
+              </article>
+            </Fragment>;
           })}
         </>}
         <div ref={bottom} />
@@ -306,9 +325,19 @@ export default function ChatThread({ slug, conversation, title, members }: {
             setActionError(validation);
             if (!validation) setFiles(selected);
           }} />
-          <button type="button" disabled={busy} onClick={() => fileInput.current?.click()}>{ui("Attach files")}</button>
-          <small>{formatNumber(content.length)} / {formatNumber(5000)} · {ui("PDF, CSV, TXT, PNG, JPEG")}</small>
-          <button className={styles.primary} disabled={busy || loading || Boolean(error) || (!content.trim() && !files.length)}>{busy ? ui("Sending…") : ui("Send message")}</button>
+          <button className={styles.attach} type="button" disabled={busy} aria-label={ui("Attach files")}
+            title={ui("Attach files")} onClick={() => fileInput.current?.click()}>
+            <ChatIcon name="clip" size={18} />
+          </button>
+          <small>
+            <bdi dir="ltr">{ui("PDF, CSV, TXT, PNG, JPEG")}</bdi>
+            <span> · {locale === "fa" ? "حداکثر ۵ فایل" : "max 5 files"}</span>
+            <br />
+            <bdi dir="ltr">{formatNumber(content.length)} / {formatNumber(5000)}</bdi>
+          </small>
+          <button className={styles.primary} disabled={busy || loading || Boolean(error) || (!content.trim() && !files.length)}>
+            {busy ? ui("Sending…") : ui("Send message")}<ChatIcon name="send" size={16} />
+          </button>
         </div>
       </form>
       {editing && <ProjectDialog title={ui("Edit message")} onClose={() => setEditing(null)} busy={busy}>

@@ -1,5 +1,5 @@
-import { NextResponse, type NextRequest } from "next/server";
-import { LOCALE_HEADER, publicLocale } from "@/lib/locale";
+import { NextResponse, userAgent, type NextRequest } from "next/server";
+import { LOCALE_COOKIE, LOCALE_HEADER, parseLocale, publicLocale } from "@/lib/locale";
 
 export function proxy(request: NextRequest) {
   const headers = new Headers(request.headers);
@@ -7,6 +7,14 @@ export function proxy(request: NextRequest) {
   headers.delete("content-security-policy");
   headers.delete(LOCALE_HEADER);
   const locale = publicLocale(request.nextUrl.pathname);
+  // Keep the unprefixed English alternates in the sitemap reachable for indexing.
+  if (locale === "en" && parseLocale(request.cookies.get(LOCALE_COOKIE)?.value) === "fa" && !userAgent(request).isBot) {
+    const destination = request.nextUrl.clone();
+    destination.pathname = "/fa" + (destination.pathname === "/" ? "" : destination.pathname);
+    const redirect = NextResponse.redirect(destination);
+    redirect.headers.set("Cache-Control", "private, no-store");
+    return redirect;
+  }
   if (locale) headers.set(LOCALE_HEADER, locale);
   if (process.env.TEAMBOARD_STRICT_CSP === "1") {
     const nonce = Buffer.from(crypto.randomUUID()).toString("base64");

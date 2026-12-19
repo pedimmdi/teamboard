@@ -14,11 +14,11 @@ const events = {
 } as const;
 
 const persianTitles: Record<keyof typeof events, string> = {
-  task_assigned: "وظیفه‌ای به شما واگذار شد",
-  task_reminder: "یادآور وظیفه",
-  task_updated: "یکی از وظایف شما به‌روز شد",
-  comment_mentioned: "در دیدگاهی به شما اشاره شد",
-  comment_replied: "به دیدگاه شما پاسخ داده شد",
+  task_assigned: "کاری به شما سپرده شد",
+  task_reminder: "یادآور کار",
+  task_updated: "یکی از کارهای شما به‌روز شد",
+  comment_mentioned: "در یک نظر از شما نام برده شد",
+  comment_replied: "به نظر شما پاسخ داده شد",
   workspace_invited: "دعوت تازه‌ای برای یک فضای کاری دارید",
   workspace_role_changed: "نقش شما در فضای کاری تغییر کرد",
   project_member_added: "به پروژه‌ای اضافه شدید",

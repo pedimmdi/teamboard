@@ -31,6 +31,44 @@ test("public forms expose keyboard focus and accessible names in every language 
   }
 });
 
+test("the Persian project board fits short screens and anchors English descriptions below the title", async ({ page, context, baseURL }) => {
+  await context.addCookies([{ name: "teamboard-locale", value: "fa", url: baseURL }]);
+  await page.goto("/login");
+  await page.getByLabel("نشانی ایمیل", { exact: true }).fill("browser-test@example.com");
+  await page.locator('input[autocomplete="current-password"]').fill(process.env.E2E_PASSWORD);
+  await page.getByRole("button", { name: "ورود", exact: true }).click();
+  await expect(page).toHaveURL(/\/dashboard/);
+
+  await page.goto("/dashboard/workspaces/chatunread/projects");
+  const project = page.getByRole("link", { name: /Unread project/ }).filter({ visible: true }).first();
+  await expect(project).toBeVisible();
+  for (const height of [900, 600]) {
+    await page.setViewportSize({ width: 1440, height });
+    const sizes = await project.evaluate((card) => ({
+      card: card.offsetHeight,
+      board: card.parentElement.parentElement.offsetHeight,
+      page: document.documentElement.scrollHeight,
+    }));
+    expect(sizes.board).toBeGreaterThanOrEqual((height === 900 ? 3 : 2) * sizes.card);
+    expect(sizes.page).toBeLessThanOrEqual(height);
+  }
+
+  const description = "Planning and coordination for the new release";
+  await page.route("**/api/v1/workspaces/chatunread/projects/*/", async (route) => {
+    if (route.request().method() !== "GET") return route.continue();
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...await response.json(), description } });
+  });
+  await project.click();
+  const text = page.getByText(description, { exact: true });
+  await expect(text).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  const title = await page.getByRole("heading", { name: "Unread project" }).boundingBox();
+  const details = await text.boundingBox();
+  expect(details.y).toBeGreaterThan(title.y);
+  expect(Math.abs(title.x + title.width - details.x - details.width)).toBeLessThan(2);
+});
+
 for (const [locale, theme, width] of [["en", "light", 1440], ["fa", "dark", 390]]) {
   test(`heavy Tasks and Dashboard remain usable with accessible dialogs in ${locale}/${theme}`, async ({ page, context, baseURL }, info) => {
     test.setTimeout(100_000);

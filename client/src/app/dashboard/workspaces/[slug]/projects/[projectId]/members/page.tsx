@@ -26,7 +26,7 @@ export default function ProjectMembersPage() {
   const { ui, formatDate, formatNumber } = useWorkspaceLocale();
   const joinedDate = (date: string) => formatDate(date, { month: "short", day: "2-digit", year: "numeric" });
   const workspace = useWorkspace();
-  const { project, updateProject } = useProjectContext();
+  const { project, updateProject, setTeam } = useProjectContext();
   const { accessToken } = useAuth();
   const permissions = projectPermissions(workspace.role, project.role);
   const [result, setResult] = useState<PaginatedProjectMembers | null>(null);
@@ -53,6 +53,7 @@ export default function ProjectMembersPage() {
           page,
         );
         if (!cancelled) {
+          if (page === 1) setTeam(data);
           if (!data.results.length && page > 1) setPage((value) => value - 1);
           else setResult(data);
         }
@@ -71,7 +72,7 @@ export default function ProjectMembersPage() {
     return () => {
       cancelled = true;
     };
-  }, [accessToken, workspace.slug, project.id, page, reload]);
+  }, [accessToken, workspace.slug, project.id, page, reload, setTeam]);
   function openAction(kind: Action["kind"], member: ProjectMember) {
     setAction({ kind, member });
     setActionError("");

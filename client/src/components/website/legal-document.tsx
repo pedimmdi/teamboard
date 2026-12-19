@@ -16,20 +16,31 @@ export async function legalMetadata(page: LegalPage) {
 export async function LegalDocument({ page }: { page: LegalPage }) {
   const [locale, days] = await Promise.all([getLocale(), page === "privacy" ? contactRetentionDays() : null]);
   const copy = websiteCopy[locale];
+  const sections = copy[`${page}Sections`];
+  const contents = locale === "fa" ? "در این صفحه" : "On this page";
   return (
-    <article className={styles.document}>
-      <header className={styles.documentHeading}>
+    <article>
+      <header className={styles.masthead}>
         <h1>{copy[`${page}Title`]}</h1>
         <p>{copy[`${page}Description`]}</p>
       </header>
-      {copy[`${page}Sections`].map(([title, body]) => (
-        <section key={title}><h2>{title}</h2><p>{typeof body === "function" ? body(days) : body}</p></section>
-      ))}
-      {page === "privacy" && <section>
-        <h2>{locale === "fa" ? "پردازش اطلاعات توسط سرویس‌های هوش مصنوعی" : "Data shared with AI providers"}</h2>
-        <p>{locale === "fa" ? "اگر اتصال MCP را فعال کنید، اطلاعاتی که ابزار در محدودهٔ مجوز حساب‌تان درخواست می‌کند ممکن است برای پردازش به ارائه‌دهندهٔ هوش مصنوعی منتقل شود. شیوهٔ پردازش و نگهداری پس از انتقال تابع سیاست حریم خصوصی همان ارائه‌دهنده است. دسترسی آینده را می‌توانید از تنظیمات امنیت تیم‌برد قطع کنید." : "If you connect an AI provider through MCP, the data requested by its tools within your account permissions may be transferred to that provider for processing. The provider’s privacy terms govern its processing and retention. You can revoke future access in TeamBoard’s security settings."}</p>
-      </section>}
-      <Link className={styles.textLink} href={websitePath(page === "privacy" ? "/contact" : "/privacy", locale)}>{page === "privacy" ? copy.contact : copy.privacy}</Link>
+      <div className={styles.legal}>
+        <nav aria-label={contents}>
+          <h2>{contents}</h2>
+          {sections.map(([title], index) => <a key={title} href={`#${page}-${index + 1}`}>{title}</a>)}
+        </nav>
+        <div className={styles.legalText}>
+          {sections.map(([title, body], index) => (
+            <section key={title} id={`${page}-${index + 1}`}>
+              <h2>{title}</h2>
+              <p>{typeof body === "function" ? body(days) : body}</p>
+            </section>
+          ))}
+          <Link className={styles.textLink} href={websitePath(page === "privacy" ? "/contact" : "/privacy", locale)}>
+            {page === "privacy" ? copy.contact : copy.privacy}
+          </Link>
+        </div>
+      </div>
     </article>
   );
 }

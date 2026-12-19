@@ -6,14 +6,30 @@ import {
   ApiError, getDirectChats, getProjectChat, getProjects, getWorkspaceMembers, startDirectChat,
   type ChatConversation, type Project, type WorkspaceMember,
 } from "@/lib/api";
+import Avatar from "@/components/ui/Avatar";
 import { useAuth } from "@/lib/auth";
 import { ChatUnreadBadge, useChatUnread } from "./chat-unread";
 import ChatThread from "./chat-thread";
 import ChatIcon from "./chat-icon";
 import styles from "./chats.module.css";
 
-export default function ChatsView({ slug, projectId }: { slug: string; projectId?: string }) {
-  const { ui } = useWorkspaceLocale();
+function ConversationLabel({ title, detail, avatar, project }: {
+  title: string; detail: string; avatar?: string | null; project?: boolean;
+}) {
+  return (
+    <>
+      <span className={styles.conversationAvatar} data-project={project} aria-hidden="true">
+        {project && !avatar ? <ChatIcon name="folder" /> : (
+          <Avatar size={40} src={avatar} fallback={avatar === undefined ? "?" : title.charAt(0).toUpperCase()} />
+        )}
+      </span>
+      <span className={styles.label}><bdi>{title}</bdi><small aria-hidden="true">{detail}</small></span>
+    </>
+  );
+}
+
+export default function ChatsView({ slug, projectId, projectName }: { slug: string; projectId?: string; projectName?: string }) {
+  const { ui, locale } = useWorkspaceLocale();
   const { accessToken, user } = useAuth();
   const {summary, failed, refresh} = useChatUnread();
   const [result, setResult] = useState<{ key: string; projects: Project[]; members: WorkspaceMember[]; direct: ChatConversation[]; projectChat?: ChatConversation }>();
@@ -85,21 +101,40 @@ export default function ChatsView({ slug, projectId }: { slug: string; projectId
   }
 
   const thread = projectId && data?.projectChat ? { conversation: data.projectChat, title: ui("Project chat") } : selected;
+  const directLabel = locale === "fa" ? "پیام خصوصی" : "Direct message";
+  const formerLabel = locale === "fa" ? "گفت‌وگوی قبلی" : "Past conversation";
+  const recipient = thread?.conversation.direct_user_low === user?.id
+    ? thread?.conversation.direct_user_high : thread?.conversation.direct_user_low;
+  const teammate = data?.members.find((member) => member.user_id === recipient);
+  const subtitle = projectName ?? (thread?.conversation.type === "direct"
+    ? teammate ? directLabel : formerLabel
+    : ui("Project chat"));
   const query = search.toLowerCase();
   return (
     <section className={styles.chats} aria-label={ui("Chats")}>
-      <header className={styles.heading}><span className={styles.icon} aria-hidden="true"><ChatIcon /></span><div><h1>{ui("Chats")}</h1><p>{ui("Conversations with your team")}</p></div></header>
+      {!projectId && (
+        <header className={styles.heading}>
+          <h1>{ui("Chats")}</h1>
+          <p>{ui("Conversations with your team")}</p>
+        </header>
+      )}
       {failed && <p className={styles.error} role="alert">{ui("Unable to refresh unread counts.")} <button onClick={refresh}>{ui("Retry unread counts")}</button></p>}
       {error && <div role="alert" className={styles.error}><p>{ui(error)}</p><button onClick={() => setRevision((value) => value + 1)}>{ui("Try again")}</button></div>}
       {!data ? !error && <p role="status">{ui("Loading chats…")}</p> : (
         <div className={projectId ? undefined : styles.layout} data-selected={Boolean(thread)}>
           {!projectId && <aside className={styles.sidebar} aria-label={ui("Conversations")}>
-            <label>{ui("Find a conversation")}<input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={ui("Project or teammate…")} /></label>
+            <label>
+              <span className={styles.srOnly}>{ui("Find a conversation")}</span>
+              <ChatIcon name="search" size={18} />
+              <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={ui("Project or teammate…")} />
+            </label>
             <h3>{ui("Projects")}</h3>
             {!data.projects.length && <p>{ui("No accessible projects.")}</p>}
             {data.projects.filter((project) => project.name.toLowerCase().includes(query)).map((project) => <button
               key={project.id} disabled={opening} aria-pressed={thread?.conversation.project === project.id}
-              onClick={() => void openProject(project)}><span>{project.name}</span><ChatUnreadBadge count={summary.conversations.find((item) => item.project === project.id)?.unread_count ?? 0} /></button>)}
+              onClick={() => void openProject(project)}>
+              <ConversationLabel title={project.name} detail={ui("Project chat")} avatar={project.avatar} project />
+              <ChatUnreadBadge count={summary.conversations.find((item) => item.project === project.id)?.unread_count ?? 0} /></button>)}
             <h3>{ui("Direct messages")}</h3>
             {data.members.filter((member) => member.user_id !== user?.id && member.user_email.toLowerCase().includes(query)).map((member) =>
               <button key={member.id} disabled={opening}
@@ -110,17 +145,24 @@ export default function ChatsView({ slug, projectId }: { slug: string; projectId
                     [conversation.direct_user_low, conversation.direct_user_high].includes(member.user_id));
                   if (existing) setSelected({ conversation: existing, title: member.user_email });
                   else void direct(member);
-                }}><span>{member.user_email}</span><ChatUnreadBadge count={summary.conversations.find((item) => item.recipient_id === member.user_id)?.unread_count ?? 0} /></button>)}
+                }}>
+                <ConversationLabel title={member.user_email} detail={directLabel} avatar={member.avatar} />
+                <ChatUnreadBadge count={summary.conversations.find((item) => item.recipient_id === member.user_id)?.unread_count ?? 0} /></button>)}
             {data.direct.filter((conversation) => {
               const recipient = conversation.direct_user_low === user?.id ? conversation.direct_user_high : conversation.direct_user_low;
               return !data.members.some((member) => member.user_id === recipient);
             }).filter(() => ui("Former member").toLowerCase().includes(query)).map((conversation) =>
-              <button key={conversation.id} aria-pressed={thread?.conversation.id === conversation.id}
-                onClick={() => setSelected({conversation, title: ui("Former member")})}><span>{ui("Former member")}</span><ChatUnreadBadge count={summary.conversations.find((item) => item.id === conversation.id)?.unread_count ?? 0} /></button>)}
+              <button key={conversation.id} className={styles.former} aria-pressed={thread?.conversation.id === conversation.id}
+                onClick={() => setSelected({conversation, title: ui("Former member")})}>
+                <ConversationLabel title={ui("Former member")} detail={formerLabel} />
+                <ChatUnreadBadge count={summary.conversations.find((item) => item.id === conversation.id)?.unread_count ?? 0} /></button>)}
           </aside>}
           <div className={styles.threadArea}>
-            {!projectId && thread && <button className={styles.back} onClick={() => setSelected(null)}>{ui("← Conversations")}</button>}
-            {thread ? <ChatThread key={thread.conversation.id} slug={slug} conversation={thread.conversation.id} title={thread.title} members={data.members} /> : (
+            {!projectId && thread && <button className={styles.back} onClick={() => setSelected(null)}><ChatIcon name="back" size={18} />{ui("Conversations")}</button>}
+            {thread ? (
+              <ChatThread key={thread.conversation.id} slug={slug} conversation={thread.conversation.id}
+                title={thread.title} subtitle={subtitle} members={data.members} avatar={teammate?.avatar} />
+            ) : (
               <div className={styles.empty}><ChatIcon /><h3>{ui("Your team conversations")}</h3><p>{ui("Choose a project or start a direct message with a teammate.")}</p></div>
             )}
           </div>

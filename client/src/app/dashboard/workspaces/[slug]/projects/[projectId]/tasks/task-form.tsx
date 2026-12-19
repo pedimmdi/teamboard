@@ -105,7 +105,7 @@ export default function TaskForm({
   const description = (
     <div className={styles.field}>
       <label htmlFor={`${id}-description`}>
-        {ui("Description")}{!editing && " (optional)"}
+        {ui("Description")}{!editing && " " + ui("(optional)")}
       </label>
       <textarea
         id={`${id}-description`}

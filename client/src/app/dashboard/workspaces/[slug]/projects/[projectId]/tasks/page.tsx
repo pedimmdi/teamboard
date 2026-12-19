@@ -29,7 +29,6 @@ import TaskDialog from "./task-dialog";
 import TaskForm from "./task-form";
 import TaskFiltersDialog, { orderingLabels } from "./task-filters";
 import TaskIcon from "./task-icons";
-import ProjectSummary from "../project-summary";
 import {
   emptyTaskFilters,
   hasTaskFilters,
@@ -63,7 +62,7 @@ export default function TasksPage() {
   const taskDate = (date: string, withYear = false) => formatDate(date, {
     month: "short", day: "2-digit", year: withYear ? "numeric" : undefined,
   });
-  const { project } = useProjectContext();
+  const { project, setTeam } = useProjectContext();
   const workspace = useWorkspace();
   const { accessToken } = useAuth();
   const router = useRouter();
@@ -138,7 +137,7 @@ export default function TasksPage() {
     return (
       <span className={styles.commentCount} aria-label={ui("{0} comments", task.comment_count)}>
         <TaskIcon name="comment" />
-        {task.comment_count}
+        {formatNumber(task.comment_count)}
       </span>
     );
   }
@@ -281,6 +280,7 @@ export default function TasksPage() {
             page,
           );
           if (cancelled) return;
+          if (page === 1) setTeam(data);
           all.push(...data.results);
           if (!data.next) break;
         }
@@ -300,7 +300,7 @@ export default function TasksPage() {
     return () => {
       cancelled = true;
     };
-  }, [accessToken, workspace.slug, project.id, memberReload]);
+  }, [accessToken, workspace.slug, project.id, memberReload, setTeam]);
   const memberProps = {
     members,
     membersLoading,
@@ -437,7 +437,6 @@ export default function TasksPage() {
   }
   const priority = (task: Task) => (
     <span className={`${styles.priority} ${styles[task.priority]}`}>
-      <span className={styles.dot} />
       {ui(task.priority.charAt(0).toUpperCase() + task.priority.slice(1))}
     </span>
   );
@@ -636,7 +635,7 @@ export default function TasksPage() {
               aria-label={ui("All task filters")}
               onClick={() => setFiltering(true)}
             >
-              <TaskIcon name="filter" />
+              <TaskIcon name="filter" />{ui("Filters")}
             </button>
           </div>
           <button
@@ -644,7 +643,7 @@ export default function TasksPage() {
             aria-label={ui("Task filters and view")}
             onClick={() => setFiltering(true)}
           >
-            <TaskIcon name="filter" />
+            <TaskIcon name="filter" />{ui("Filters")}
           </button>
           <div className={styles.viewActions}>
             <div className={styles.toggle} aria-label={ui("Task view")}>
@@ -663,7 +662,7 @@ export default function TasksPage() {
             <button
               className={styles.primaryButton}
               onClick={() => setCreating("todo")}
-            >{ui("New task")}</button>
+            ><span aria-hidden="true">+</span>{ui("New task")}</button>
           </div>
         </div>
       )}
@@ -798,15 +797,15 @@ export default function TasksPage() {
                     onDrop={(event) => drop(event, status, task)}
                   >
                     <div className={styles.cardTitle}>
-                      <button
+                      {priority(task)}
+                      {actions(task)}
+                    </div>
+                    <button
                         className={styles.titleButton}
                         onClick={() => openTask(task.id)}
                       >
                         <span className={task.status === "done" ? styles.completedTitle : undefined}>{task.title}</span>
-                      </button>
-                      {actions(task)}
-                    </div>
-                    {priority(task)}
+                    </button>
                     <div className={styles.cardFooter}>
                       {due(task)}
                       {commentCount(task)}
@@ -947,11 +946,11 @@ export default function TasksPage() {
             </div>
             <div className={styles.pagination}>
               <span>
-                {ui("Showing")} {list.results.length ? (page - 1) * 20 + 1 : 0}–
-                {list.results.length
+                {ui("Showing")} {formatNumber(list.results.length ? (page - 1) * 20 + 1 : 0)}–
+                {formatNumber(list.results.length
                   ? (page - 1) * 20 + list.results.length
-                  : 0}{" "}
-                {ui("of")} {list.count}
+                  : 0)}{" "}
+                {ui("of")} {formatNumber(list.count)}
               </span>
               <div className={styles.actions}>
                 <button
@@ -969,18 +968,13 @@ export default function TasksPage() {
           </div>
         )
       )}
-      <ProjectSummary
-        description={project.description}
-        membersHref={`/dashboard/workspaces/${encodeURIComponent(workspace.slug)}/projects/${encodeURIComponent(project.id)}/members`}
-        {...memberProps}
-      />
       {(total > 0 || filtered) && (
         <button
           className={styles.mobileNew}
           aria-label={ui("New task")}
           onClick={() => setCreating(view === "board" ? mobileStatus : "todo")}
         >
-          +
+          <span aria-hidden="true">+</span>{ui("New task")}
         </button>
       )}
       {filtering && (

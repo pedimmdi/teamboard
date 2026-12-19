@@ -294,6 +294,10 @@ export default function SessionsPage() {
         )}
 
         <div className={styles.sessionsList}>
+          {!isLoadingSessions && sessions.length > 0 && <div className={styles.sessionColumns}>
+            <span>{t("Device", "دستگاه")}</span><span>{t("IP", "نشانی IP")}</span>
+            <span>{t("Last active", "آخرین فعالیت")}</span><span>{t("Actions", "عملیات")}</span>
+          </div>}
           {isLoadingSessions ? (
             <div className={styles.emptyState}>{t("Loading sessions...", "در حال بارگیری نشست‌ها…")}</div>
           ) : sessions.length === 0 ? (
@@ -307,7 +311,8 @@ export default function SessionsPage() {
                   key={session.id}
                   className={styles.sessionCard}
                 >
-                  <div className={styles.deviceIcon}>
+                  <div className={styles.sessionDetails}>
+                    <div className={styles.deviceIcon}>
                     {device.type === "phone" ? (
                       <PhoneIcon />
                     ) : (
@@ -315,27 +320,13 @@ export default function SessionsPage() {
                     )}
                   </div>
 
-                  <div className={styles.sessionDetails}>
-                    <div className={styles.sessionTitleRow}>
-                      <span className={styles.sessionTitle}>
-                        {device.name}
-                      </span>
-
-                      {session.is_current && (
-                        <span className={styles.successBadge}>
-                          {t("This device", "این دستگاه")}
-                        </span>
-                      )}
-                    </div>
-
-                    <p>
-                      {t("IP", "نشانی IP")} <bdi>{session.ip_address ?? t("Unavailable", "در دسترس نیست")}</bdi>
-                      {" · "}{t("Last active", "آخرین فعالیت")}{" "}
-                      {formatRelativeTime(session.last_seen_at, locale, t)}
-                    </p>
+                    <span className={styles.sessionTitle}>{device.name}</span>
                   </div>
-
-                  {!session.is_current && (
+                  <span><span className={styles.mobileLabel}>{t("IP", "نشانی IP")} </span><bdi>{session.ip_address ?? t("Unavailable", "در دسترس نیست")}</bdi></span>
+                  <span><span className={styles.mobileLabel}>{t("Last active", "آخرین فعالیت")} </span>{formatRelativeTime(session.last_seen_at, locale, t)}</span>
+                  {session.is_current ? (
+                    <span className={styles.successBadge}>{t("This device", "این دستگاه")}</span>
+                  ) : (
                     <button
                       type="button"
                       className={styles.dangerButton}

@@ -1,4 +1,4 @@
-import { apiFetch, type InboxNotification } from "./api";
+import { apiFetch, type InboxNotification, type TaskPriority } from "./api";
 export type DashboardItem = {
   id: string;
   title?: string;
@@ -7,7 +7,9 @@ export type DashboardItem = {
   project?: string;
   task?: string;
   project_name?: string;
-  due_date?: string;
+  due_date?: string | null;
+  priority?: TaskPriority;
+  assignee_email?: string | null;
   run_at?: string;
   starts_at?: string;
   all_day?: boolean;

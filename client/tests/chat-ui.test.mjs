@@ -58,6 +58,7 @@ test("the workspace chat list opens a former member's conversation from the next
     },
     "@/lib/auth": {useAuth: () => ({accessToken: "token", user: {id: 1}})},
     "./chat-unread": {ChatUnreadBadge: Stub, useChatUnread: () => ({summary: {conversations: []}})},
+    "@/components/ui/Avatar": Stub,
     "./chat-thread": ({conversation}) => React.createElement("output", null, conversation),
     "./chat-icon": Stub,
   }).default;
@@ -65,7 +66,7 @@ test("the workspace chat list opens a former member's conversation from the next
   try {
     await act(async () => root.render(React.createElement(Chats, {slug: "team"})));
     assert.deepEqual(pages, [["token", "team", 1], ["token", "team", 2]]);
-    const button = [...document.querySelectorAll("button")].find((item) => item.textContent === "Former member");
+    const button = [...document.querySelectorAll("button")].find((item) => item.querySelector("bdi")?.textContent === "Former member");
     assert.ok(button);
     await act(async () => button.click());
     assert.equal(document.querySelector("output").textContent, "former");
@@ -99,6 +100,7 @@ test("reply navigation fetches an unloaded parent, scrolls and briefly highlight
     "./chat-unread": {useChatUnread: () => ({markRead, refresh})},
     "@/components/ui/Avatar": Stub, "@/app/dashboard/workspaces/[slug]/projects/project-dialog": Stub,
     "./chat-utils": utils,
+    "./chat-icon": Stub,
   }, {document, window, Intl, Date, AbortController, WebSocket: class {close() {}}, setTimeout, clearTimeout,
     requestAnimationFrame: dom.window.requestAnimationFrame.bind(dom.window), cancelAnimationFrame: dom.window.cancelAnimationFrame.bind(dom.window)}).default;
   try {

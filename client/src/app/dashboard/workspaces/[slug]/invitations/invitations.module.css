@@ -2,7 +2,7 @@
 .section {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 14px;
   min-width: 0;
 }
 
@@ -15,8 +15,9 @@
 
 .heading h2 {
   margin: 0;
-  font-size: 22px;
-  font-weight: 650;
+  font-size: 30px;
+  line-height: 44px;
+  font-weight: 700;
   color: var(--foreground);
 }
 
@@ -70,12 +71,15 @@
 
 .table th,
 .table td {
+  height: 72px;
   padding: 16px;
   border-bottom: 1px solid var(--border);
   font-size: 13px;
 }
 
 .table th {
+  text-align: start;
+  height: 46px;
   color: var(--muted);
   font-weight: 600;
 }
@@ -93,7 +97,7 @@
   display: inline-flex;
   align-items: center;
   padding: 5px 10px;
-  border-radius: 999px;
+  border-radius: 7px;
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
@@ -268,4 +272,8 @@
   border: 1px solid var(--success-border);
   background: var(--success-background);
   color: var(--success);
+}
+
+@media (max-width: 767px) {
+  .heading h2 { font-size: 24px; line-height: 32px; }
 }

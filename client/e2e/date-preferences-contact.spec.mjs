@@ -1,3 +1,4 @@
+import { pickDate } from "./pick-date.mjs";
 import { expect, test } from "@playwright/test";
 
 const email = "browser-date-preferences@example.com";
@@ -24,10 +25,11 @@ test("date preferences follow the account and Contact uses authenticated identit
   await calendar.selectOption("persian");
   await zone.selectOption("Asia/Tehran");
   await page.getByRole("button", { name: "Save changes", exact: true }).click();
-  await expect(page.getByText("Your profile has been updated.")).toBeVisible();
+  await expect(page.getByText("Your profile has been updated")).toBeVisible();
 
   const device = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 } });
   try {
+    await device.addCookies([{ url: baseURL, name: "teamboard-locale", value: "en" }]);
     const mobile = await device.newPage();
     await signIn(mobile);
     await mobile.goto("/dashboard/profile");
@@ -40,10 +42,13 @@ test("date preferences follow the account and Contact uses authenticated identit
     await event.getByLabel(/^Project/).selectOption({ label: "Date preferences project" });
     await event.getByLabel("Title").fill("Persian calendar browser check");
     const start = event.getByLabel("Starts at (Iran time)");
-    await start.fill("۱۴۰۵/۱۳/۰۱ ۰۹:۰۰");
-    await expect(start).toHaveAttribute("aria-invalid", "true");
-    await start.fill("۱۴۰۵/۰۱/۰۱ ۰۹:۰۰");
-    await event.getByLabel("Ends at (Iran time)").fill("۱۴۰۵/۰۱/۰۱ ۱۰:۰۰");
+    await start.click();
+    await expect(mobile.getByLabel("Month", { exact: true }).locator("option")).toHaveCount(12);
+    await mobile.keyboard.press("Escape");
+    await expect(event).toBeVisible();
+    await pickDate(mobile, start, "2026-03-21T09:00", true);
+    await expect(start).toHaveValue("1405/01/01 09:00");
+    await pickDate(mobile, event.getByLabel("Ends at (Iran time)"), "2026-03-21T10:00", true);
     const saved = mobile.waitForResponse((response) => response.request().method() === "POST"
       && response.url().endsWith("/calendar/") && response.status() === 201);
     await event.getByRole("button", { name: "Save event" }).click();

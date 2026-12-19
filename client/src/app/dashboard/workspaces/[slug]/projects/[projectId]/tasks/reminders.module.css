@@ -1,8 +1,101 @@
-.section {padding-top:20px;color:var(--foreground);font-size:14px;min-width:0}
-.section header {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}.section h3 {margin:0;color:var(--foreground)}.section header span,.section small {color:var(--muted);font-size:12px}
-.section ul {list-style:none;padding:0;display:grid;gap:10px}.section li {padding:12px;border:1px solid var(--border);border-radius:10px;display:grid;gap:6px;overflow-wrap:anywhere}
-.section button {border:1px solid var(--border-strong);border-radius:7px;padding:8px 12px;background:var(--surface);color:var(--primary-hover);cursor:pointer;font:inherit}.section button:disabled {opacity:.5;cursor:default}.actions {display:flex;flex-wrap:wrap;gap:8px}
-.form {display:grid;gap:8px;padding:14px;background:var(--surface-subtle);border-radius:10px;margin-top:12px}.form input,.form select {width:100%;min-width:0;box-sizing:border-box;border:1px solid var(--border-strong);border-radius:7px;padding:9px;font:inherit;background:var(--surface)}.section [role=alert] {color:var(--danger)}.section [role=status] {color:var(--success)}
-@media(max-width:767px){.actions button{flex:1}.form{padding:10px}}
-.section .newReminder {display:block;margin-top:20px;min-height:44px;background:var(--primary);border-color:var(--primary);color:var(--primary-foreground)}
-.section .newReminder:hover:enabled {background:var(--primary-hover)}
+.section {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px 16px;
+  border-radius: 12px;
+  background: var(--background);
+  color: var(--foreground);
+  font-size: 13px;
+}
+.section header, .section footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+.section header > span, .section small {
+  color: var(--muted);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+.section h3 { font-size: 15px; }
+.section header > span { width: 100%; }
+.section button {
+  padding: 3px 6px;
+  border: 0;
+  background: transparent;
+  color: var(--primary);
+  font-size: 12px;
+  font-weight: 600;
+}
+.section button:hover { text-decoration: underline; }
+.section button:disabled { opacity: .5; }
+.section .newReminder {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding-inline: 12px;
+  min-height: 32px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface);
+}
+.newReminder span { font-size: 18px; line-height: 1; }
+.section [role="alert"] { color: var(--danger); }
+.section [role="status"] { color: var(--primary); }
+.section ul { display: grid; gap: 8px; list-style: none; }
+.section li {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto auto;
+  align-items: center;
+  padding: 6px 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  gap: 2px 6px;
+}
+.section li strong { font-size: 12px; font-weight: 500; overflow-wrap: anywhere; }
+.section li small, .section li p { grid-column: 1 / -1; }
+.status {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--primary);
+  background: var(--primary-soft);
+  padding: 3px 8px;
+  border-radius: 999px;
+}
+.status:is([data-status="invalid"], [data-status="failed"]) {
+  color: var(--danger);
+  background: var(--danger-background);
+}
+.actions { grid-area: 1 / 3; color: var(--primary); }
+.form { display: grid; gap: 6px; min-width: 0; padding-block: 8px; }
+.form h4 { font-size: 16px; }
+.form label { color: var(--muted); font-weight: 600; font-size: 12px; }
+.form select, .form input, .form footer button {
+  width: 100%;
+  min-width: 0;
+  padding: 6px 10px;
+  background: var(--surface);
+  color: var(--foreground);
+  border: 1px solid var(--border);
+  min-height: 38px;
+  border-radius: 8px;
+}
+.form footer { margin-top: 6px; }
+.form footer button { width: auto; }
+.form footer button:last-child { background: var(--primary); color: var(--primary-foreground); }
+.times { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; }
+.times > div { display: grid; gap: 4px; align-content: end; }
+@media (max-width: 899px) {
+  .section { padding: 0; background: transparent; gap: 14px; }
+  .section h3 { font-size: 17px; }
+  .section header { gap: 10px; }
+  .section li, .form { padding: 12px; border-radius: 12px; background: var(--background); }
+  .section li { grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
+  .section li strong { font-size: 13px; }
+  .actions { grid-area: auto; grid-column: 1 / -1; }
+  .actions button { min-height: 32px; }
+}

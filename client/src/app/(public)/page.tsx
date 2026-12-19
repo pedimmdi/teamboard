@@ -3,7 +3,6 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { PublicStart } from "@/components/website/public-auth";
 import PostList from "@/components/website/post-list";
-import BrandWordmark from "@/components/ui/BrandWordmark";
 import { WebsiteIcon } from "@/components/website/website-icons";
 import { getLocale } from "@/lib/server-preferences";
 import { jsonLd, publicMetadata, siteUrl, websitePath, type WebsiteLocale } from "@/lib/website";
@@ -27,9 +26,8 @@ function WorkspacePreview({ locale }: { locale: WebsiteLocale }) {
       <figure className={styles.preview} role="img" aria-label={copy.preview}>
         <div aria-hidden="true">
           <div className={styles.previewBar}>
-            <span className={styles.previewBrand}><BrandWordmark locale={locale} /></span>
-            <span className={styles.previewTeam}>{copy.previewTeam}</span>
-            <div className={styles.people}><span>JD</span><span>AR</span><span>SL</span></div>
+            <span>{copy.previewTeam}</span>
+            <div className={styles.people}><span>J</span><span>A</span><span>S</span></div>
           </div>
           <div className={styles.previewBody}>
             <div className={styles.previewHeading}>{copy.previewHeading}</div>
@@ -43,7 +41,7 @@ function WorkspacePreview({ locale }: { locale: WebsiteLocale }) {
                     <strong>{copy.previewTasks[index]}</strong>
                     <div className={styles.boardCardFooter}>
                       <span>{["AR", "JD", "SL"][index]}</span>
-                      {index === 2 && <WebsiteIcon name="check" width="15" height="15" />}
+                      <WebsiteIcon name={index === 2 ? "check" : "more"} />
                     </div>
                   </div>
                 </div>
@@ -85,7 +83,7 @@ export default async function Home() {
           }),
         }}
       />
-      <section className={styles.hero}>
+      <section>
         <div className={styles.heroInner}>
           <div className={styles.heroCopy}>
             <h1>{copy.heroLead} <span>{copy.heroEnd}</span></h1>
@@ -98,7 +96,7 @@ export default async function Home() {
           <WorkspacePreview locale={locale} />
         </div>
       </section>
-      <section className={styles.section}>
+      <section className={styles.featureSection}>
         <h2>{copy.featureHeading}</h2>
         <div className={styles.features}>
           {copy.features.map(([title, body], index) => (
@@ -109,6 +107,16 @@ export default async function Home() {
             </article>
           ))}
         </div>
+      </section>
+      <section className={styles.callout}>
+        <span className={styles.featureIcon}><WebsiteIcon name="link" /></span>
+        <div>
+          <h2>{copy.mcpTitle}</h2>
+          <p>{copy.mcpDescription}</p>
+        </div>
+        <Link className={styles.secondary} href={websitePath("/mcp", locale)} prefetch={false}>
+          {copy.mcpAction}<WebsiteIcon name="arrow" className={styles.arrow} />
+        </Link>
       </section>
       <section className={styles.blogBand}>
         <div className={styles.section}>

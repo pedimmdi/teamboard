@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useLocale } from "@/lib/preferences";
@@ -22,7 +21,7 @@ import {
 import AccountCodeFlow from "@/components/auth/AccountCodeFlow";
 
 
-import styles from "./register.module.css";
+import styles from "@/components/auth/auth-form.module.css";
 
 export default function RegisterPage() {
   const { locale, t } = useLocale();
@@ -35,13 +34,13 @@ export default function RegisterPage() {
   const [success, setSuccess] = useState(false);
 
   const requirements = [
-    { label: t("At least 8 characters", "حداقل ۸ نویسه"), met: password.length >= 8 },
+    { label: t("At least 8 characters", "حداقل ۸ کاراکتر"), met: password.length >= 8 },
     {
-      label: t("Not entirely numeric", "شامل چیزی بیش از اعداد"),
+      label: t("Not entirely numeric", "فقط از اعداد تشکیل نشده باشد"),
       met: password.length > 0 && !/^\d+$/.test(password),
     },
     {
-      label: t("Passwords match", "گذرواژه‌ها یکسان‌اند"),
+      label: t("Passwords match", "گذرواژه و تکرار آن یکسان باشند"),
       met: passwordConfirm.length > 0 && password === passwordConfirm,
     },
   ];
@@ -67,7 +66,7 @@ export default function RegisterPage() {
 
     if (password !== passwordConfirm) {
       setFieldErrors({
-        password_confirm: t("Passwords do not match.", "گذرواژه‌ها یکسان نیستند."),
+        password_confirm: t("Passwords do not match", "گذرواژه و تکرار آن یکسان نیستند"),
       });
       return;
     }
@@ -109,7 +108,7 @@ export default function RegisterPage() {
         setError(
           err instanceof Error
             ? err.message
-            : t("Unable to create your account.", "ایجاد حساب کاربری انجام نشد."),
+            : t("Unable to create your account", "حساب کاربری ساخته نشد، دوباره تلاش کنید"),
         );
       }
     } finally {
@@ -120,10 +119,10 @@ export default function RegisterPage() {
   if (success) return <AccountCodeFlow mode="verify" initialEmail={email.trim()} />;
 
   return (
-    <AuthShell>
+    <AuthShell variant="register">
       <div className={styles.header}>
         <h1>{t("Create your account", "حساب کاربری بسازید")}</h1>
-        <p>{t("Join TeamBoard and start working with your team.", "به تیم‌بورد بپیوندید و کار با تیمتان را شروع کنید.")}</p>
+        <p>{t("Join TeamBoard and start working with your team", "به تیم‌برد بپیوندید و کار با تیمتان را شروع کنید")}</p>
       </div>
 
       <form className={styles.form} onSubmit={handleSubmit}>
@@ -136,7 +135,7 @@ export default function RegisterPage() {
           autoComplete="email"
           value={email}
           onChange={(event) => setEmail(event.target.value)}
-          error={localizeAccountMessage(locale, fieldErrors.email, "اطلاعات واردشده را بررسی کنید و دوباره تلاش کنید.")}
+          error={localizeAccountMessage(locale, fieldErrors.email, "اطلاعات را بررسی و دوباره تلاش کنید")}
           required
         />
 
@@ -148,7 +147,7 @@ export default function RegisterPage() {
           autoComplete="new-password"
           value={password}
           onChange={(event) => setPassword(event.target.value)}
-          error={localizeAccountMessage(locale, fieldErrors.password, "اطلاعات واردشده را بررسی کنید و دوباره تلاش کنید.")}
+          error={localizeAccountMessage(locale, fieldErrors.password, "اطلاعات را بررسی و دوباره تلاش کنید")}
           required
         />
 
@@ -156,11 +155,11 @@ export default function RegisterPage() {
           id="password-confirm"
           name="password-confirm"
           label={t("Confirm password", "تکرار گذرواژه")}
-          placeholder={t("Repeat your password", "گذرواژه‌تان را دوباره وارد کنید")}
+          placeholder={t("Repeat your password", "گذرواژه را دوباره وارد کنید")}
           autoComplete="new-password"
           value={passwordConfirm}
           onChange={(event) => setPasswordConfirm(event.target.value)}
-          error={localizeAccountMessage(locale, fieldErrors.password_confirm, "اطلاعات واردشده را بررسی کنید و دوباره تلاش کنید.")}
+          error={localizeAccountMessage(locale, fieldErrors.password_confirm, "اطلاعات را بررسی و دوباره تلاش کنید")}
           required
         />
 
@@ -180,7 +179,7 @@ export default function RegisterPage() {
 
         {error && (
           <div className={styles.errorBanner} role="alert">
-            {localizeAccountMessage(locale, error, "اطلاعات واردشده را بررسی کنید و دوباره تلاش کنید.")}
+            {localizeAccountMessage(locale, error, "اطلاعات را بررسی و دوباره تلاش کنید")}
           </div>
         )}
 

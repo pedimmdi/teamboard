@@ -5,7 +5,8 @@ import Avatar from "@/components/ui/Avatar";
 import Link from "next/link";
 import { useParams, usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { ApiError, getProject, type Project } from "@/lib/api";
+import ProjectSummary from "./project-summary";
+import { ApiError, getProject, getProjectMembers, type PaginatedProjectMembers, type Project } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useWorkspace } from "../../workspace-context";
 import { projectPermissions, projectRoleLabel } from "../project-utils";
@@ -13,12 +14,13 @@ import { ProjectProvider } from "./project-context";
 import styles from "../projects.module.css";
 
 export default function ProjectLayout({ children }: { children: ReactNode }) {
-  const { ui, locale } = useWorkspaceLocale();
+  const { ui } = useWorkspaceLocale();
   const { projectId } = useParams<{ projectId: string }>();
   const pathname = usePathname();
   const workspace = useWorkspace();
   const { accessToken } = useAuth();
   const [project, setProject] = useState<Project | null>(null);
+  const [team, setTeam] = useState<PaginatedProjectMembers | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [reload, setReload] = useState(0);
@@ -27,6 +29,7 @@ export default function ProjectLayout({ children }: { children: ReactNode }) {
     let cancelled = false;
     async function load() {
       setLoading(true);
+      setTeam(null);
       setError("");
       try {
         const result = await getProject(
@@ -56,16 +59,20 @@ export default function ProjectLayout({ children }: { children: ReactNode }) {
   const projectsPath = `/dashboard/workspaces/${encodeURIComponent(workspace.slug)}/projects`;
   const base = `${projectsPath}/${encodeURIComponent(projectId)}`;
   const isTasks = pathname === `${base}/tasks`;
+  const loadsTeam = isTasks || pathname === base + "/members";
+  useEffect(() => {
+    if (!accessToken || loadsTeam || team || project?.id !== projectId) return;
+    let cancelled = false;
+    getProjectMembers(accessToken, workspace.slug, projectId).then((data) => {
+      if (!cancelled) setTeam(data);
+    }).catch(() => { /* Keep the members link available if the preview fails. */ });
+    return () => { cancelled = true; };
+  }, [accessToken, loadsTeam, project?.id, projectId, team, workspace.slug]);
   const permissions = projectPermissions(workspace.role, project?.role ?? null);
   return (
     <div className={styles.page}>
       <div className={`${styles.content} ${isTasks ? styles.taskContent : ""}`}>
-        <nav aria-label={ui("Breadcrumb")} className={styles.breadcrumb}>
-          <Link href={projectsPath}>{ui("← Projects")}</Link>
-          {project && (
-            <span className={styles.breadcrumbName}><span aria-hidden="true">{locale === "fa" ? "‹" : "›"}</span> <bdi>{project.name}</bdi></span>
-          )}
-        </nav>
+
         {loading ? (
           <div className={styles.status} role="status">{ui("Loading project…")}</div>
         ) : error ? (
@@ -81,19 +88,16 @@ export default function ProjectLayout({ children }: { children: ReactNode }) {
         ) : project && project.id === projectId ? (
           <>
             <header className={`${styles.header} ${styles.projectHeader}`}>
-              <div className={styles.titleRow}>
-                <Avatar className={styles.avatar} src={project.avatar} fallback={project.name.charAt(0).toUpperCase()} size={32} />
-                <h1><bdi>{project.name}</bdi></h1>
-                <span
-                  className={`${styles.badge} ${project.role === "manager" ? styles.manager : ""}`} data-role-tone={project.role === "member" ? "member" : project.role === null ? "admin" : undefined}
-                >
-                  {ui(projectRoleLabel(project.role))}
-                </span>
+              <Avatar className={styles.projectAvatar} src={project.avatar} fallback={project.name.charAt(0).toUpperCase()} size={56} />
+              <div className={styles.titleBlock}>
+                <div className={styles.titleRow}>
+                  <h1><bdi>{project.name}</bdi></h1>
+                  <span className={styles.badge} data-role-tone={project.role ?? "admin"}>{ui(projectRoleLabel(project.role))}</span>
+                </div>
+                {project.description && <p className={styles.projectDescription}><bdi>{project.description}</bdi></p>}
               </div>
+              <ProjectSummary team={team} membersHref={base + "/members"} />
             </header>
-            {project.description && !isTasks && (
-              <p className={styles.projectDescription} dir="auto">{project.description}</p>
-            )}
             <nav className={styles.tabs} aria-label={ui("Project navigation")}>
               {[
                 { title: ui("Tasks"), href: `${base}/tasks` },
@@ -115,7 +119,7 @@ export default function ProjectLayout({ children }: { children: ReactNode }) {
                 </Link>
               ))}
             </nav>
-            <ProjectProvider project={project} updateProject={setProject}>
+            <ProjectProvider project={project} updateProject={setProject} setTeam={setTeam}>
               <div key={project.id}>{children}</div>
             </ProjectProvider>
           </>

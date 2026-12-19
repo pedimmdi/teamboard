@@ -155,104 +155,107 @@ export default function SettingsPage() {
 
       <WorkspaceOverview />
 
-      <div className={styles.card}>
-        <h3>{ui("General")}</h3>
+      <div className={styles.general}>
+        <div className={styles.card}>
+          <h3>{ui("General")}</h3>
 
-        <form onSubmit={handleSave}>
-          <div className={styles.fields}>
-            <div className={styles.field}>
-              <label htmlFor="workspace-name">{ui("Workspace name")}</label>
+          <form onSubmit={handleSave}>
+            <div className={styles.fields}>
+              <div className={styles.field}>
+                <label htmlFor="workspace-name">{ui("Workspace name")}</label>
 
-              <input
-                id="workspace-name"
-                type="text"
-                value={name}
-                maxLength={255}
-                disabled={!canEdit || isSaving}
-                aria-invalid={Boolean(error)}
-                onChange={(event) => {
-                  setName(event.target.value);
-                  setError(null);
-                  setSuccess(null);
-                }}
-              />
-
-              <span className={styles.helper}>
-                {canEdit
-                  ? ui("This name is visible to workspace members.")
-                  : ui("Only owners and admins can change this name.")}
-              </span>
-            </div>
-
-            <div className={styles.field}>
-              <label htmlFor="workspace-id">{ui("Workspace ID")}</label>
-
-              <div className={styles.idField}>
                 <input
-                  id="workspace-id"
+                  id="workspace-name"
                   type="text"
-                  value={workspace.id}
-                  readOnly
+                  value={name}
+                  maxLength={255}
+                  disabled={!canEdit || isSaving}
+                  aria-invalid={Boolean(error)}
+                  onChange={(event) => {
+                    setName(event.target.value);
+                    setError(null);
+                    setSuccess(null);
+                  }}
                 />
 
-                <button
-                  type="button"
-                  className={styles.copyButton}
-                  onClick={() => void handleCopyId()}
-                  aria-label={ui("Copy workspace ID")}
-                  title={ui("Copy workspace ID")}
-                >
-                  {isCopied ? ui("Copied") : ui("Copy")}
-                </button>
+                <span className={styles.helper}>
+                  {canEdit
+                    ? ui("This name is visible to workspace members.")
+                    : ui("Only owners and admins can change this name.")}
+                </span>
               </div>
 
-              <span className={styles.helper}>{ui("Used to identify this workspace.")}</span>
+              <div className={styles.field}>
+                <label htmlFor="workspace-id">{ui("Workspace ID")}</label>
+
+                <div className={styles.idField}>
+                  <input
+                    id="workspace-id"
+                    dir="ltr"
+                    type="text"
+                    value={workspace.id}
+                    readOnly
+                  />
+
+                  <button
+                    type="button"
+                    className={styles.copyButton}
+                    onClick={() => void handleCopyId()}
+                    aria-label={ui("Copy workspace ID")}
+                    title={ui("Copy workspace ID")}
+                  >
+                    {isCopied ? ui("Copied") : ui("Copy")}
+                  </button>
+                </div>
+
+                <span className={styles.helper}>{ui("Used to identify this workspace.")}</span>
+              </div>
             </div>
-          </div>
 
-          {error && (
-            <p className={styles.error} role="alert">
-              {ui(error)}
-            </p>
-          )}
+            {error && (
+              <p className={styles.error} role="alert">
+                {ui(error)}
+              </p>
+            )}
 
-          {success && (
-            <p className={styles.success} role="status">
-              {ui(success)}
-            </p>
-          )}
+            {success && (
+              <p className={styles.success} role="status">
+                {ui(success)}
+              </p>
+            )}
 
-          {canEdit && (
-            <div className={styles.formActions}>
-              <button
-                type="submit"
-                className={styles.saveButton}
-                disabled={
-                  isSaving ||
-                  !hasChanges ||
-                  !normalizedName ||
-                  normalizedName.length > 255
-                }
-              >
-                {isSaving ? ui("Saving...") : ui("Save changes")}
-              </button>
-            </div>
-          )}
-        </form>
+            {canEdit && (
+              <div className={styles.formActions}>
+                <button
+                  type="submit"
+                  className={styles.saveButton}
+                  disabled={
+                    isSaving ||
+                    !hasChanges ||
+                    !normalizedName ||
+                    normalizedName.length > 255
+                  }
+                >
+                  {isSaving ? ui("Saving...") : ui("Save changes")}
+                </button>
+              </div>
+            )}
+          </form>
+        </div>
+
+        {canEdit && accessToken && (
+          <ResourceAvatarEditor
+            name={workspace.name}
+            avatar={workspace.avatar}
+            label={ui("Workspace image")}
+            onSave={async (image) => {
+              const updated = await updateResourceAvatar(accessToken, workspace.slug, image);
+              updateContext(updated);
+              window.dispatchEvent(new CustomEvent("teamboard:workspace-updated", { detail: updated }));
+            }}
+          />
+        )}
       </div>
-
-      {canEdit && accessToken && (
-        <ResourceAvatarEditor
-          name={workspace.name}
-          avatar={workspace.avatar}
-          label={ui("Workspace image")}
-          onSave={async (image) => {
-            const updated = await updateResourceAvatar(accessToken, workspace.slug, image);
-            updateContext(updated);
-            window.dispatchEvent(new CustomEvent("teamboard:workspace-updated", { detail: updated }));
-          }}
-        />
-      )}
       <div className={styles.dangerZone}>
         <h3>{ui("Danger zone")}</h3>
 
@@ -287,7 +290,7 @@ export default function SettingsPage() {
         )}
 
         {workspace.role === "owner" && (
-          <div className={`${styles.dangerRow} ${styles.deleteRow}`}>
+          <div className={styles.dangerRow}>
             <div>
               <h4>{ui("Delete workspace")}</h4>
               <p>{ui("Permanently delete this workspace and its associated data.")}</p>

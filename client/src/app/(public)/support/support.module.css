@@ -1,6 +1,50 @@
-.wallet { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 1.25rem; }
-.wallet dl { display: grid; grid-template-columns: auto 1fr; gap: .4rem 1rem; }
-.wallet dd { margin: 0; font-weight: 650; }
-.wallet img { border-radius: .55rem; background: white; }
-.warning { padding: .8rem 1rem; border-inline-start: 3px solid var(--primary); background: var(--surface-subtle); color: var(--foreground); }
-@media (max-width: 640px) { .wallet { grid-template-columns: minmax(0, 1fr); } }
+.page > :not(header) {
+  width: var(--page-width);
+  max-width: 850px;
+  margin-inline: auto;
+}
+
+.wallet {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 164px;
+  align-items: center;
+  gap: 26px;
+  min-height: 300px;
+  padding: 18px;
+  border-radius: 18px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font-size: .8125rem;
+}
+
+.wallet h2 { display: flex; align-items: center; gap: 10px; font-size: 1.3125rem; }
+.wallet dl { display: grid; grid-template-columns: 100px 1fr; gap: 6px 4px; margin-block: 14px; }
+.wallet dt { color: var(--muted); font-weight: 500; }
+.wallet dd { font-size: .875rem; font-weight: 600; }
+.wallet p:first-of-type { margin-block-end: 6px; color: var(--foreground); font-weight: 600; }
+.wallet code { flex-basis: 100%; max-width: none; font-size: .8125rem; }
+.wallet button { min-width: 150px; }
+.wallet img { border-radius: 9px; background: white; }
+.wallet > div > div { justify-content: flex-start; }
+.page:dir(rtl) .wallet > div > div { justify-content: flex-end; }
+
+.page .warning {
+  display: grid;
+  align-items: center;
+  min-height: 70px;
+  margin-block-start: 18px;
+  padding: 10px 16px;
+  border-radius: 12px;
+  background: var(--warning-background);
+  color: var(--warning);
+  font-size: .875rem;
+  text-align: justify;
+}
+.page > a { display: flex; margin-block-start: 10px; }
+
+@media (max-width: 700px) {
+  .wallet { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .wallet button { width: 100%; }
+  .wallet code { font-size: .6875rem; }
+  .wallet img { justify-self: center; width: 146px; height: 146px; }
+}

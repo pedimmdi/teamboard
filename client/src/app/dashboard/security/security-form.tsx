@@ -123,109 +123,120 @@ export default function SecurityForm({ aiEnabled }: { aiEnabled: boolean }) {
         <header className={styles.pageHeaderWithAction}>
           <div>
             <h1>{t("Security", "امنیت")}</h1>
-            <p>{t("Update your password to keep your account secure.", "برای حفظ امنیت حسابتان، گذرواژه خود را به‌روز کنید.")}</p>
+            <p>{t("Update your password to keep your account secure.", "گذرواژه و دسترسی به حسابتان را مدیریت کنید")}</p>
           </div>
-          {aiEnabled && <Link href="/dashboard/security/ai">{t("Manage AI connections", "مدیریت اتصال‌های هوش مصنوعی")}</Link>}
         </header>
 
-        <form className={styles.card} onSubmit={handleSubmit}>
-          <div className={styles.warningAlert}>
-            <span className={styles.alertIcon}>
-              <AlertIcon />
-            </span>
-            <p>
-              {t("You'll be signed out on all devices after changing your password.", "پس از تغییر گذرواژه، از حساب خود در همه دستگاه‌ها خارج می‌شوید.")}
-            </p>
-          </div>
-
-          <div className={styles.passwordFields}>
-            <PasswordField
-              id="current-password"
-              name="current_password"
-              label={t("Current password", "گذرواژه فعلی")}
-              value={currentPassword}
-              onChange={(event) => setCurrentPassword(event.target.value)}
-              autoComplete="current-password"
-              visibilityLabels={{
-                show: t("Show current password", "نمایش گذرواژه فعلی"),
-                hide: t("Hide current password", "پنهان کردن گذرواژه فعلی"),
-              }}
-            />
-            <PasswordField
-              id="new-password"
-              name="new_password"
-              label={t("New password", "گذرواژه جدید")}
-              value={newPassword}
-              onChange={(event) => setNewPassword(event.target.value)}
-              autoComplete="new-password"
-              visibilityLabels={{
-                show: t("Show new password", "نمایش گذرواژه جدید"),
-                hide: t("Hide new password", "پنهان کردن گذرواژه جدید"),
-              }}
-            />
-            <PasswordField
-              id="confirm-new-password"
-              name="password_confirm"
-              label={t("Confirm new password", "تکرار گذرواژه جدید")}
-              value={passwordConfirm}
-              onChange={(event) => setPasswordConfirm(event.target.value)}
-              autoComplete="new-password"
-              visibilityLabels={{
-                show: t("Show password confirmation", "نمایش تکرار گذرواژه"),
-                hide: t("Hide password confirmation", "پنهان کردن تکرار گذرواژه"),
-              }}
-            />
-          </div>
-
-          <div className={styles.requirements}>
-            <div
-              className={`${styles.requirement} ${
-                requirements.length ? styles.requirementMet : ""
-              }`}
-            >
-              <span className={styles.requirementIcon}>
-                <CheckIcon />
-              </span>
-              <span>{t("At least 8 characters", "حداقل ۸ نویسه")}</span>
+        <div className={styles.securityGrid}>
+          <form className={styles.card} onSubmit={handleSubmit}>
+            <h2>{t("Change password", "تغییر گذرواژه")}</h2>
+            <div className={styles.passwordFields}>
+              <PasswordField
+                id="current-password"
+                name="current_password"
+                label={t("Current password", "گذرواژه فعلی")}
+                value={currentPassword}
+                onChange={(event) => setCurrentPassword(event.target.value)}
+                autoComplete="current-password"
+                visibilityLabels={{
+                  show: t("Show current password", "نمایش گذرواژه فعلی"),
+                  hide: t("Hide current password", "پنهان کردن گذرواژه فعلی"),
+                }}
+              />
+              <PasswordField
+                id="new-password"
+                name="new_password"
+                label={t("New password", "گذرواژه جدید")}
+                value={newPassword}
+                onChange={(event) => setNewPassword(event.target.value)}
+                autoComplete="new-password"
+                visibilityLabels={{
+                  show: t("Show new password", "نمایش گذرواژه جدید"),
+                  hide: t("Hide new password", "پنهان کردن گذرواژه جدید"),
+                }}
+              />
+              <PasswordField
+                id="confirm-new-password"
+                name="password_confirm"
+                label={t("Confirm new password", "تکرار گذرواژه جدید")}
+                value={passwordConfirm}
+                onChange={(event) => setPasswordConfirm(event.target.value)}
+                autoComplete="new-password"
+                visibilityLabels={{
+                  show: t("Show password confirmation", "نمایش تکرار گذرواژه"),
+                  hide: t("Hide password confirmation", "پنهان کردن تکرار گذرواژه"),
+                }}
+              />
             </div>
 
-            <div
-              className={`${styles.requirement} ${
-                requirements.notNumeric ? styles.requirementMet : ""
-              }`}
-            >
-              <span className={styles.requirementIcon}>
-                <CheckIcon />
+            <div className={styles.warningAlert}>
+              <span className={styles.alertIcon}>
+                <AlertIcon />
               </span>
-              <span>{t("Not entirely numeric", "شامل چیزی بیش از اعداد")}</span>
+              <p>
+                {t("You'll be signed out on all devices after changing your password.", "پس از تغییر گذرواژه، از حساب خود در همه دستگاه‌ها خارج می‌شوید.")}
+              </p>
             </div>
 
-            <div
-              className={`${styles.requirement} ${
-                requirements.notCommon ? styles.requirementMet : ""
-              }`}
-            >
-              <span className={styles.requirementIcon}>
-                <CheckIcon />
-              </span>
-              <span>{t("Not a commonly used password", "گذرواژه‌ای غیرمتداول")}</span>
+            {errorMessage && (
+              <p className={styles.errorMessage}>{localizeAccountMessage(locale, errorMessage, "تغییر گذرواژه انجام نشد.")}</p>
+            )}
+
+            <div className={styles.actions}>
+              <button
+                type="submit"
+                className={styles.primaryButton}
+                disabled={isSaving}
+              >
+                {isSaving ? t("Updating...", "در حال به‌روزرسانی…") : t("Update password", "تغییر گذرواژه")}
+              </button>
             </div>
-          </div>
+          </form>
+          <div className={styles.securityAside}>
+            <section className={styles.card}>
+              <h2>{t("Password requirements", "شرایط گذرواژه")}</h2>
+              <div className={styles.requirements}>
+                <div
+                  className={`${styles.requirement} ${
+                    requirements.length ? styles.requirementMet : ""
+                  }`}
+                >
+                  <span className={styles.requirementIcon}>
+                    <CheckIcon />
+                  </span>
+                  <span>{t("At least 8 characters", "حداقل ۸ نویسه")}</span>
+                </div>
 
-          {errorMessage && (
-            <p className={styles.errorMessage}>{localizeAccountMessage(locale, errorMessage, "تغییر گذرواژه انجام نشد.")}</p>
-          )}
+                <div
+                  className={`${styles.requirement} ${
+                    requirements.notNumeric ? styles.requirementMet : ""
+                  }`}
+                >
+                  <span className={styles.requirementIcon}>
+                    <CheckIcon />
+                  </span>
+                  <span>{t("Not entirely numeric", "فقط عدد نباشد")}</span>
+                </div>
 
-          <div className={styles.actions}>
-            <button
-              type="submit"
-              className={styles.primaryButton}
-              disabled={isSaving}
-            >
-              {isSaving ? t("Updating...", "در حال به‌روزرسانی…") : t("Update password", "تغییر گذرواژه")}
-            </button>
+                <div
+                  className={`${styles.requirement} ${
+                    requirements.notCommon ? styles.requirementMet : ""
+                  }`}
+                >
+                  <span className={styles.requirementIcon}>
+                    <CheckIcon />
+                  </span>
+                  <span>{t("Not a commonly used password", "از گذرواژه‌های رایج استفاده نکنید")}</span>
+                </div>
+              </div>
+            </section>
+            {aiEnabled && <section className={styles.card}>
+              <h2>{t("AI connections", "اتصال‌های هوش مصنوعی")}</h2>
+              <p>{t("Manage AI assistants and their access", "دسترسی دستیارهای هوش مصنوعی را مدیریت کنید")}</p>
+              <Link className={styles.secondaryButton} href="/dashboard/security/ai">{t("Manage AI connections", "مدیریت اتصال‌های هوش مصنوعی")}</Link>
+            </section>}
           </div>
-        </form>
+        </div>
       </div>
     </section>
   );

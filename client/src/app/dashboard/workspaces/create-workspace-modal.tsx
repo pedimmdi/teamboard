@@ -138,7 +138,7 @@ export default function CreateWorkspaceModal({
           <div>
             <h2 id={titleId}>{t("Create workspace", "ایجاد فضای کاری")}</h2>
             <p id={descriptionId}>
-              {t("Workspaces help you organize your work and collaborate with your team.", "با فضای کاری کارها را مرتب کنید و با تیمتان همکاری کنید.")}
+              {t("Workspaces help you organize your work and collaborate with your team.", "برای پروژه‌ها و گفت‌وگوهای تیمتان یک فضای مشترک بسازید")}
             </p>
           </div>
 
@@ -162,7 +162,7 @@ export default function CreateWorkspaceModal({
               type="text"
               value={name}
               maxLength={150}
-              placeholder={t("e.g. Acme Inc.", "برای نمونه، تیم طراحی")}
+              placeholder={t("e.g. Acme Inc.", "مثلاً تیم طراحی")}
               autoComplete="off"
               aria-invalid={Boolean(error)}
               aria-describedby={error ? `${nameId}-error` : undefined}

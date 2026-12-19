@@ -46,7 +46,7 @@ export default function TaskComments({
   onCountChange: (count: number) => void;
   onBusyChange: (busy: boolean) => void;
 }) {
-  const { ui, formatDate, formatNumber } = useWorkspaceLocale();
+  const { ui, t, formatDate, formatNumber } = useWorkspaceLocale();
   const [comments, setComments] = useState<TaskComment[]>([]);
   const [count, setCount] = useState(0);
   const [page, setPage] = useState(1);
@@ -227,6 +227,7 @@ export default function TaskComments({
 
   return (
     <div className={styles.thread} data-comment-thread hidden={!active}>
+      <h3 className={styles.threadHeading}>{ui("Comments")} <span>{formatNumber(count)}</span></h3>
       <div className={styles.entries} ref={entries} aria-busy={loading || loadingMore}>
         {downloadError && <p role="alert" className={taskStyles.alert}>{ui(downloadError)}</p>}
         {loading && <p role="status" className={taskStyles.muted}>{ui("Loading comments…")}</p>}
@@ -297,7 +298,9 @@ export default function TaskComments({
                   <>
                     {comment.reply_to && (
                       commentsById.has(comment.reply_to) ? (
-                        <button type="button" className={styles.replyContext} onClick={(event) => {
+                        <button type="button" className={styles.replyContext}
+                          aria-label={ui("Reply to") + " " + commentsById.get(comment.reply_to)?.author_name}
+                          onClick={(event) => {
                           const parent = document.getElementById("comment-" + comment.reply_to);
                           if (!parent || !entries.current?.contains(parent)) return;
                           parent.scrollIntoView({ block: "center" });
@@ -309,7 +312,7 @@ export default function TaskComments({
                             { duration: 2400, easing: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "steps(1, end)" : "ease-out" },
                           );
                         }}>
-                          {ui("Reply to")} {commentsById.get(comment.reply_to)?.author_name}
+                          {commentsById.get(comment.reply_to)?.body || commentsById.get(comment.reply_to)?.attachment?.filename || ui("Reply to an earlier comment")}
                         </button>
                       ) : <p className={styles.replyContext}>{ui("Reply to an earlier comment")}</p>
                     )}
@@ -374,7 +377,6 @@ export default function TaskComments({
           </div>
         )}
         <form className={styles.composer} onSubmit={post}>
-          <Avatar className={`${styles.avatar} ${styles.composerAvatar}`} src={user.avatar} fallback={initials(`${user.first_name} ${user.last_name}`.trim() || user.email)} size={32} />
           <CommentInput
             id={composerId}
             members={members}
@@ -386,15 +388,16 @@ export default function TaskComments({
             disabled={pending === "post"}
             onValueChange={(body) => { setDraft(body); setPostError(""); }}
           />
-          <span className={`${taskStyles.counter} ${styles.composerCounter}`}>{formatNumber(draftLength)} / {formatNumber(commentLimit)}</span>
+          <span className={styles.composerHint}>
+            {draftLength > 4500 ? formatNumber(draftLength) + " / " + formatNumber(commentLimit) : t("Mention with @", "اشاره با @")}
+          </span>
           <button className={`${taskStyles.primaryButton} ${styles.send}`} aria-label={ui("Post comment")} disabled={!canPost}>
-            <span>{ui("Comment")}</span>
-            <Image src="/icons/comments/send.svg" alt="" width={20} height={20} />
+            {ui("Post comment")}
           </button>
           <div className={styles.attachmentControls}>
             <label className={`${styles.attachment} ${styles.attachButton}`}>
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m21 11-8.5 8.5a6 6 0 0 1-8.5-8.5l9-9a4 4 0 0 1 5.7 5.7l-9 9a2 2 0 0 1-2.9-2.9l8.5-8.5"/></svg>
-              <span className={styles.attachText}>{ui("Attach file")}</span>
+              <span>{ui("Attach file")}</span>
               <input type="file" aria-label={ui("Attach file")} accept=".pdf,.csv,.txt,.png,.jpg,.jpeg" disabled={pending === "post"} onChange={(event) => {
                 const file = event.target.files?.[0];
                 event.target.value = "";

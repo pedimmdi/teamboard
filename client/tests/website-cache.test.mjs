@@ -108,7 +108,7 @@ test("sitemap uses the last complete snapshot when a later page fails and restor
 test("public privacy copy uses the configured day count in both languages and avoids guessing on failure", async () => {
   const { retentionSchedule } = loadModule("../src/lib/website-copy.ts");
   assert.match(retentionSchedule("en", 45), /45 days/);
-  assert.match(retentionSchedule("en", 1), /1 day\./);
+  assert.match(retentionSchedule("en", 1), /1 day$/);
   assert.match(retentionSchedule("fa", 45), /۴۵ روز/);
   assert.doesNotMatch(retentionSchedule("en", null), /\d/);
   assert.doesNotMatch(retentionSchedule("fa", null), /[۰-۹]/);

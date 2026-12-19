@@ -12,7 +12,6 @@ import { useAuth } from "@/lib/auth";
 import AccountDateInput from "@/components/ui/AccountDateInput";
 import { iranCivilDay, IRAN_TIME_ZONE } from "@/lib/iran-time";
 import { reportDateRange, validateReportDates } from "./report-utils";
-import ReportIcon from "./report-icon";
 import styles from "./reports.module.css";
 
 type ReportData = { overview: ReportOverview; history: ReportHistory; workload: ReportWorkload[]; ranking?: ReportRanking };
@@ -122,14 +121,15 @@ export default function ReportsView({ slug, projectId, workspaceRole }: { slug: 
   return (
     <section className={styles.reports} aria-label={ui("Reports")}>
       <header className={styles.header}>
-        <span className={styles.icon}><ReportIcon /></span>
         <div><h2>{ui("Reports")}</h2><p>{workspaceRole === "member" && !projectId ? ui("Reports from projects you belong to") : ui("Task progress, activity and workload")}</p></div>
         <button disabled={exporting || !data} onClick={() => void download()}>{exporting ? ui("Exporting…") : ui("Export CSV")}</button>
       </header>
       {exportError && <p role="alert" className={styles.error}>{ui(exportError)}</p>}
       <section className={styles.panel} aria-label={ui("Report filters")}>
         <div className={styles.presets} role="group" aria-label={ui("Date presets")}>
-          {[7, 30, 90].map((days) => <button key={days} onClick={() => {
+          {[7, 30, 90].map((days) => <button key={days}
+            aria-pressed={filters.start_date === range(days).start_date && filters.end_date === range(days).end_date}
+            onClick={() => {
             setFilters((current) => ({ ...current, ...range(days) }));
             setPage(1); setFormError("");
           }}>{ui("Last {0} days", days)}</button>)}
@@ -163,7 +163,13 @@ export default function ReportsView({ slug, projectId, workspaceRole }: { slug: 
           <h3>{ui("Current overview")} <small>{ui("All dates · as of")} {formatDate(data.overview.as_of, { dateStyle: "medium" })}</small></h3>
           <div className={styles.metrics}>
             {(["total_tasks", "active_tasks", "completed_tasks", "overdue_tasks", "completion_rate"] as const).map((field) =>
-              <article key={field}><span>{ui(field.replaceAll("_", " "))}</span><strong>{field === "completion_rate" ? percent(data.overview.summary[field]) : formatNumber(data.overview.summary[field])}</strong></article>)}
+              <article key={field}>
+                <span>{ui(field.replaceAll("_", " "))}</span>
+                <strong>{field === "completion_rate" ? percent(data.overview.summary[field]) : formatNumber(data.overview.summary[field])}</strong>
+                {field === "completion_rate" && <div className={styles.track} aria-hidden="true">
+                  <div style={{ width: data.overview.summary[field] + "%" }} />
+                </div>}
+              </article>)}
           </div>
         </section>
         <div className={styles.columns}>
@@ -171,8 +177,12 @@ export default function ReportsView({ slug, projectId, workspaceRole }: { slug: 
             <section className={styles.panel} key={distribution}>
               <h3>{distribution === "status_distribution" ? ui("Current status") : ui("Current priority")}</h3>
               {Object.entries(data.overview[distribution]).map(([value, count]) => (
-                <div key={value} className={styles.distribution}><span>{ui(labels[value])}</span>
-                  <meter min={0} max={Math.max(1, data.overview.summary.total_tasks)} value={count}>{formatNumber(count)}</meter><strong>{formatNumber(count)}</strong>
+                <div key={value} className={styles.distribution} data-category={value}>
+                  <span>{ui(labels[value])}</span>
+                  <div className={styles.track} aria-hidden="true">
+                    <div style={{ width: (100 * count / Math.max(1, data.overview.summary.total_tasks)) + "%" }} />
+                  </div>
+                  <strong>{formatNumber(count)}</strong>
                 </div>
               ))}
             </section>
@@ -184,14 +194,10 @@ export default function ReportsView({ slug, projectId, workspaceRole }: { slug: 
               <option value="day">{ui("Day")}</option><option value="week">{ui("Week")}</option>
             </select></label>
           </div>
-          <p className={styles.hint}>{ui("Completion tracking since")} {data.history.completion_tracking_since ? formatDate(data.history.completion_tracking_since, { dateStyle: "medium" }) : ui("not available")}. {ui("Reopened tasks can contribute another completion. Partial weeks show only days inside the selected range.")}</p>
           <div className={styles.comparison}>
             {(["created", "completed"] as const).map((field) => <p key={field}><strong>{formatNumber(totals(data.history.results, field))}</strong> {ui(field)}
               <span>{ui("Previous period")} {formatNumber(totals(data.history.previous_results, field))}</span></p>)}
           </div>
-          <div className={styles.legend}><span>{ui("● Created")}</span><span>{ui("● Completed")}</span></div>
-          <p className={styles.hint}>{ui("Dates along the bottom show when activity occurred. Bar height shows the number of tasks. Select a date for exact counts.")}</p>
-          <div className={styles.axisLabel}>{ui("Tasks · scale 0–")}{formatNumber(maximum)}</div>
           <div className={styles.chart} role="group" aria-label={ui("Created and completed tasks by date")}>
             {data.history.results.map((row) => <button type="button" className={styles.chartColumn} key={row.date}
               aria-pressed={selectedBucket === row.date} onClick={() => setSelectedBucket(row.date)}
@@ -204,17 +210,21 @@ export default function ReportsView({ slug, projectId, workspaceRole }: { slug: 
           {activeBucket && <p className={styles.bucketDetail} role="status">
             {formatDay(activeBucket.start_date)}–{formatDay(activeBucket.end_date)} · {formatNumber(activeBucket.created)} {ui("created ·")} {formatNumber(activeBucket.completed)} {ui("completed")}
           </p>}
-          <details><summary>{ui("Activity data")}</summary><div className={styles.scroll}><table><thead><tr><th>{ui("From")}</th><th>{ui("Through")}</th><th>{ui("Created")}</th><th>{ui("Completed")}</th></tr></thead><tbody>
+          <p className={styles.hint}>{ui("Completion tracking since")} {data.history.completion_tracking_since ? formatDate(data.history.completion_tracking_since, { dateStyle: "medium" }) : ui("not available")} · {ui("Reopened tasks can contribute another completion. Partial weeks show only days inside the selected range.")}</p>
+          <details><summary>{ui("Activity data")}</summary>
+          <p className={styles.hint}>{ui("Dates along the bottom show when activity occurred. Bar height shows the number of tasks. Select a date for exact counts.")}</p>
+          <div className={styles.axisLabel}>{ui("Tasks · scale 0–")}{formatNumber(maximum)}</div>
+          <div className={styles.scroll}><table><thead><tr><th>{ui("From")}</th><th>{ui("Through")}</th><th>{ui("Created")}</th><th>{ui("Completed")}</th></tr></thead><tbody>
             {data.history.results.map((row) => <tr key={row.date}><td>{formatDay(row.start_date)}</td><td>{formatDay(row.end_date)}</td><td>{formatNumber(row.created)}</td><td>{formatNumber(row.completed)}</td></tr>)}
           </tbody></table></div></details>
         </section>
         <section className={styles.panel} aria-label={ui("Member workload")}>
           <h3>{ui("Member workload")}</h3><p className={styles.hint}>{ui("Current assignments for tasks matching the applied filters. Due soon includes today through seven days ahead.")}</p>
-          {data.workload.length ? <div className={styles.scroll}><table><thead><tr>
+          {data.workload.length ? <div className={styles.cards}><table><thead><tr>
             <th>{ui("Assignee")}</th><th>{ui("Active")}</th><th>{ui("Completed")}</th><th>{ui("Overdue")}</th><th>{ui("Due soon")}</th><th>{ui("Completion")}</th>
           </tr></thead><tbody>{data.workload.map((row) => <tr key={row.assignee ?? "unassigned"}>
             <td>{row.assignee === null ? ui("Former member") : memberOptions.find((member) => member.user_id === row.assignee)?.user_email ?? ui("User #{0}", row.assignee)}</td>
-            <td>{formatNumber(row.active_tasks)}</td><td>{formatNumber(row.completed_tasks)}</td><td>{formatNumber(row.overdue_tasks)}</td><td>{formatNumber(row.due_soon_tasks)}</td><td>{percent(row.completion_rate)}</td>
+            <td data-label={ui("Active")}>{formatNumber(row.active_tasks)}</td><td data-label={ui("Completed")}>{formatNumber(row.completed_tasks)}</td><td data-label={ui("Overdue")}>{formatNumber(row.overdue_tasks)}</td><td data-label={ui("Due soon")}>{formatNumber(row.due_soon_tasks)}</td><td data-label={ui("Completion")}>{percent(row.completion_rate)}</td>
           </tr>)}</tbody></table></div> : <p>{ui("No tasks match these filters.")}</p>}
         </section>
         {data.ranking && <section className={styles.panel} aria-label={ui("Project comparison")}>
@@ -224,9 +234,9 @@ export default function ReportsView({ slug, projectId, workspaceRole }: { slug: 
                 <option key={value} value={value}>{ui(value.replace("-", "").replaceAll("_", " "))} {value.startsWith("-") ? "↓" : "↑"}</option>)}
             </select></label>
           </div>
-          <div className={styles.scroll}><table><thead><tr><th>{ui("Project")}</th><th>{ui("Tasks")}</th><th>{ui("Completed")}</th><th>{ui("Overdue")}</th><th>{ui("Completion")}</th></tr></thead><tbody>
+          <div className={styles.cards}><table><thead><tr><th>{ui("Project")}</th><th>{ui("Tasks")}</th><th>{ui("Completed")}</th><th>{ui("Overdue")}</th><th>{ui("Completion")}</th></tr></thead><tbody>
             {data.ranking.results.map((row) => <tr key={row.project_id}><td><Link href={`/dashboard/workspaces/${encodeURIComponent(slug)}/projects/${row.project_id}/reports`}>{row.project_name}</Link></td>
-              <td>{formatNumber(row.total_tasks)}</td><td>{formatNumber(row.completed_tasks)}</td><td>{formatNumber(row.overdue_tasks)}</td><td>{percent(row.completion_rate)}</td></tr>)}
+              <td data-label={ui("Tasks")}>{formatNumber(row.total_tasks)}</td><td data-label={ui("Completed")}>{formatNumber(row.completed_tasks)}</td><td data-label={ui("Overdue")}>{formatNumber(row.overdue_tasks)}</td><td data-label={ui("Completion")}>{percent(row.completion_rate)}</td></tr>)}
           </tbody></table></div>
           {!data.ranking.count && <p>{ui("No accessible projects.")}</p>}
           <footer className={styles.pagination}><span>{ui("{0} projects · Page {1}", data.ranking.count, page)}</span><div>

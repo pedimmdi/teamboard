@@ -8,10 +8,10 @@
   gap: 10px;
   align-items: center;
   padding: 8px 10px;
-  min-height: 54px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--surface);
+  min-height: 56px;
+  border: none;
+  border-radius: 12px;
+  background: var(--surface-subtle);
   color: var(--foreground);
   font: inherit;
   font-size: 14px;
@@ -19,15 +19,16 @@
   text-align: start;
 }
 .tile {
-  width: 32px;
-  height: 32px;
-  flex: 0 0 32px;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 8px;
-  background: var(--primary);
-  color: var(--primary-foreground);
+  border-radius: 50%;
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-weight: 700;
   font-size: 14px;
 }
 .identity {
@@ -37,6 +38,7 @@
   min-width: 0;
 }
 .identity > span {
+  font-weight: 700;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -44,8 +46,8 @@
 }
 .identity small {
   color: var(--text-secondary);
-  font-size: 12px;
-  line-height: 16px;
+  font-size: 11px;
+  line-height: 18px;
 }
 .panel {
   position: fixed;
@@ -138,11 +140,10 @@
   font-size: 12px;
 }
 .mobile .trigger {
-  border-radius: 999px;
-  min-height: 42px;
-  max-width: 220px;
+  border-radius: 10px;
+  min-height: 34px;
   padding: 5px 8px;
-  font-size: 14px;
+  font-size: 13px;
 }
 .mobile .tile {
   width: 24px;

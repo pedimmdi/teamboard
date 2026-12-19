@@ -1,160 +1,266 @@
 .layout {
   min-block-size: 100dvh;
   display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
-  background: var(--surface);
+  grid-template-columns: minmax(0, 42.67fr) minmax(0, 57.33fr);
+  padding: 24px;
+  background: var(--background);
 }
 
 .brandPanel {
+  --primary: #89d8b5;
+  --primary-foreground: #122f24;
+  --board-border: #41695d;
+  --board-column: #265248;
   display: flex;
   flex-direction: column;
-  min-inline-size: 0;
-  padding: clamp(24px, 4vw, 64px);
-  background:
-    radial-gradient(ellipse at 85% 100%, var(--brand-panel-accent), transparent 68%),
-    var(--brand-panel);
-  color: var(--text-on-brand);
+  padding: 10px 24px 58px;
+  border-radius: 24px;
+  background: var(--brand-panel);
+  color: #f1fff8;
+}
+
+:global([data-theme="dark"]) .brandPanel {
+  --board-border: #426256;
+  --board-column: #29463e;
 }
 
 .logo {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  inline-size: fit-content;
-  font-size: 1rem;
+  font-size: 1.4rem;
   font-weight: 750;
 }
 
-.logoMark {
-  display: grid;
-  place-items: center;
-  inline-size: 34px;
-  block-size: 34px;
-  border-radius: var(--radius-md);
-  background: #c3f3df;
-  color: #0b3429;
+.brandPanel .logo {
+  min-height: 39px;
+  border-bottom: 1px solid var(--board-border);
+  padding-inline: 6px;
 }
 
 .brandContent {
-  inline-size: min(100%, 600px);
-  margin-block: auto;
-  padding-block: 48px;
+  inline-size: min(100% - 24px, 620px);
+  margin: auto;
+  padding-block: 36px;
 }
 
 .tagline {
-  max-inline-size: 12ch;
-  font-size: clamp(2.1rem, 4.5vw, 4.3rem);
-  line-height: 1.08;
+  font-size: clamp(2rem, 3.2vw, 3rem);
+  line-height: 1.48;
   font-weight: 750;
-  text-wrap: balance;
+  letter-spacing: -.025em;
 }
 
-:global(html[dir="rtl"]) .tagline {
-  max-inline-size: 15ch;
-  line-height: 1.35;
-}
-
-.brandContent p + p {
-  max-inline-size: 38ch;
-  margin-block-start: 18px;
+.intro {
+  margin-block: 30px 54px;
   color: var(--text-on-panel-muted);
   font-size: 1rem;
   line-height: 1.75;
 }
 
 .board {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: clamp(6px, 1vw, 12px);
-  margin-block-start: 36px;
+  padding: 10px 16px 17px;
+  border: 1px solid var(--board-border);
+  border-radius: 15px;
+  background: var(--brand-panel-accent);
+  font-size: .75rem;
+  line-height: 20px;
 }
 
-.boardColumn {
-  min-inline-size: 0;
-  padding: clamp(7px, 1vw, 11px);
-  border: 1px solid rgb(218 248 237 / 14%);
-  border-radius: var(--radius-md);
-  background: rgb(218 248 237 / 6%);
-}
-
-.columnTitle {
-  display: block;
-  margin-block-end: 10px;
-  color: var(--text-on-panel-muted);
-  font-size: 0.75rem;
-}
-
-.boardCard {
+.boardHeader,
+.boardHeader strong,
+.column strong {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 7px;
-  min-block-size: 46px;
-  padding: 8px;
-  border-radius: var(--radius-sm);
-  background: rgb(218 248 237 / 11%);
-  font-size: 0.75rem;
-  line-height: 1.45;
-  overflow-wrap: anywhere;
 }
 
-.cardStatus {
+.boardHeader { justify-content: space-between; margin-block-end: 18px; }
+.boardHeader strong:before,
+.column strong:before {
+  content: "";
   inline-size: 7px;
   block-size: 7px;
-  flex: 0 0 7px;
-  margin-block-start: 4px;
-  border: 1px solid #bde1d4;
+  background: #89d8b5;
   border-radius: 50%;
 }
 
-.cardStatus[data-stage="1"] { background: #ffd487; border-color: #ffd487; }
-.cardStatus[data-stage="2"] { background: #8be4bb; border-color: #8be4bb; }
+.board:dir(rtl) .boardHeader strong { flex-direction: row-reverse; }
+.boardHeader span { inline-size: 70px; background: #294d42; text-align: center; border-radius: 5px; }
+.columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.column {
+  padding: 8px 8px 16px;
+  background: var(--board-column);
+  border: 1px solid var(--board-border);
+  border-radius: 8px;
+}
+
+.column strong { margin-block-end: 13px; overflow-wrap: anywhere; }
+.column:first-child strong:before { background: #c2ded2; }
+.column:nth-child(2) strong:before { background: #f2c589; }
+.task,
+.placeholder {
+  padding: 9px;
+  background: var(--brand-panel-accent);
+  border: 1px solid var(--board-border);
+  border-radius: 7px;
+}
+
+.task {
+  min-block-size: 71px;
+  position: relative;
+  padding-block-end: 30px;
+  font-size: .69rem;
+  overflow-wrap: anywhere;
+}
+
+.task:after {
+  content: "";
+  position: absolute;
+  inset-inline-end: 12px;
+  inset-block-end: 12px;
+  border-radius: 50%;
+  inline-size: 16px;
+  block-size: 16px;
+  background: #456c5e;
+}
+
+.task:before, .placeholder:before, .placeholder:after {
+  content: "";
+  display: block;
+  background: #4d7466;
+  inline-size: 52%;
+  block-size: 4px;
+  border-radius: 3px;
+}
+
+.task:before { position: absolute; inset-block-end: 21px; inline-size: 45%; }
+.placeholder { min-block-size: 44px; margin-block-start: 10px; }
+.placeholder:before { inline-size: 76%; margin-block: 2px 8px; }
 
 .formPanel {
   position: relative;
+  min-inline-size: 0;
   display: grid;
   place-items: center;
-  min-inline-size: 0;
-  padding: 100px clamp(20px, 5vw, 84px) 58px;
+  padding: 62px 20px 34px 34px;
 }
 
-.formNav {
-  position: absolute;
-  inset-block-start: 26px;
-  inset-inline: clamp(20px, 4vw, 48px);
+.formPanel:dir(ltr) { padding-inline: 20px 34px; }
+.navigation {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  gap: 8px;
+  min-height: 76px;
+  background: var(--surface);
+  border-block-end: 1px solid var(--border);
+  padding-inline: clamp(16px, 3vw, 38px);
 }
 
-.homeLink {
+.navigation .logo { margin-inline-end: auto; }
+.homeLink, .navigation button {
   display: inline-flex;
+  justify-content: center;
   align-items: center;
-  gap: 7px;
-  min-block-size: 44px;
-  color: var(--text-secondary);
+  min-height: 40px;
+  min-width: 40px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--foreground);
+  font-size: .8125rem;
   font-weight: 650;
+  gap: 6px;
 }
 
-.homeLink:hover {
-  color: var(--primary);
-  text-decoration: underline;
-  text-underline-offset: 4px;
+.navigation [role="group"] { gap: 8px; }
+.navigation button:first-child { min-inline-size: 70px; }
+.navigation button:last-child { min-inline-size: 42px; }
+.homeLink:hover { color: var(--primary); }
+.homeLink span { display: none; }
+.card {
+  --rtl-password-start: 45px;
+  --rtl-password-end: 12px;
+  --rtl-password-align: right;
+  --rtl-eye-start: 8px;
+  --rtl-eye-end: auto;
+  inline-size: min(500px, 100%);
+  min-inline-size: 0;
+  padding: 29px 31px 23px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  overflow-wrap: anywhere;
 }
 
-.formContainer {
-  inline-size: min(428px, 100%);
+.card h1 {
+  font-size: clamp(1.6rem, 4vw, 1.875rem);
+  font-weight: 750;
+  line-height: 1.5;
+  letter-spacing: -.035em;
 }
 
-@media (max-width: 760px) {
-  .layout { display: block; background: var(--background); }
-  .brandPanel { padding: 18px 22px 24px; }
-  .brandContent { padding-block: 20px 0; }
-  .tagline, :global(html[dir="rtl"]) .tagline {
-    max-inline-size: 24ch;
-    font-size: clamp(1.25rem, 5vw, 1.75rem);
+.card :global(.input-field) { gap: 7px; }
+.card label { font-size: .8125rem; font-weight: 650; line-height: 20px; }
+.card input:not([autocomplete="one-time-code"]) {
+  block-size: 46px;
+  border-radius: 8px;
+  border-color: var(--border);
+  background: var(--input-background);
+  font-size: .875rem;
+}
+
+.card input[aria-invalid="true"]:not([autocomplete="one-time-code"]) { border-color: var(--danger); }
+.card input:focus:not([autocomplete="one-time-code"]) { border-color: var(--primary); }
+.card input::placeholder { color: var(--muted); }
+
+.layout[data-variant="compact"] { display: block; padding: 0; }
+.layout[data-variant="compact"] .formPanel { padding: 0; display: block; }
+.layout[data-variant="compact"] .card { margin: max(24px, 50dvh - 292px) auto 24px; }
+
+@media (min-width: 901px) {
+  .layout:not([data-variant="compact"]) .navigation {
+    position: absolute;
+    inset-block-start: 5px;
+    inset-inline: 42px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    min-height: 40px;
+    justify-content: space-between;
   }
-  .brandContent p + p, .board { display: none; }
-  .formPanel { padding-block: 80px 48px; }
-  .formNav { inset-block-start: 15px; }
+
+  .layout:not([data-variant="compact"]) .navigation .logo { display: none; }
+  .layout:not([data-variant="compact"]) .homeLink { border: 0; background: transparent; }
+  .layout:not([data-variant="compact"]) .homeLink span { display: inline; }
+  .layout[data-variant="login"] .formPanel { padding-block-end: 62px; }
+  .layout[data-variant="register"] .formPanel { padding-block-end: 90px; }
+  .layout[data-variant="reset"] .formPanel { padding-block-start: 116px; }
+}
+
+@media (max-width: 900px) {
+  .layout { display: block; padding: 0; }
+  .brandPanel { display: none; }
+  .navigation { min-height: 64px; }
+  .layout .formPanel { padding: 0; display: block; }
+  .layout .card, .layout[data-variant="compact"] .card {
+    inline-size: min(100% - 32px, 500px);
+    margin: clamp(24px, 50dvh - 242px, 195px) auto 32px;
+    padding: 21px 17px 23px;
+  }
+
+  .layout[data-variant="register"] .card { margin-block-start: 24px; }
+  .layout[data-variant="login"] .card { margin-block-start: 48px; }
+  .layout[data-variant="recovery"] .card { margin-block-start: clamp(24px, 50dvh - 319px, 118px); }
+  .layout[data-variant="reset"] .card { margin-block-start: clamp(24px, 50dvh - 361px, 76px); }
+  .layout[data-variant="review"] .card { margin-block-start: clamp(24px, 50dvh - 366px, 71px); }
+  .layout[data-variant="compact"] .card { margin-block-start: clamp(24px, 50dvh - 278px, 159px); }
+  .card h1 { font-size: 1.625rem; line-height: 45px; }
+  .card input:not([autocomplete="one-time-code"]) { font-size: 1rem; }
+}
+
+@media (max-width: 360px) {
+  .navigation { gap: 6px; padding-inline: 12px; }
+  .navigation .logo { font-size: 1.18rem; }
+  .navigation button:first-child { min-inline-size: 56px; padding-inline: 6px; }
+  .card h1 { font-size: 1.4rem; line-height: 1.55; }
 }

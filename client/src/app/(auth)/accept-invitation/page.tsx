@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useLocale } from "@/lib/preferences";
@@ -13,26 +12,14 @@ import {
   type AcceptWorkspaceInvitationResponse,
 } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { PreferencesControls } from "@/components/preferences-controls";
-import BrandWordmark from "@/components/ui/BrandWordmark";
+import AuthShell from "@/components/auth/AuthShell";
+import { RouteLoading } from "@/components/route-feedback";
 import CodeField from "@/components/auth/CodeField";
 import { clearInvitationReturn, saveInvitationReturn } from "@/lib/invitation-return";
 
 import styles from "./accept-invitation.module.css";
 
 type InvitationStatus = "ready" | "success" | "error";
-
-function Brand() {
-  const { locale } = useLocale();
-  return (
-    <header className={styles.header}>
-      <Link href={locale === "fa" ? "/fa" : "/"} className={styles.brand}>
-        <BrandWordmark locale={locale} />
-      </Link>
-      <PreferencesControls compact />
-    </header>
-  );
-}
 
 function StatusIcon({
   status,
@@ -114,7 +101,7 @@ function InvitationContent() {
       await logout();
       router.replace(loginPath);
     } catch {
-      setAccountError(t("Unable to sign out. Please try again.", "خروج از حساب انجام نشد. دوباره تلاش کنید."));
+      setAccountError(t("Please try signing out again", "از حساب خارج نشدید، دوباره تلاش کنید"));
       setIsSwitchingAccount(false);
     }
   }
@@ -157,7 +144,7 @@ function InvitationContent() {
               : err.message,
         );
       } else {
-        setError(t("Unable to accept this invitation. Please try again.", "دعوت پذیرفته نشد. دوباره تلاش کنید."));
+        setError(t("Please try accepting this invitation again", "دعوت پذیرفته نشد، دوباره تلاش کنید"));
       }
     } finally {
       setIsSubmitting(false);
@@ -165,18 +152,15 @@ function InvitationContent() {
   }
 
   return (
-    <main className={styles.page}>
-      <div className={styles.container}>
-        <Brand />
-
+    <AuthShell variant="compact">
         <section className={styles.card} aria-live="polite">
           <StatusIcon status={status} />
 
           {status === "success" && result ? (
             <>
-              <h1>{t("You joined ", "به ")}<bdi>{result.workspace.name}</bdi>{t(".", " پیوستید.")}</h1>
+              <h1>{t("You joined ", "به ")}<bdi>{result.workspace.name}</bdi>{t("", " پیوستید")}</h1>
               <p className={styles.description}>
-                {t("You are now a member of this workspace. You can start collaborating with your team.", "اکنون عضو این فضای کاری هستید و می‌توانید همکاری با تیم را شروع کنید.")}
+                {t("You can now work with your team in this workspace", "عضویت شما در این فضای کاری فعال شد")}
               </p>
 
               <Link
@@ -197,13 +181,13 @@ function InvitationContent() {
             </>
           ) : status === "error" ? (
             <>
-              <h1>{t("This invitation can't be used", "امکان استفاده از این دعوت وجود ندارد")}</h1>
+              <h1>{t("Invitation unavailable", "دعوت‌نامه در دسترس نیست")}</h1>
               <p className={styles.description}>
-                {t("This invitation may be invalid, expired, revoked, or intended for another account.", "شاید دعوت نامعتبر، منقضی یا لغو شده باشد، یا برای حساب دیگری صادر شده باشد.")}
+                {t("This invitation may have expired, been revoked or been sent to another account", "ممکن است دعوت‌نامه لغو شده یا مهلت آن تمام شده باشد")}
               </p>
 
               <div className={styles.errorMessage} role="alert">
-                {error ? localizeAccountMessage(locale, error, "دعوت پذیرفته نشد. دوباره تلاش کنید.") : t("The invitation link is missing or invalid.", "پیوند دعوت ناقص یا نامعتبر است.")}
+                {error ? localizeAccountMessage(locale, error, "دعوت پذیرفته نشد، دوباره تلاش کنید") : t("The invitation link is missing or invalid", "لینک دعوت ناقص یا نامعتبر است")}
               </div>
 
               {isAuthenticated ? (
@@ -216,33 +200,32 @@ function InvitationContent() {
                 </Link>
               )}
 
-              <Link
-                className={styles.secondaryLink}
-                href="/dashboard/workspaces"
-              >
-                {t("Go to workspaces", "رفتن به فضاهای کاری")}
-              </Link>
+              <Link className={styles.secondaryLink} href="/login">{t("Back to sign in", "بازگشت به صفحه ورود")}</Link>
 
               <p className={styles.helpText}>
-                {t("If the invitation has expired or was revoked, ask an workspace admin to send a new one.", "اگر دعوت منقضی یا لغو شده، از مدیر فضای کاری بخواهید دعوت تازه‌ای بفرستد.")}
+                {t("Ask the workspace admin to send a new invitation", "از مدیر فضای کاری بخواهید دعوت‌نامه جدیدی برایتان بفرستد")}
               </p>
             </>
           ) : (
             <>
-              <h1>{t("Accept your invitation", "دعوت‌تان را بپذیرید")}</h1>
+              <h1>{t("Accept your invitation", "پذیرش دعوت‌نامه")}</h1>
 
               <p className={styles.description}>
-                {t("You've been invited to join an workspace on TeamBoard. Accept the invitation to collaborate with your team.", "برای پیوستن به یک فضای کاری در تیم‌بورد دعوت شده‌اید. دعوت را بپذیرید تا با تیمتان همکاری کنید.")}
+                {!isLoading && !isAuthenticated
+                  ? t("Sign in with the email that received this invitation", "با ایمیلی وارد شوید که دعوت‌نامه را با آن دریافت کرده‌اید")
+                  : invitationToken
+                    ? t("Accept this invitation to join the workspace", "برای عضویت در فضای کاری، دعوت‌نامه را بپذیرید")
+                    : t("Enter the five-digit code from your invitation", "کد پنج‌رقمی دعوت‌نامه را برای عضویت در فضای کاری وارد کنید")}
               </p>
 
               {isLoading ? (
                 <button className={styles.primaryButton} disabled>
-                  {t("Checking session...", "در حال بررسی نشست…")}
+                  {t("Checking session…", "در حال بررسی نشست…")}
                 </button>
               ) : isAuthenticated ? (
                 <>
                   {!invitationToken && <CodeField label={t("Five-digit invitation code", "کد پنج‌رقمی دعوت")} value={code} onChange={setCode} />}
-                  {!invitationToken && error && <p role="alert" className={styles.errorMessage}>{localizeAccountMessage(locale, error, "کد دعوت معتبر نیست یا منقضی شده است.")}</p>}
+                  {!invitationToken && error && <p role="alert" className={styles.errorMessage}>{localizeAccountMessage(locale, error, "کد دعوت معتبر نیست یا مهلت آن تمام شده است")}</p>}
                   <button
                     type="button"
                     className={styles.primaryButton}
@@ -250,13 +233,13 @@ function InvitationContent() {
                     onClick={() => void handleAccept()}
                   >
                     {isSubmitting
-                      ? t("Accepting invitation...", "در حال پذیرش دعوت…")
+                      ? t("Accepting invitation…", "در حال پذیرش دعوت…")
                       : t("Accept invitation", "پذیرش دعوت")}
                   </button>
 
                   {user && (
                     <p className={styles.accountHint}>
-                      {t("Signed in as", "حساب فعلی")} {user.email}
+                      {t("Signed in as", "حساب فعلی")} <bdi>{user.email}</bdi>
                     </p>
                   )}
                 </>
@@ -275,7 +258,7 @@ function InvitationContent() {
                     href={registerPath}
                     onClick={() => saveInvitationReturn(returnPath)}
                   >
-                    {t("Don't have an account? Sign up", "حساب ندارید؟ ثبت‌نام کنید")}
+                    {t("Create an account", "ساخت حساب کاربری")}
                   </Link>
                 </>
               )}
@@ -295,34 +278,21 @@ function InvitationContent() {
                     onClick={() => void handleSwitchAccount()}
                   >
                     {isSwitchingAccount
-                      ? t("Switching account...", "در حال تغییر حساب…")
-                      : t("Not you? Use another account", "حساب دیگری دارید؟ با آن وارد شوید")}
+                      ? t("Switching account…", "در حال تغییر حساب…")
+                      : t("Not you? Use another account", "ورود با حساب دیگر")}
                   </button>
                 </>
               )}
             </>
           )}
         </section>
-      </div>
-    </main>
+    </AuthShell>
   );
 }
 
 export default function AcceptInvitationPage() {
-  const { t } = useLocale();
   return (
-    <Suspense
-      fallback={
-        <main className={styles.page}>
-          <div className={styles.container}>
-            <Brand />
-            <div className={styles.card}>
-              <p className={styles.description}>{t("Loading invitation...", "در حال بارگیری دعوت…")}</p>
-            </div>
-          </div>
-        </main>
-      }
-    >
+    <Suspense fallback={<main><RouteLoading /></main>}>
       <InvitationContent />
     </Suspense>
   );
