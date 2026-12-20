@@ -29,11 +29,11 @@ test("public metadata is canonical and structured data cannot break out of its s
 test("articles with optional excerpts still have localized descriptions", () => {
   assert.equal(website.articleDescription("A clearer workflow", " A preview ", "en"), "A preview");
   assert.equal(website.articleDescription("A clearer workflow", "", "en"), "Read “A clearer workflow” on the TeamBoard blog.");
-  assert.equal(website.articleDescription("روالی روشن‌تر", "  ", "fa"), "روالی روشن‌تر را در وبلاگ تیم‌برد بخوانید.");
+  assert.equal(website.articleDescription("روالی روشن‌تر", "  ", "fa"), "روالی روشن‌تر را در وبلاگ تیم بورد بخوانید.");
 });
 
 test("Persian pages are self-canonical with reciprocal language metadata", () => {
-  const meta = website.publicMetadata("وبلاگ تیم‌برد", "نوشته‌های تیم‌برد", "/blog", "fa");
+  const meta = website.publicMetadata("وبلاگ تیم بورد", "نوشته‌های تیم بورد", "/blog", "fa");
   assert.equal(meta.alternates.canonical, "/fa/blog");
   assert.equal(meta.alternates.languages.en, "/blog");
   assert.equal(meta.alternates.languages.fa, "/fa/blog");

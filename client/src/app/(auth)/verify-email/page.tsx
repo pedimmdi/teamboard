@@ -119,7 +119,7 @@ function VerifyEmailContent() {
         <VerificationStatus
           tone="info"
           title={t("Verify your email", "ایمیلتان را تأیید کنید")}
-          description={t("Confirm your email address to activate your TeamBoard account", "برای فعال‌سازی حساب تیم‌برد، ایمیلتان را تأیید کنید")}
+          description={t("Confirm your email address to activate your TeamBoard account", "برای فعال‌سازی حساب تیم بورد، ایمیلتان را تأیید کنید")}
         >
           <button
             type="button"

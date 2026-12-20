@@ -26,7 +26,7 @@ def create_contact_message(*, name, email, subject, message):
         enqueue_branded_email(
             "New TeamBoard contact message", settings.DEFAULT_FROM_EMAIL, [settings.CONTACT_NOTIFY_EMAIL],
             en=("New contact message", "A visitor sent a message through the TeamBoard contact form. Open Django Admin to review it and reply."),
-            fa=("پیام تماس جدید", "پیام تازه‌ای از فرم تماس تیم‌برد دریافت شده است. برای خواندن و پاسخ‌دادن، مدیریت تیم‌برد را باز کنید."),
+            fa=("پیام تماس جدید", "پیام تازه‌ای از فرم تماس تیم بورد دریافت شده است. برای خواندن و پاسخ‌دادن، مدیریت تیم بورد را باز کنید."),
             action_url=url, guard={"kind": "contact_notice", "id": str(submission.pk)},
         )
     return submission
@@ -38,7 +38,7 @@ def queue_contact_reply(*, message, reply_id, body):
     if created:
         enqueue_branded_email(
             "Re: Your TeamBoard support message", settings.CONTACT_SUPPORT_FROM_EMAIL, [message.email],
-            en=("Reply from TeamBoard support", ""), fa=("پاسخ پشتیبانی تیم‌برد", ""),
+            en=("Reply from TeamBoard support", ""), fa=("پاسخ پشتیبانی تیم بورد", ""),
             reply_body=body, guard={"kind": "contact_reply", "id": str(reply.pk)},
         )
     return created

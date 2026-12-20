@@ -518,7 +518,7 @@ const persian: Readonly<Record<string, string>> = {
   "This conversation is no longer available.": "این گفت‌وگو دیگر در دسترس نیست.",
   "This name is visible to workspace members.": "اعضای فضای کاری این نام را می‌بینند.",
   "This permanently deletes the project and its memberships. This can’t be undone.": "پروژه و عضویت‌های آن برای همیشه حذف می‌شوند و بازیابی آن‌ها ممکن نیست.",
-  "This person will lose access to the workspace. Their TeamBoard account will not be deleted.": "دسترسی این فرد به فضای کاری قطع می‌شود. حساب تیم‌بورد او باقی می‌ماند.",
+  "This person will lose access to the workspace. Their TeamBoard account will not be deleted.": "دسترسی این فرد به فضای کاری قطع می‌شود. حساب تیم بورد او باقی می‌ماند.",
   "This removes your personal membership. You’ll still have workspace admin access.": "عضویت شخصی شما حذف می‌شود. دسترسی مدیریتی شما به فضای کاری برقرار می‌ماند.",
   "This task no longer exists": "این کار دیگر وجود ندارد",
   "This will remove “": "حذف «",

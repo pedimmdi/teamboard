@@ -23,7 +23,7 @@ export async function generateMetadata({ searchParams }: BlogPageProps) {
   const [locale, { page }] = await Promise.all([getLocale(), searchParams]);
   const copy = websiteCopy[locale];
   const count = currentPage(page);
-  const title = locale === "fa" ? "وبلاگ تیم‌برد" : "TeamBoard Blog";
+  const title = locale === "fa" ? "وبلاگ تیم بورد" : "TeamBoard Blog";
   const number = new Intl.NumberFormat(locale).format(count);
   const paginated = locale === "fa" ? ` — صفحه ${number}` : ` — Page ${number}`;
   return publicMetadata(count === 1 ? title : title + paginated, copy.blogDescription, blogPath(count), locale, count === 1);

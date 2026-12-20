@@ -119,6 +119,8 @@ button.attachment { display: flex; align-items: center; gap: 8px; width: 100%; t
 .composer textarea { display: block; resize: vertical; height: 54px; min-height: 44px; max-height: 160px; }
 .composerActions { display: flex; align-items: center; gap: 8px; margin-block-start: 12px; }
 .composerActions small { flex: 1; color: var(--muted); font-size: 10px; line-height: 1.8; }
+.fileHelp { display: block; }
+.mobileFormats { display: none; }
 button.primary { color: var(--primary-foreground); background: var(--primary); border-color: var(--primary); }
 button.primary:hover:not(:disabled) { background: var(--primary-hover); }
 button.attach { display: grid; place-items: center; width: 36px; border: 0; color: var(--primary); background: var(--surface-subtle); padding: 0; }
@@ -135,23 +137,50 @@ button.attach { display: grid; place-items: center; width: 36px; border: 0; colo
 .srOnly { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
 
 @media (max-width: 767px) {
-  .chats { --chat-height: max(370px, 100dvh - 242px - env(safe-area-inset-bottom)); gap: 0; }
+  /* Workspace chat needs space for page padding and the back button. */
+  .chats { --chat-height: max(320px, 100cqh - 32px - 48px); gap: 0; }
   .heading { display: none; }
   .layout { display: block; }
   .sidebar { height: calc(var(--chat-height) + 48px); }
   .layout[data-selected="true"] > .sidebar { display: none; }
   .layout[data-selected="false"] > .threadArea { display: none; }
   button.back { display: inline-flex; align-items: center; gap: 8px; padding-inline: 12px; margin-block-end: 10px; min-height: 38px; color: var(--primary); border: 0; font-size: 14px; }
-  .thread { height: calc(var(--chat-height) - 4px); }
-  .threadHeader { gap: 8px; }
+  .thread { height: 100cqh; }
+  .threadHeader { flex-shrink: 0; gap: 8px; }
+  .threadHeader .label { min-width: 108px; }
   .threadHeader h3 { font-size: 15px; }
+  .threadHeader .label bdi {
+    display: block;
+    width: fit-content;
+    max-width: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .threadHeader button { margin-inline-start: auto; }
   .connection { min-width: 78px; }
-  .messages { padding: 12px 9px; }
+  .messages { min-height: 48px; padding: 12px 9px; }
   .avatar { width: 30px; height: 30px; font-size: 11px; }
   .messageBody { min-width: 70%; max-width: calc(100% - 38px); }
   .message p { font-size: 13px; }
-  .composer textarea { height: 44px; font-size: 16px; }
-  .composerActions { margin-block-start: 6px; }
-  .composerActions small span { display: none; }
-  .composerActions .primary { min-width: 100px; padding-inline: 6px; gap: 4px; }
+  .composer { padding: 8px; container-type: inline-size; }
+  .composer textarea { height: 74px; min-height: 74px; font-size: 16px; line-height: 1.6; }
+  .composerActions { margin-block-start: 6px; gap: 6px; }
+  .composerActions small {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-width: 0;
+    gap: 6px;
+    white-space: nowrap;
+  }
+  .fileHelp { display: none; }
+  .mobileFormats { display: block; overflow: hidden; text-overflow: ellipsis; }
+  .composerActions .primary { min-width: 36px; padding-inline: 6px; gap: 4px; }
+  @container (max-width: 328px) {
+    .composerActions .primary span { display: none; }
+  }
+  @container (328px < width <= 360px) {
+    .composerActions .primary:lang(en) svg { display: none; }
+  }
 }

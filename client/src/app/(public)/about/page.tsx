@@ -10,7 +10,7 @@ const icons = ["board", "chat", "reports"] as const;
 export async function generateMetadata() {
   const locale = await getLocale();
   const copy = websiteCopy[locale];
-  return publicMetadata(locale === "fa" ? "درباره تیم‌برد" : "About TeamBoard", copy.aboutDescription, "/about", locale);
+  return publicMetadata(locale === "fa" ? "درباره تیم بورد" : "About TeamBoard", copy.aboutDescription, "/about", locale);
 }
 
 export default async function About() {

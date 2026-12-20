@@ -62,7 +62,7 @@ export default function AccountCodeFlow({ mode, initialEmail = "" }: { mode: "ve
 
   if (stage === "done") return <AuthShell variant="recovery"><VerificationStatus tone="success"
     title={verify ? t("Email verified", "ایمیل تأیید شد") : t("Password updated", "گذرواژه تغییر کرد")}
-    description={t("You can now sign in to TeamBoard", "حالا می‌توانید وارد تیم‌برد شوید")}>
+    description={t("You can now sign in to TeamBoard", "حالا می‌توانید وارد تیم بورد شوید")}>
     <Link className={form.submit} href="/login">{t("Sign in", "ورود")}</Link></VerificationStatus></AuthShell>;
 
   return <AuthShell variant={stage === "code" ? "review" : "recovery"}>

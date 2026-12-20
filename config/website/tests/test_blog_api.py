@@ -292,7 +292,7 @@ class PublicBlogAPITests(APITestCase):
 
     def test_unicode_slug_is_supported(self):
         post = BlogPost.objects.create(
-            title="مقاله فارسی تیم‌برد",
+            title="مقاله فارسی تیم بورد",
             slug="مقاله-فارسی",
             content="# خوش آمدید",
             status=BlogPost.Status.PUBLISHED,

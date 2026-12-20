@@ -157,7 +157,7 @@ from website.models import BlogPost
 for number in range(11):
     BlogPost.objects.update_or_create(slug=f"website-{number}", defaults={"title":f"Website article {number}", "excerpt":"Ideas for better teamwork.", "content":"## A clearer workflow\n\nWork together.\n\n<script>window.websiteUnsafe=true</script>\n\n[Unsafe](javascript:alert(1))", "status":"published", "published_at":timezone.now()-timedelta(days=number+1)})
 BlogPost.objects.filter(slug="website-0").update(
-    title_fa="اولین نوشته تیم‌برد",
+    title_fa="اولین نوشته تیم بورد",
     excerpt_fa="ایده‌هایی برای کار تیمی بهتر.",
     content_fa="## روالی روشن‌تر\n\nبا هم کار کنید.",
 )

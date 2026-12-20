@@ -46,7 +46,7 @@ for (const locale of ["en", "fa"]) {
           const installed = document.querySelector('link[href="/fonts/iransansx/faces.css"]');
           const expected = installed ? [100, 200, 300, 400, 500, 600, 700, 800, 900, 950, 1000] : [400];
           return Promise.all(expected.map(async (weight) => {
-            const faces = await document.fonts.load(`${weight} 16px "IranSansX"`, "تیم‌برد");
+            const faces = await document.fonts.load(`${weight} 16px "IranSansX"`, "تیم بورد");
             return faces.some((face) => face.status === "loaded" && Number(face.weight) === weight);
           }));
         });
@@ -85,6 +85,13 @@ for (const locale of ["en", "fa"]) {
             await page.setViewportSize({ width: 390, height: 844 });
             await expect(target).toBeVisible();
             await expectReflow(page);
+            if (route === "chat") {
+              const send = page.getByRole("button", { name: label("Send message", "ارسال پیام"), exact: true });
+              await expect(send).toBeVisible();
+              const bar = await page.getByRole("navigation", { name: label("Dashboard", "داشبورد"), exact: true }).boundingBox();
+              const button = await send.boundingBox();
+              expect(button.y + button.height).toBeLessThanOrEqual(bar.y);
+            }
             if (route === "dashboard" && isPersian && theme === "dark") {
               await page.screenshot({ path: info.outputPath("workspace-mobile.png") });
             }

@@ -98,7 +98,7 @@ export default function WorkspaceSwitcher({
   const active = selected?.slug === slug && unavailableSlug !== slug ? selected : null;
   function showSwitcher() {
     const box = trigger.current?.getBoundingClientRect();
-    if (box) {
+    if (!mobile && box) {
       const start = locale === "fa" ? window.innerWidth - box.right : box.left;
       setPosition({ insetBlockStart: box.bottom + 8, insetInlineStart: start });
     }
@@ -121,15 +121,15 @@ export default function WorkspaceSwitcher({
       >
         <Avatar className={styles.tile} src={active?.avatar} fallback={active?.name.charAt(0).toUpperCase() || "W"} />
         <span className={styles.identity}>
-          <span dir="auto">
+          <bdi>
             {active?.name ?? (slug && unavailableSlug !== slug
               ? t("Loading workspace…", "در حال بارگیری فضای کاری…")
               : t("All workspaces", "همه فضاهای کاری"))}
-          </span>
+          </bdi>
           {!mobile && active && (
-            <small><span data-role-tone={active.role ?? "member"}>
+            <small data-role-tone={active.role ?? "member"}>
               {workspaceRoleLabel(active.role ?? "member", locale)}
-            </span></small>
+            </small>
           )}
         </span>
         <DesignIcon name="chevron-down" />
@@ -182,10 +182,10 @@ export default function WorkspaceSwitcher({
                   >
                     <Avatar className={styles.tile} src={workspace.avatar} fallback={workspace.name.charAt(0).toUpperCase()} />
                     <span className={styles.identity}>
-                      <span dir="auto">{workspace.name}</span>
-                      <small><span data-role-tone={workspace.role ?? "member"}>
+                      <bdi>{workspace.name}</bdi>
+                      <small data-role-tone={workspace.role ?? "member"}>
                         {workspaceRoleLabel(workspace.role ?? "member", locale)}
-                      </span></small>
+                      </small>
                     </span>
                     {workspace.slug === slug && (
                       <span aria-hidden="true">✓</span>

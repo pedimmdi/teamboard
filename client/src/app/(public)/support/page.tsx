@@ -10,7 +10,7 @@ import support from "./support.module.css";
 const ADDRESS = "TEotSbpaCbrNK1jyzPSQxUxCeXjGhPdoTP";
 const copy = {
   en: { title: "Support TeamBoard", description: "Voluntary contributions help cover hosting and ongoing development of TeamBoard", wallet: "Payment details", currency: "Currency", network: "Network", address: "Wallet address", qr: "QR code for the TeamBoard TRON wallet", warning: "Send only USDT over TRON (TRC20). Transfers on another network may be lost", contact: "Get in touch", copy: { action: "Copy address", success: "Wallet address copied", failure: "Select and copy the address manually" } },
-  fa: { title: "حمایت از تیم‌برد", description: "حمایت داوطلبانهٔ شما بخشی از هزینه‌های سرور و ادامهٔ توسعهٔ تیم‌برد را پوشش می‌دهد", wallet: "اطلاعات پرداخت", currency: "ارز", network: "شبکه", address: "آدرس کیف پول", qr: "کد QR کیف پول ترون تیم‌برد", warning: "فقط تتر را از طریق شبکهٔ ترون (TRC20) ارسال کنید. ارسال در شبکه‌ای دیگر ممکن است باعث از دست رفتن مبلغ شود", contact: "ارتباط با تیم‌برد", copy: { action: "کپی آدرس", success: "آدرس کیف پول کپی شد", failure: "آدرس را انتخاب و دستی کپی کنید" } },
+  fa: { title: "حمایت از تیم بورد", description: "حمایت داوطلبانهٔ شما بخشی از هزینه‌های سرور و ادامهٔ توسعهٔ تیم بورد را پوشش می‌دهد", wallet: "اطلاعات پرداخت", currency: "ارز", network: "شبکه", address: "آدرس کیف پول", qr: "کد QR کیف پول ترون تیم بورد", warning: "فقط تتر را از طریق شبکهٔ ترون (TRC20) ارسال کنید. ارسال در شبکه‌ای دیگر ممکن است باعث از دست رفتن مبلغ شود", contact: "ارتباط با تیم بورد", copy: { action: "کپی آدرس", success: "آدرس کیف پول کپی شد", failure: "آدرس را انتخاب و دستی کپی کنید" } },
 };
 
 export async function generateMetadata() {

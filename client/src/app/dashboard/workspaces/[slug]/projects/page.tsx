@@ -188,7 +188,7 @@ export default function ProjectsPage() {
                     </Link>
                     {badge(project.role)}
                   </div>
-                  <p className={styles.rowDescription}>{project.description}</p>
+                  <p className={styles.rowDescription} dir="auto">{project.description}</p>
                   <div className={styles.mobileFooter}>
                     <span>{ui("Created")} {createdDate(project.created_at)}</span>
                     <Link

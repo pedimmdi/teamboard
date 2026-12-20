@@ -22,9 +22,20 @@
 .note { color: var(--muted); font-size: 12px; line-height: 24px; margin-bottom: 6px; }
 .empty { padding: 64px 8px; text-align: center; font-size: 14px; color: var(--muted); }
 .card ul { list-style: none; }
+.card li { padding-block: 3px; }
 .card li + li { border-top: 1px solid var(--border); }
-.row { display: flex; gap: 10px; align-items: center; min-height: 83px; padding-block: 4px; font-size: 15px; font-weight: 600; }
-.row:hover { color: var(--primary); background: var(--surface-subtle); }
+.row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 77px;
+  margin-inline: -8px;
+  padding: 4px 8px;
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.row:hover, .row:focus-visible { color: var(--primary); background: var(--surface-subtle); }
 .indicator { width: 15px; height: 15px; flex: none; border: 1.5px solid var(--muted); border-radius: 50%; }
 .row[data-late=true] .indicator { border-color: var(--danger); }
 .details { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; flex: 1; }
@@ -41,6 +52,7 @@
   .metric { padding-inline: 10px; gap: 7px; min-height: 72px; font-size: 12px; }
   .metric strong { font-size: 26px; }
   .metricIcon { width: 30px; }
-  .row { font-size: 12px; min-height: 47px; gap: 7px; }
+  .card li { padding-block: 2px; }
+  .row { font-size: 12px; min-height: 44px; gap: 7px; padding-block: 2px; }
   .avatar { width: 26px; min-width: 26px; height: 26px; font-size: 11px; }
 }

@@ -33,6 +33,15 @@ test("direct messages update in two browsers and support private attachments on 
     const incoming = recipient.getByRole("region", { name: /browser-test@example\.com/ });
     await expect(outgoing.getByText("Live", { exact: true })).toBeVisible();
     await expect(incoming.getByText("Live", { exact: true })).toBeVisible();
+    const composer = incoming.getByRole("textbox", { name: "Write a message" });
+    expect(await composer.evaluate((field) => {
+      const style = getComputedStyle(field);
+      return field.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)
+        >= 2 * parseFloat(style.lineHeight);
+    })).toBe(true);
+    const hint = incoming.locator("form small").filter({ hasText: "PDF" });
+    await expect(hint).toBeVisible();
+    expect(await hint.evaluate((element) => element.offsetHeight <= Math.ceil(parseFloat(getComputedStyle(element).lineHeight)))).toBe(true);
     await recipient.waitForTimeout(11_000);
     expect(connections).toBe(1);
     await expect(incoming.getByText("Live", { exact: true })).toBeVisible();

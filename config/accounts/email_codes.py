@@ -46,7 +46,7 @@ def issue_email_code(user, purpose):
     enqueue_branded_email(
         subject, settings.DEFAULT_FROM_EMAIL, [user.email], code=code,
         en=(title_en, "Enter this code on the TeamBoard screen within 10 minutes. If you did not request it, you can ignore this email."),
-        fa=(title_fa, "این کد را تا ۱۰ دقیقه در صفحهٔ مربوط در تیم‌برد وارد کنید. اگر درخواستی نداده‌اید، این ایمیل را نادیده بگیرید."),
+        fa=(title_fa, "این کد را تا ۱۰ دقیقه در صفحهٔ مربوط در تیم بورد وارد کنید. اگر درخواستی نداده‌اید، این ایمیل را نادیده بگیرید."),
         guard={"kind": "email_code", "id": current.pk, "digest": current.digest},
     )
 

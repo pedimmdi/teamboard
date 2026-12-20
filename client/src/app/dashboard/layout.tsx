@@ -33,7 +33,7 @@ type DashboardLayoutProps = {
 function DashboardBrand() {
   const { locale, t } = useLocale();
   return (
-    <Link href={websitePath("/", locale)} className={styles.brand} aria-label={t("Public website", "وب‌سایت تیم‌برد")}>
+    <Link href={websitePath("/", locale)} className={styles.brand} aria-label={t("Public website", "وب‌سایت تیم بورد")}>
       <BrandWordmark locale={locale} />
     </Link>
   );

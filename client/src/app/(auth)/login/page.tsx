@@ -104,7 +104,7 @@ export default function LoginPage() {
     <AuthShell>
       <div className={styles.header}>
         <h1>{t("Welcome back", "خوش برگشتید")}</h1>
-        <p>{t("Sign in to your TeamBoard account", "وارد حساب تیم‌برد خود شوید")}</p>
+        <p>{t("Sign in to your TeamBoard account", "وارد حساب تیم بورد خود شوید")}</p>
       </div>
 
       <form className={styles.form} onSubmit={handleSubmit}>

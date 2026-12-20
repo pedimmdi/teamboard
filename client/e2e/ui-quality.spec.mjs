@@ -53,7 +53,7 @@ test("the Persian project board fits short screens and anchors English descripti
     expect(sizes.page).toBeLessThanOrEqual(height);
   }
 
-  const description = "Planning and coordination for the new release";
+  const description = "Planning and coordination for the new release across all teams";
   await page.route("**/api/v1/workspaces/chatunread/projects/*/", async (route) => {
     if (route.request().method() !== "GET") return route.continue();
     const response = await route.fetch();
@@ -67,6 +67,29 @@ test("the Persian project board fits short screens and anchors English descripti
   const details = await text.boundingBox();
   expect(details.y).toBeGreaterThan(title.y);
   expect(Math.abs(title.x + title.width - details.x - details.width)).toBeLessThan(2);
+
+  const preview = page.getByRole("link", { name: /مشاهدهٔ اعضا/ });
+  await expect(preview).toBeVisible();
+  await page.setViewportSize({ width: 360, height: 740 });
+  await expect(preview).toBeHidden();
+  await expect(page.getByRole("link", { name: "اعضا", exact: true }).filter({ visible: true })).toBeVisible();
+  await expect(text).toHaveCSS("direction", "ltr");
+  await expect(text).toHaveCSS("text-overflow", "ellipsis");
+  expect(await text.evaluate((node) => node.scrollWidth > node.clientWidth &&
+    node.clientHeight <= parseFloat(getComputedStyle(node).lineHeight))).toBe(true);
+
+  await page.getByRole("button", { name: "تغییر فضای کاری" }).filter({ visible: true }).click();
+  const switcher = page.getByRole("dialog", { name: "تغییر فضای کاری" });
+  const workspace = switcher.getByRole("link", { name: /Chat unread tests/ });
+  await expect(workspace).toBeVisible();
+  const sheet = await switcher.boundingBox();
+  expect(sheet.width).toBe(360);
+  expect(sheet.y + sheet.height).toBeCloseTo(740, 0);
+  const name = await workspace.locator("bdi").boundingBox();
+  const role = await workspace.locator("[data-role-tone]").boundingBox();
+  expect(Math.abs(name.x + name.width - role.x - role.width)).toBeLessThan(2);
+  await page.keyboard.press("Escape");
+  await expect(switcher).toBeHidden();
 });
 
 for (const [locale, theme, width] of [["en", "light", 1440], ["fa", "dark", 390]]) {

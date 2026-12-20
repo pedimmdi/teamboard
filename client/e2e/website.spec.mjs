@@ -83,7 +83,7 @@ test("public translations have independent SEO and readable desktop and mobile l
     ["/fa", "همکاری بهتر تیم‌ها"],
     ["/fa/about", "کار تیمی خوب"],
     ["/fa/blog", "ایده‌هایی برای کار تیمی بهتر"],
-    ["/fa/blog/website-0", "اولین نوشته تیم‌برد"],
+    ["/fa/blog/website-0", "اولین نوشته تیم بورد"],
     ["/fa/contact", "چطور می‌توانیم کمک کنیم؟"],
     ["/fa/privacy", "سیاست حریم خصوصی"],
     ["/fa/terms", "شرایط استفاده"],
@@ -120,13 +120,13 @@ test("direct Persian visitors can submit contact forms and retain RTL into login
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   await expect(page.getByLabel("نام شما")).toBeVisible();
   await expect(page.getByLabel("نشانی ایمیل")).toHaveAttribute("dir", "ltr");
-  for (const [label, value] of [["نام شما", "آزمایش تیم‌برد"], ["نشانی ایمیل", "fa@example.com"], ["موضوع", "پرسش درباره تیم‌برد"], ["پیام", "این یک پیام آزمایشی است."]]) {
+  for (const [label, value] of [["نام شما", "آزمایش تیم بورد"], ["نشانی ایمیل", "fa@example.com"], ["موضوع", "پرسش درباره تیم بورد"], ["پیام", "این یک پیام آزمایشی است."]]) {
     await page.getByLabel(label, { exact: true }).fill(value);
   }
   await page.route("**/api/v1/website/contact/", (route) => route.fulfill({ status: 429, headers: { "Retry-After": "60", "Access-Control-Expose-Headers": "Retry-After" } }));
   await page.getByRole("button", { name: "ارسال پیام" }).click();
   await expect(page.locator("form").getByRole("alert")).toContainText("۶۰ ثانیه");
-  await expect(page.getByLabel("نام شما")).toHaveValue("آزمایش تیم‌برد");
+  await expect(page.getByLabel("نام شما")).toHaveValue("آزمایش تیم بورد");
   await page.unroute("**/api/v1/website/contact/");
   await page.route("**/api/v1/website/contact/", (route) => route.fulfill({ status: 201, contentType: "application/json", body: "{}" }));
   await page.getByRole("button", { name: "ارسال پیام" }).click();

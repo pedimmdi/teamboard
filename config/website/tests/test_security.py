@@ -166,7 +166,7 @@ class ContactSecurityTests(APITestCase):
             {
                 **self.payload,
                 "name": "علی رضایی",
-                "message": "سلام!\nیک سؤال درباره تیم‌برد دارم.",
+                "message": "سلام!\nیک سؤال درباره تیم بورد دارم.",
             },
             format="json",
         )

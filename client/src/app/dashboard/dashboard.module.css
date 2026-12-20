@@ -1101,6 +1101,10 @@
 
   .main { padding-block-end: calc(80px + env(safe-area-inset-bottom)); }
 
+  /* Size the chat from the space left by the mobile header and fixed navigation. */
+  .dashboard:has([data-chat-view]) { height: 100dvh; }
+  .main:has([data-chat-view]) { container-type: size; overflow-y: auto; }
+
   .mobileTabBar .navItem { position: relative; }
   .mobileTabBar .chatBadge { position: absolute; top: 0; inset-inline-end: 6px; margin: 0; }
   .mobileTabBar .navItemActive:hover { background: var(--primary-soft); }

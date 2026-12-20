@@ -122,7 +122,7 @@ export default function RegisterPage() {
     <AuthShell variant="register">
       <div className={styles.header}>
         <h1>{t("Create your account", "حساب کاربری بسازید")}</h1>
-        <p>{t("Join TeamBoard and start working with your team", "به تیم‌برد بپیوندید و کار با تیمتان را شروع کنید")}</p>
+        <p>{t("Join TeamBoard and start working with your team", "به تیم بورد بپیوندید و کار با تیمتان را شروع کنید")}</p>
       </div>
 
       <form className={styles.form} onSubmit={handleSubmit}>

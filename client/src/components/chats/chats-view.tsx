@@ -111,7 +111,7 @@ export default function ChatsView({ slug, projectId, projectName }: { slug: stri
     : ui("Project chat"));
   const query = search.toLowerCase();
   return (
-    <section className={styles.chats} aria-label={ui("Chats")}>
+    <section className={styles.chats} aria-label={ui("Chats")} data-chat-view={projectId ? "project" : "workspace"}>
       {!projectId && (
         <header className={styles.heading}>
           <h1>{ui("Chats")}</h1>

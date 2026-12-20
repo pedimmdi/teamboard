@@ -35,7 +35,7 @@ test("support publishes the same wallet in the QR and copyable text on mobile", 
   await page.setViewportSize({ width: 360, height: 800 });
   const response = await page.goto("/fa/support");
   expect(response.status()).toBe(200);
-  await expect(page.getByRole("heading", { name: "حمایت از تیم‌برد" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "حمایت از تیم بورد" })).toBeVisible();
   await expect(page.locator("code")).toHaveText("TEotSbpaCbrNK1jyzPSQxUxCeXjGhPdoTP");
   await expect(page.getByRole("img", { name: /کد QR کیف پول/ })).toHaveAttribute("src", "/support-wallet.svg");
   await expect(page.getByRole("button", { name: "کپی آدرس" })).toBeVisible();

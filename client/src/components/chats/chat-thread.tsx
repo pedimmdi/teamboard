@@ -14,6 +14,10 @@ import { mergeChatMessages, validateChatFiles } from "./chat-utils";
 import ChatIcon from "./chat-icon";
 import styles from "./chats.module.css";
 
+const chatFileExtensions = ["pdf", "csv", "txt", "png", "jpg", "jpeg"];
+const acceptedFiles = chatFileExtensions.map((ext) => "." + ext).join(",");
+const compactFormats = chatFileExtensions.filter((ext) => ext !== "jpg").join(" ").toUpperCase();
+
 function messageError(error: unknown) {
   return (error instanceof ApiError && error.errors ? Object.values(error.errors).flat().join(" ") : "")
     || (error instanceof Error ? error.message : "Unable to complete this action.");
@@ -318,25 +322,27 @@ export default function ChatThread({ slug, conversation, title, subtitle, avatar
         {files.map((file, index) => <div className={styles.file} key={index}>{file.name}
           <button type="button" disabled={busy} aria-label={ui("Remove {0}", file.name)} onClick={() => setFiles((current) => current.filter((_, position) => position !== index))}>×</button></div>)}
         <div className={styles.composerActions}>
-          <input ref={fileInput} aria-label={ui("Attach chat files")} type="file" multiple accept=".pdf,.csv,.txt,.png,.jpg,.jpeg" hidden onChange={(event) => {
+          <input ref={fileInput} aria-label={ui("Attach chat files")} type="file" multiple accept={acceptedFiles} hidden onChange={(event) => {
             const selected = [...files, ...Array.from(event.target.files ?? [])];
             event.target.value = "";
             const validation = validateChatFiles(selected);
             setActionError(validation);
             if (!validation) setFiles(selected);
           }} />
-          <button className={styles.attach} type="button" disabled={busy} aria-label={ui("Attach files")}
+          <button className={styles.attach} type="button" disabled={busy} aria-label={ui("Attach files")} aria-describedby={"chat-files-" + conversation}
             title={ui("Attach files")} onClick={() => fileInput.current?.click()}>
             <ChatIcon name="clip" size={18} />
           </button>
           <small>
-            <bdi dir="ltr">{ui("PDF, CSV, TXT, PNG, JPEG")}</bdi>
-            <span> · {locale === "fa" ? "حداکثر ۵ فایل" : "max 5 files"}</span>
-            <br />
+            <span id={"chat-files-" + conversation} className={styles.fileHelp}>
+              <bdi dir="ltr">{ui("PDF, CSV, TXT, PNG, JPEG")}</bdi> · {locale === "fa" ? "حداکثر ۵ فایل" : "max 5 files"}
+            </span>
+            <bdi className={styles.mobileFormats} dir="ltr" aria-hidden="true">{compactFormats}</bdi>
             <bdi dir="ltr">{formatNumber(content.length)} / {formatNumber(5000)}</bdi>
           </small>
-          <button className={styles.primary} disabled={busy || loading || Boolean(error) || (!content.trim() && !files.length)}>
-            {busy ? ui("Sending…") : ui("Send message")}<ChatIcon name="send" size={16} />
+          <button className={styles.primary} disabled={busy || loading || Boolean(error) || (!content.trim() && !files.length)}
+            aria-label={busy ? ui("Sending…") : ui("Send message")}>
+            <span>{busy ? ui("Sending…") : ui("Send message")}</span><ChatIcon name="send" size={16} />
           </button>
         </div>
       </form>

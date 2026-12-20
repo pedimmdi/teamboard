@@ -27,7 +27,7 @@ export function jsonLd(value: Record<string, unknown>) {
 
 export function articleDescription(title: string, excerpt: string, locale: WebsiteLocale) {
   return excerpt.trim() || (locale === "fa"
-    ? `${title} را در وبلاگ تیم‌برد بخوانید.`
+    ? `${title} را در وبلاگ تیم بورد بخوانید.`
     : `Read “${title}” on the TeamBoard blog.`);
 }
 
@@ -44,7 +44,7 @@ export function publicMetadata(
   const canonical = websitePath(path, locale);
   const image = { url: "/opengraph-image", width: 1200, height: 630, alt: "TeamBoard" };
   return {
-    title: { absolute: /TeamBoard|تیم‌برد/.test(title) ? title : `${title} | ${locale === "fa" ? "تیم‌برد" : "TeamBoard"}` },
+    title: { absolute: /TeamBoard|تیم بورد/.test(title) ? title : `${title} | ${locale === "fa" ? "تیم بورد" : "TeamBoard"}` },
     description,
     alternates: { canonical, languages: hasAlternate ? languageUrls(path) : undefined },
     openGraph: {

@@ -60,7 +60,7 @@ def send_workspace_invitation_email(
         ),
         fa=(
             "به یک فضای کاری دعوت شده‌اید",
-            f"برای عضویت در «{workspace_name}» با همین ایمیل وارد تیم‌برد شوید و در فهرست فضاهای کاری «پذیرش دعوت» را انتخاب کنید. کد تا ۳۰ دقیقه معتبر است.",
+            f"برای عضویت در «{workspace_name}» با همین ایمیل وارد تیم بورد شوید و در فهرست فضاهای کاری «پذیرش دعوت» را انتخاب کنید. کد تا ۳۰ دقیقه معتبر است.",
         ),
         guard={"kind": "invitation", "invitation_id": str(invitation_id), "token_hash": token_hash} if invitation_id else None,
     )

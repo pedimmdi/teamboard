@@ -8,7 +8,7 @@ import styles from "../website.module.css";
 
 export async function generateMetadata() {
   const locale = await getLocale();
-  return publicMetadata(locale === "fa" ? "تماس با تیم‌برد" : "Contact TeamBoard", websiteCopy[locale].contactDescription, "/contact", locale);
+  return publicMetadata(locale === "fa" ? "تماس با تیم بورد" : "Contact TeamBoard", websiteCopy[locale].contactDescription, "/contact", locale);
 }
 
 export default async function Contact() {

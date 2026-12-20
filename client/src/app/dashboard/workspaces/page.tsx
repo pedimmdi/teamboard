@@ -199,9 +199,7 @@ export default function WorkspacesPage() {
                   <Avatar className={styles.workspaceIcon} src={workspace.avatar} fallback={getWorkspaceInitial(workspace.name)} />
 
                   <div className={styles.workspaceInfo}>
-                    <div className={styles.workspaceName} dir="auto">
-                      {workspace.name}
-                    </div>
+                    <bdi className={styles.workspaceName}>{workspace.name}</bdi>
 
                     <div className={styles.workspaceDate}>
                       {t("Created", "تاریخ ایجاد")}{" "}

@@ -15,6 +15,6 @@ test("the inline brand has one accessible name and its locale's direction", () =
   assert.match(english, /dir="ltr" role="img" aria-label="TeamBoard"/);
   assert.match(english, />teamb<.*<svg.*>ard</);
   const persian = renderToStaticMarkup(React.createElement(Wordmark, { locale: "fa" }));
-  assert.match(persian, /dir="rtl" role="img" aria-label="تیم‌برد"/);
+  assert.match(persian, /dir="rtl" role="img" aria-label="تیم بورد"/);
   assert.match(persian, />تیم<.*<svg.*>بورد</);
 });

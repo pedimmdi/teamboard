@@ -258,7 +258,7 @@ class WebsiteAdminTests(TestCase):
             "title": self.draft.title,
             "slug": self.draft.slug,
             "content": self.draft.content,
-            "title_fa": "راهنمای تیم‌برد",
+            "title_fa": "راهنمای تیم بورد",
             "excerpt_fa": "چگونه همکاری را شروع کنیم؟",
             "content_fa": "  \n",
             "status": BlogPost.Status.PUBLISHED,
@@ -279,7 +279,7 @@ class WebsiteAdminTests(TestCase):
         fields["title_fa"] = "الف" * 201
         self.assertEqual(self.client.post(url, fields).status_code, 200)
         self.draft.refresh_from_db()
-        self.assertEqual(self.draft.title_fa, "راهنمای تیم‌برد")
+        self.assertEqual(self.draft.title_fa, "راهنمای تیم بورد")
 
     def test_admin_can_schedule_blog_publication(self):
         self.client.force_login(self.superuser)

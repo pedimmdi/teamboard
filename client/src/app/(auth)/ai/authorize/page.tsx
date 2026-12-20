@@ -107,7 +107,7 @@ export default function AiConsentPage() {
                 </span>
                 <bdi>{review.client_name}</bdi>
               </strong>
-              <p>{t("TeamBoard account", "حساب تیم‌برد")} <bdi>{review.account_email}</bdi></p>
+              <p>{t("TeamBoard account", "حساب تیم بورد")} <bdi>{review.account_email}</bdi></p>
             </div>
             <h2>{t("Requested access", "دسترسی‌های درخواستی")}</h2>
             <ul className={styles.permissions}>

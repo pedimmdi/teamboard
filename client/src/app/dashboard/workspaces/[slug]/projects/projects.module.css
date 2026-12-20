@@ -742,8 +742,25 @@
   .header h1 { font-size: 24px; }
   .projectHeader h1 { font-size: 18px; }
   .projectAvatar { width: 38px; height: 38px; font-size: 15px; }
-  .teamPreview { font-size: 11px; }
-  .teamPreview .avatars { display: none; }
+  .teamPreview { display: none; }
+  .content:has([data-chat-view="project"]) {
+    height: calc(100cqh - 24px);
+  }
+  .content:has([data-chat-view="project"]) > :is(header, nav) { flex-shrink: 0; }
+  .content > div:has(> [data-chat-view="project"]) {
+    flex: 1 0 320px;
+    container-type: size;
+  }
+  /* Let the text direction determine which end receives the ellipsis. */
+  .titleBlock .projectDescription bdi,
+  .mobileCard .rowDescription {
+    display: block;
+    width: fit-content;
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
   .tabs a { padding: 0 2px; font-size: 11px; line-height: 36px; }
   .mobileCard { padding: 12px 14px; }
   .mobileCard .rowDescription { margin-top: 6px; font-size: 12px; }
