@@ -536,6 +536,29 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedPublicBlogPostListList'
           description: ''
+  /api/v1/website/blog-images/{image_id}/:
+    get:
+      operationId: website_blog_image
+      description: Read a cover or illustration used by a publicly available article.
+      parameters:
+      - in: path
+        name: image_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Website
+      responses:
+        '200':
+          content:
+            image/webp:
+              schema:
+                type: string
+                format: binary
+          description: ''
+        '404':
+          description: Image not published.
   /api/v1/website/blog/{slug}/:
     get:
       operationId: website_blog_detail
@@ -569,6 +592,120 @@ paths:
           description: ''
         '404':
           description: Published article not found.
+  /api/v1/website/blog/{slug}/comments/:
+    get:
+      operationId: website_blog_comments
+      description: Read visible comments and like totals, with optional viewer-specific
+        flags.
+      parameters:
+      - in: query
+        name: page
+        schema:
+          type: integer
+        description: Page number, 10 comments per page.
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - Website
+      security:
+      - BearerAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlogDiscussion'
+          description: ''
+    post:
+      operationId: website_blog_comment_create
+      description: Publish a plain-text comment as the signed-in user.
+      parameters:
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - Website
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BlogCommentInputRequest'
+        required: true
+      security:
+      - BearerAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlogComment'
+          description: ''
+  /api/v1/website/blog/{slug}/comments/{comment_id}/:
+    delete:
+      operationId: website_blog_comment_delete
+      description: Remove one of your comments on this article.
+      parameters:
+      - in: path
+        name: comment_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - Website
+      security:
+      - BearerAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/website/blog/{slug}/like/:
+    put:
+      operationId: website_blog_like
+      description: Like a published article once per account.
+      parameters:
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - Website
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlogLike'
+          description: ''
+    delete:
+      operationId: website_blog_unlike
+      description: Remove your like from a published article.
+      parameters:
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - Website
+      security:
+      - BearerAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/v1/website/contact/:
     post:
       operationId: website_contact_submit
@@ -2388,6 +2525,12 @@ paths:
           value ''me'' to filter tasks assigned to the authenticated user. The value
           ''me'' is case-sensitive. '
       - in: query
+        name: board_list
+        schema:
+          type: string
+          format: uuid
+        description: Filter by a single project board list.
+      - in: query
         name: due_before
         schema:
           type: string
@@ -2863,12 +3006,12 @@ paths:
     post:
       operationId: tasks_move
       description: 'Move the task identified by the workspace slug, project ID, and
-        task ID. Set status to the destination column and send exactly one selector:
-        position (a zero-based index, excluding the moving task), before_task (the
-        ID of a task in the destination column), or placement (first or last). Use
-        the current status to reorder within the same column. The response is the
-        updated task, not the whole column.'
-      summary: Move a task within or between status columns
+        task ID. Set board_list to the destination list UUID, or use status for legacy
+        clients. Send exactly one selector: position (a zero-based index, excluding
+        the moving task), before_task (the ID of a task in the destination column),
+        or placement (first or last). Use the current board_list to reorder within
+        the same column. The response is the updated task, not the whole column.'
+      summary: Move a task within or between board lists
       parameters:
       - in: path
         name: project_id
@@ -2916,7 +3059,6 @@ paths:
           multipart/form-data:
             schema:
               $ref: '#/components/schemas/TaskMoveRequest'
-        required: true
       security:
       - BearerAuth: []
       responses:
@@ -2930,6 +3072,7 @@ paths:
                   value:
                     id: 00000000-0000-4000-8000-000000000001
                     project: 00000000-0000-4000-8000-000000000002
+                    board_list: 00000000-0000-4000-8000-000000000004
                     title: Review the draft
                     description: ''
                     status: in_review
@@ -3113,6 +3256,145 @@ paths:
         schema:
           type: string
           format: uuid
+        required: true
+      tags:
+      - Tasks
+      security:
+      - BearerAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/workspaces/{slug}/projects/{project_id}/tasks/lists/:
+    get:
+      operationId: board_lists_list
+      summary: List project board columns
+      parameters:
+      - in: path
+        name: project_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - Tasks
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/BoardList'
+          description: ''
+    post:
+      operationId: board_lists_create
+      summary: Add a board list
+      parameters:
+      - in: path
+        name: project_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - Tasks
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BoardListCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/BoardListCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/BoardListCreateRequest'
+        required: true
+      security:
+      - BearerAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BoardList'
+          description: ''
+  /api/v1/workspaces/{slug}/projects/{project_id}/tasks/lists/{list_id}/:
+    patch:
+      operationId: board_lists_rename
+      summary: Rename a board list
+      parameters:
+      - in: path
+        name: list_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: project_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - Tasks
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedBoardListRenameRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedBoardListRenameRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedBoardListRenameRequest'
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BoardList'
+          description: ''
+    delete:
+      operationId: board_lists_delete
+      summary: Delete an empty board list
+      parameters:
+      - in: path
+        name: list_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: project_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: slug
+        schema:
+          type: string
         required: true
       tags:
       - Tasks
@@ -3555,6 +3837,128 @@ components:
       required:
       - filename
       - size
+    BlogComment:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        content:
+          type: string
+          readOnly: true
+        author_name:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        is_own:
+          type: boolean
+          readOnly: true
+      required:
+      - author_name
+      - content
+      - created_at
+      - id
+      - is_own
+    BlogCommentInputRequest:
+      type: object
+      properties:
+        content:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        expected_author:
+          type: integer
+          minimum: 1
+          description: Reject publication if the signed-in account has changed.
+      required:
+      - content
+    BlogDiscussion:
+      type: object
+      properties:
+        like_count:
+          type: integer
+          readOnly: true
+        liked:
+          type: boolean
+          readOnly: true
+        count:
+          type: integer
+          readOnly: true
+        next:
+          type: string
+          format: uri
+          readOnly: true
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          readOnly: true
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/BlogComment'
+          readOnly: true
+      required:
+      - count
+      - like_count
+      - liked
+      - next
+      - previous
+      - results
+    BlogLike:
+      type: object
+      properties:
+        like_count:
+          type: integer
+          readOnly: true
+        liked:
+          type: boolean
+          readOnly: true
+      required:
+      - like_count
+      - liked
+    BoardList:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/TaskStatusEnum'
+          readOnly: true
+        position:
+          type: integer
+          readOnly: true
+        is_default:
+          type: boolean
+          readOnly: true
+      required:
+      - id
+      - is_default
+      - name
+      - position
+      - status
+    BoardListCreateRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        status:
+          $ref: '#/components/schemas/TaskStatusEnum'
+      required:
+      - name
     CalendarEvent:
       type: object
       properties:
@@ -4942,6 +5346,13 @@ components:
           type: string
       required:
       - detail
+    PatchedBoardListRenameRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
     PatchedCalendarEventUpdateRequest:
       type: object
       properties:
@@ -5033,6 +5444,9 @@ components:
     PatchedTaskUpdateRequest:
       type: object
       properties:
+        board_list:
+          type: string
+          format: uuid
         title:
           type: string
           minLength: 1
@@ -5257,6 +5671,27 @@ components:
         content:
           type: string
           readOnly: true
+        cover_image:
+          type: string
+          nullable: true
+          readOnly: true
+        cover_alt:
+          type: string
+          readOnly: true
+        cover_width:
+          type: integer
+          readOnly: true
+          nullable: true
+        cover_height:
+          type: integer
+          readOnly: true
+          nullable: true
+        seo_title:
+          type: string
+          readOnly: true
+        seo_description:
+          type: string
+          readOnly: true
         published_at:
           type: string
           format: date-time
@@ -5271,10 +5706,16 @@ components:
           readOnly: true
       required:
       - content
+      - cover_alt
+      - cover_height
+      - cover_image
+      - cover_width
       - excerpt
       - has_persian_translation
       - id
       - published_at
+      - seo_description
+      - seo_title
       - slug
       - title
       - updated_at
@@ -5296,6 +5737,21 @@ components:
         excerpt:
           type: string
           readOnly: true
+        cover_image:
+          type: string
+          nullable: true
+          readOnly: true
+        cover_alt:
+          type: string
+          readOnly: true
+        cover_width:
+          type: integer
+          readOnly: true
+          nullable: true
+        cover_height:
+          type: integer
+          readOnly: true
+          nullable: true
         published_at:
           type: string
           format: date-time
@@ -5309,6 +5765,10 @@ components:
           type: boolean
           readOnly: true
       required:
+      - cover_alt
+      - cover_height
+      - cover_image
+      - cover_width
       - excerpt
       - has_persian_translation
       - id
@@ -5598,6 +6058,10 @@ components:
           type: string
           format: uuid
           readOnly: true
+        board_list:
+          type: string
+          format: uuid
+          readOnly: true
         title:
           type: string
           readOnly: true
@@ -5669,6 +6133,7 @@ components:
       - assignee
       - assignee_avatar
       - assignee_email
+      - board_list
       - comment_count
       - completed_at
       - created_at
@@ -5687,6 +6152,9 @@ components:
     TaskCreateRequest:
       type: object
       properties:
+        board_list:
+          type: string
+          format: uuid
         title:
           type: string
           minLength: 1
@@ -5695,9 +6163,7 @@ components:
           type: string
           maxLength: 10000
         status:
-          allOf:
-          - $ref: '#/components/schemas/TaskStatusEnum'
-          default: todo
+          $ref: '#/components/schemas/TaskStatusEnum'
         priority:
           allOf:
           - $ref: '#/components/schemas/TaskPriorityEnum'
@@ -5714,6 +6180,9 @@ components:
     TaskMoveRequest:
       type: object
       properties:
+        board_list:
+          type: string
+          format: uuid
         status:
           $ref: '#/components/schemas/TaskStatusEnum'
         position:
@@ -5724,8 +6193,8 @@ components:
         before_task:
           type: string
           format: uuid
-          description: Destination task in the requested status column; resolved under
-            the project lock.
+          description: Destination task in the requested list, resolved under the
+            project lock.
         placement:
           allOf:
           - $ref: '#/components/schemas/PlacementEnum'
@@ -5734,8 +6203,6 @@ components:
 
             * `first` - first
             * `last` - last
-      required:
-      - status
     TaskPriorityDistribution:
       type: object
       properties:

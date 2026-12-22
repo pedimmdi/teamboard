@@ -105,7 +105,11 @@ The installer verifies all 11 faces and creates `client/public/fonts/iransansx/f
 
 ## Public content and privacy
 
-In Django Admin, open **Website → Blog posts**. Use **English content** for the original title, excerpt and Markdown body and **Persian translation** for Persian copy. A Persian title and body make the translation visible on a published article. Give it a Persian excerpt for the blog listing. The translation uses the same slug under `/fa/blog/`. English-only posts retain their English canonical URL and show a localized fallback notice on direct Persian article links.
+In Django Admin, open **Website → Blog posts**. Write the original title, excerpt and Markdown body, then add Persian copy under **ترجمهٔ فارسی**. Each editor includes formatting tools, a word count and a preview. A Persian title and body make the translation visible on a published article. The translation shares the original slug under `/fa/blog/`. English-only articles retain their English canonical URL and show a localized fallback notice on direct Persian links.
+
+Use **Image** in the editor for inline illustrations or **Cover image** for the listing and article header. Add descriptive alt text in each language. JPEG, PNG and WebP uploads must be still images up to 5 MiB and 4096 × 4096 pixels. Django strips metadata, stores WebP copies in PostgreSQL and serves them only while the article and corresponding text are public. Save drafts to retain inline images. Subsequent uploads clear unattached images older than seven days. The **Search and sharing** panel previews each language’s title and description. Blank overrides use the article title and excerpt, with a localized fallback for missing excerpts.
+
+Visitors can read visible comments and see the like count on published articles. Sign in to like or unlike an article, post a plain-text comment of up to 2,000 characters or remove your own comment. Comments appear immediately with the author’s profile name when available. The public API omits account email addresses. Staff with permission to change comments can hide or restore them under **Website → Blog comments**. These responses are excluded from shared caches.
 
 Public pages render on the server with language alternates, canonical links and structured metadata. Protected pages send crawler exclusion headers. Only credential-free public API reads are reused on the frontend. Lists and policy data live for 60 seconds and article details for 30 seconds, with bounded per-process storage. The sitemap serves a complete fresh snapshot for five minutes, uses the last good snapshot for up to one hour during an outage, and can always serve the static public URLs. Contact uses the verified account for signed-in senders and asks guests for their name and email. The contact form and privacy page read the retention policy from Django, which also controls cleanup. [Performance measurements](docs/performance.md)
 
@@ -118,20 +122,25 @@ Public pages render on the server with language alternates, canonical links and 
 | Members and invitations | `workspaces/<slug>/members/` and `workspaces/<slug>/invitations/` |
 | Projects | `workspaces/<slug>/projects/` |
 | Tasks | `workspaces/<slug>/projects/<project_id>/tasks/` |
+| Board lists | `workspaces/<slug>/projects/<project_id>/tasks/lists/` |
 | Task comments and reminders | `workspaces/<slug>/projects/<project_id>/tasks/<task_id>/comments/` and `reminders/` |
 | Calendar, reports and workspace dashboard | `workspaces/<slug>/calendar/`, `workspaces/<slug>/reports/` and `workspaces/<slug>/dashboard/` |
 | Direct and project chats | `workspaces/<slug>/chats/` and `workspaces/<slug>/projects/<project_id>/chat/` |
 | Notifications | `notifications/` |
 | MCP connections and consent | `ai/` when MCP is enabled. Streamable HTTP uses `/mcp`. |
 | Public website | `website/blog/`, `website/contact/`, `website/sitemap/` and `website/policy/` |
+| Article discussion | `website/blog/<slug>/comments/`, `website/blog/<slug>/comments/<comment_id>/` and `website/blog/<slug>/like/` |
+| Published article images | `website/blog-images/<image_id>/` |
 
 The frontend authenticates with bearer access tokens and an HTTP-only refresh cookie. Workspace Owners and Admins can manage project access. Project Managers manage their projects. Project Members can work on tasks and discussions they can access.
+
+New projects start with an empty board. Project managers and workspace owners or admins can create and rename lists and remove empty ones. Use `board_list` to filter, create or move tasks by list ID. Multiple lists can share the same workflow status for reporting. Existing tasks keep their status and order when migrated.
 
 The dashboard's Home link opens the public site in the selected language. Request `accounts/sessions/?page=1` for a paginated device inventory or `workspaces/<slug>/chats/direct/?page=1` for paginated direct conversations. On these routes, requests without pagination parameters return an array of up to 100 records. `X-Total-Count` gives the total and `Link` points to the next page when available.
 
 Each current task has a project-eligible assignee. Removing a member transfers tasks to an eligible remaining manager in the same transaction. Without a remaining manager, removal is rejected. The historical report field `unassigned_tasks` remains available for compatibility.
 
-Comments accept Markdown-free text with optional `reply_to` and one multipart attachment. A reply navigates to its source and briefly highlights it. Comment and chat attachments use authorization-checked download endpoints. Chat unread pointers advance monotonically and synchronize across sessions. The navbar displays counts up to ten, then `+10`.
+Task comments accept Markdown-free text with optional `reply_to` and one multipart attachment. A reply navigates to its source and briefly highlights it. Comment and chat attachments use authorization-checked download endpoints. Chat unread pointers advance monotonically and synchronize across sessions. The navbar displays counts up to ten, then `+10`.
 
 Reports support UTC daily and Monday-start weekly buckets, project rankings, per-assignee workload, comparison periods and CSV export. Select both inclusive date endpoints and limit the range to 366 days. CSV exports are capped at 5,000 rows and include a UTF-8 BOM plus an Excel `sep=,` directive. See [OpenAPI](config/schema.yml) for the full request contract and [task reminders](docs/task-reminders.md) for scheduling, timezones and recovery.
 
