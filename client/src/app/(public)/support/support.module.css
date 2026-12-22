@@ -41,7 +41,6 @@
   font-size: .875rem;
   text-align: justify;
 }
-.page > a { display: flex; margin-block-start: 10px; }
 
 @media (max-width: 700px) {
   .page > header :is(h1, p) { min-height: 64px; }

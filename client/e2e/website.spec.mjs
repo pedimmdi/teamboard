@@ -63,6 +63,11 @@ test("public translations have independent SEO and readable desktop and mobile l
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  const navLinks = page.getByRole("banner").getByRole("navigation").getByRole("link");
+  await expect(navLinks).toHaveText(["Blog", "Connect to AI", "About", "Contact"]);
+  const scrollColors = () => page.locator("html").evaluate(el => getComputedStyle(el).scrollbarColor);
+  const light = await scrollColors();
+  expect(light).not.toBe("auto");
   await page.getByRole("button", { name: "Dark mode" }).click();
   await page.getByRole("link", { name: "Switch to Persian" }).click();
   await expect(page).toHaveURL(/\/fa$/);
@@ -70,6 +75,10 @@ test("public translations have independent SEO and readable desktop and mobile l
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("همکاری بهتر تیم‌ها");
+  await expect(navLinks).toHaveText(["وبلاگ", "اتصال به هوش مصنوعی", "درباره ما", "تماس با ما"]);
+  await expect(navLinks.nth(1)).toHaveAttribute("href", "/fa/mcp");
+  await expect(page.locator("footer nav a[href='/fa/mcp']")).toHaveText("MCP");
+  expect(await scrollColors()).not.toBe(light);
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", /\/fa$/);
   await expect.poll(async () => {
     const href = await page.locator('link[hreflang="en"]').getAttribute("href");
@@ -112,6 +121,36 @@ test("public translations have independent SEO and readable desktop and mobile l
   expect(xml).toContain("/fa/blog/website-0");
   expect(xml).not.toContain("/fa/blog/website-1");
   expect(xml).toContain('hreflang="fa"');
+});
+
+test("footer keeps Terms under MCP on mobile and avoids duplicate page links", async ({ page }) => {
+  test.setTimeout(60_000);
+  for (const prefix of ["", "/fa"]) {
+    for (const [path, target] of [["support", "contact"], ["privacy", "contact"], ["terms", "privacy"]]) {
+      await page.goto(prefix + "/" + path);
+      await expect(page.locator("main h1")).toBeVisible();
+      await expect(page.locator('main a[href="' + prefix + "/" + target + '"]')).toHaveCount(0);
+      await expect(page.locator('footer a[href="' + prefix + "/" + target + '"]')).toHaveCount(1);
+    }
+    if (!prefix) {
+      await page.evaluate(() => document.fonts.ready);
+      for (const width of [821, 1024, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        const lines = await page.locator("footer p").evaluate(el => el.offsetHeight / parseFloat(getComputedStyle(el).lineHeight));
+        expect(lines).toBeLessThan(1.1);
+      }
+    }
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      const position = (path) => page.locator('footer nav a[href="' + prefix + "/" + path + '"]').boundingBox();
+      const [mcp, terms, support] = await Promise.all(["mcp", "terms", "support"].map(position));
+      const start = (box) => prefix ? box.x + box.width : box.x;
+      expect(start(terms)).toBeCloseTo(start(mcp), 0);
+      expect(terms.y).toBeGreaterThan(mcp.y);
+      expect(prefix ? terms.x > support.x : terms.x < support.x).toBe(true);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    }
+  }
 });
 
 test("direct Persian visitors can submit contact forms and retain RTL into login", async ({ page }) => {

@@ -4,7 +4,8 @@ test("public MCP guide explains ChatGPT setup and task approval in both language
   const response = await page.goto("/mcp");
   expect(response.status()).toBe(200);
   await expect(page.getByRole("heading", { name: "AI integrations with MCP" })).toBeVisible();
-  await expect(page.getByRole("banner").getByRole("link", { name: "MCP", exact: true })).toBeVisible();
+  await expect(page.getByRole("banner").getByRole("link", { name: "Connect to AI", exact: true })).toHaveAttribute("href", "/mcp");
+  await expect(page.getByRole("contentinfo").getByRole("link", { name: "MCP", exact: true })).toBeVisible();
   expect(response.headers()["x-frame-options"]).toBe("DENY");
   expect(response.headers()["content-security-policy"]).toContain("frame-ancestors 'none'");
   await expect(page.getByRole("heading", { name: "Connection status" })).toBeVisible();
@@ -24,6 +25,7 @@ test("public MCP guide explains ChatGPT setup and task approval in both language
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await expect(page.getByRole("heading", { name: "اتصال به هوش مصنوعی با MCP" })).toBeVisible();
+  await expect(page.getByRole("banner").getByRole("link", { name: "اتصال به هوش مصنوعی", exact: true })).toBeVisible();
   await expect(page.locator("link[rel=canonical]")).toHaveAttribute("href", /\/fa\/mcp$/);
   await expect(page.getByRole("heading", { name: "اتصال به ChatGPT" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "حذف کار با تأیید" })).toBeVisible();

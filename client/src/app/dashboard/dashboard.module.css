@@ -594,6 +594,7 @@
 }
 
 .passwordFields {
+  --rtl-password-align: right;
   width: 100%;
   display: flex;
   flex-direction: column;

@@ -1,6 +1,5 @@
-import Link from "next/link";
 import { getLocale } from "@/lib/server-preferences";
-import { publicMetadata, websitePath } from "@/lib/website";
+import { publicMetadata } from "@/lib/website";
 import { contactRetentionDays } from "@/lib/website-data";
 import { websiteCopy } from "@/lib/website-copy";
 import styles from "@/app/(public)/website.module.css";
@@ -36,9 +35,6 @@ export async function LegalDocument({ page }: { page: LegalPage }) {
               <p>{typeof body === "function" ? body(days) : body}</p>
             </section>
           ))}
-          <Link className={styles.textLink} href={websitePath(page === "privacy" ? "/contact" : "/privacy", locale)}>
-            {page === "privacy" ? copy.contact : copy.privacy}
-          </Link>
         </div>
       </div>
     </article>

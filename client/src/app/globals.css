@@ -34,6 +34,9 @@
 
 :root {
   color-scheme: light;
+  --scrollbar-track: #f9fcfa;
+  --scrollbar-thumb: #78998d;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
 
   /* The Latin-only face lets Persian glyphs fall through to the installed Persian font. */
   --font-persian: "Vazirmatn", "Noto Sans Arabic", Tahoma, Arial, sans-serif;
@@ -104,6 +107,8 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
+  --scrollbar-track: #14251f;
+  --scrollbar-thumb: #519e84;
   --primary: #89d8b5;
   --primary-hover: #a5e9cd;
   --primary-foreground: #122f24;
@@ -142,6 +147,21 @@
   --scrim: #090f0dd1;
   --shadow-card: 0 1px 2px #0004, 0 8px 28px #0002;
   --shadow-popover: 0 20px 50px -18px #000a, 0 2px 8px #0004;
+}
+
+@supports not (scrollbar-color: auto) {
+  ::-webkit-scrollbar { width: 12px; height: 12px; }
+  ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: var(--scrollbar-track); }
+  ::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border: 3px solid var(--scrollbar-track);
+    border-radius: var(--radius-full);
+  }
+  ::-webkit-scrollbar-thumb:hover { background: var(--primary); }
+}
+
+@media (forced-colors: active) {
+  :root { scrollbar-color: auto; }
 }
 
 :root[data-iran-sans] {

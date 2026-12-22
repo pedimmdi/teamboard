@@ -8,8 +8,8 @@ import { websitePath } from "@/lib/website";
 import { websiteCopy } from "@/lib/website-copy";
 import styles from "./website.module.css";
 
-const primaryLinks = ["about", "blog", "mcp", "contact"] as const;
-const footerGroups = [primaryLinks, ["support", "privacy", "terms"]] as const;
+const headerLinks = ["blog", "mcp", "about", "contact"] as const;
+const footerGroups = [["about", "blog", "mcp", "contact"], ["support", "privacy", "terms"]] as const;
 
 export default async function PublicLayout({ children }: { children: React.ReactNode }) {
   const locale = await getLocale();
@@ -30,8 +30,10 @@ export default async function PublicLayout({ children }: { children: React.React
         <div className={styles.headerInner}>
           {brand}
           <nav className={styles.nav} aria-label={copy.nav}>
-            {primaryLinks.map((page) => (
-              <WebsiteNavLink key={page} href={websitePath(`/${page}`, locale)}>{label(page)}</WebsiteNavLink>
+            {headerLinks.map((page) => (
+              <WebsiteNavLink key={page} href={websitePath(`/${page}`, locale)}>
+                {page === "mcp" ? copy.aiNav : label(page)}
+              </WebsiteNavLink>
             ))}
           </nav>
           <div className={styles.headerActions}>

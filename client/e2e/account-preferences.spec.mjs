@@ -158,9 +158,11 @@ test("account and workspace navigation support both layouts in Persian dark mode
     const show = page.getByRole("button", { name: `نمایش ${toggleLabel}`, exact: true });
     await expect(field).toHaveCSS("direction", "ltr");
     await expect(field).toHaveCSS("padding-right", "45px");
+    if (await field.getAttribute("placeholder")) await expect(field).toHaveCSS("text-align", "right");
     const fieldBox = await field.boundingBox();
     const buttonBox = await show.boundingBox();
     expect(buttonBox.x).toBeGreaterThan(fieldBox.x + fieldBox.width / 2);
+    expect(buttonBox.x - (fieldBox.x + fieldBox.width - 45)).toBeGreaterThanOrEqual(5);
     await field.fill("LayoutFixture42");
     await show.press("Space");
     await expect(field).toHaveAttribute("type", "text");
