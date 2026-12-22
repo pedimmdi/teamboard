@@ -1,10 +1,14 @@
 import { apiFetch } from "@/lib/api";
 
 type ArticleLikes = { like_count: number; liked: boolean };
-type ArticleComment = {
+export type CommentReference = {
   id: string;
   author_name: string;
   content: string;
+};
+type ArticleComment = CommentReference & {
+  author_avatar: string | null;
+  reply_to: CommentReference | null;
   created_at: string;
   is_own: boolean;
 };
@@ -32,9 +36,10 @@ export function setArticleLike(slug: string, liked: boolean, token: string) {
   });
 }
 
-export function postComment(slug: string, content: string, token: string, authorId: number) {
+export function postComment(slug: string, content: string, token: string, authorId: number, replyTo?: string) {
   return apiFetch<ArticleComment>(`${articlePath(slug)}/comments/`, {
-    method: "POST", token, body: JSON.stringify({ content, expected_author: authorId }), timeoutMs: 10000,
+    method: "POST", token, timeoutMs: 10000,
+    body: JSON.stringify({ content, expected_author: authorId, reply_to: replyTo }),
   });
 }
 

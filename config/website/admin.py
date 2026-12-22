@@ -256,7 +256,7 @@ class BlogCommentAdmin(admin.ModelAdmin):
     list_select_related = ("post", "author")
     list_filter = ("is_visible", "created_at")
     search_fields = ("content", "post__title", "post__title_fa")
-    readonly_fields = ("post", "author", "created_at", "content")
+    readonly_fields = ("post", "author", "created_at", "reply_to", "content")
     actions = ("hide", "restore")
 
     def has_add_permission(self, request):

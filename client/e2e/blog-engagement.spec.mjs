@@ -40,6 +40,31 @@ test("guests can read the discussion and return after sign-in to like, post and 
   await expect(like).toHaveAttribute("aria-pressed", String(pressed !== "true"));
   await like.click();
   await expect(like).toHaveAttribute("aria-pressed", pressed);
+
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/fa/blog/website-0");
+  const field = discussion.getByRole("textbox");
+  await expect(field).toHaveCSS("direction", "rtl");
+  await expect(field).toHaveCSS("text-align", "right");
+  await comment.getByRole("button", { name: "پاسخ", exact: true }).click();
+  await expect(field).toBeFocused();
+  await expect(field).toHaveCSS("direction", "rtl");
+  await expect(discussion.locator("form blockquote")).toContainText(text);
+  const replyText = "پاسخ آزمایشی به دیدگاه " + Date.now();
+  await field.fill(replyText);
+  await discussion.getByRole("button", { name: "لغو پاسخ" }).click();
+  await expect(field).toHaveValue(replyText);
+  await comment.getByRole("button", { name: "پاسخ", exact: true }).click();
+  await discussion.getByRole("button", { name: "ارسال پاسخ" }).click();
+  const reply = discussion.getByRole("listitem").filter({ hasText: replyText });
+  await expect(reply.locator("blockquote")).toContainText(text);
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await discussion.screenshot({ path: "test-results/article-reply-mobile-fa.png" });
+  await page.goto("/blog/website-0");
+  await expect(reply.locator("blockquote")).toContainText(text);
+  await reply.getByRole("button", { name: "Delete comment" }).click();
+  await reply.getByRole("button", { name: "Confirm deletion" }).click();
+  await expect(reply).toHaveCount(0);
   await comment.getByRole("button", { name: "Delete comment" }).click();
   await comment.getByRole("button", { name: "Confirm deletion" }).click();
   await expect(comment).toHaveCount(0);
@@ -59,7 +84,7 @@ test("Persian mobile discussion recovers from a read failure and paginates witho
       count: 11, previous: second ? "?page=1" : null, next: second ? null : "?page=2",
       like_count: 7, liked: false,
       results: [{
-        id: "comment", author_name: "", created_at: "2026-03-01T10:00:00Z", is_own: false,
+        id: "comment", author_name: "", author_avatar: "/globe.svg", created_at: "2026-03-01T10:00:00Z", is_own: false,
         content: second ? "دیدگاه قدیمی‌تر" : "a".repeat(220),
       }],
     } });
@@ -70,6 +95,8 @@ test("Persian mobile discussion recovers from a read failure and paginates witho
   fail = false;
   await discussion.getByRole("button", { name: "تلاش دوباره" }).click();
   await expect(discussion.getByText("یکی از خوانندگان")).toBeVisible();
+  await expect(discussion.getByRole("img", { name: "عکس نمایه" })).toBeVisible();
+  await expect(discussion.getByRole("button", { name: "پاسخ" })).toHaveCount(0);
   await expect(discussion.getByRole("link", { name: "ورود" })).toHaveAttribute("href", /next=%2Ffa%2Fblog%2Fwebsite-0%23comments/);
   await expect(discussion.getByRole("link", { name: "ثبت‌نام" })).toBeVisible();
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

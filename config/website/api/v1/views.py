@@ -1,6 +1,9 @@
 
+from io import BytesIO
+
 from django.conf import settings
 from django.db.models import Q
+from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
@@ -12,6 +15,7 @@ from drf_spectacular.utils import (
     extend_schema_view,
 )
 
+from PIL import Image, ImageOps
 from rest_framework import (
     generics,
     permissions,
@@ -21,7 +25,7 @@ from rest_framework.renderers import JSONRenderer
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from website.models import BlogImage
+from website.models import BlogComment, BlogImage
 from website.services import (
     create_contact_message,
     get_public_blog_posts,
@@ -82,6 +86,38 @@ class PublicBlogImageView(APIView):
         )
         image = get_object_or_404(images.only("data"), pk=image_id)
         return Response(bytes(image.data), headers={"X-Content-Type-Options": "nosniff"})
+
+
+@method_decorator(never_cache, name="dispatch")
+class BlogCommentAvatarView(APIView):
+    authentication_classes = []
+    permission_classes = [permissions.AllowAny]
+    renderer_classes = [WebPImageRenderer]
+
+    @extend_schema(
+        tags=["Website"], operation_id="website_blog_comment_avatar", auth=[],
+        responses={(200, "image/webp"): OpenApiTypes.BINARY, 404: OpenApiResponse(description="No public photo.")},
+    )
+    def get(self, request, comment_id):
+        """Return a thumbnail without exposing account IDs or the original upload."""
+        comments = BlogComment.objects.filter(
+            post__in=get_public_blog_posts(), is_visible=True,
+        ).select_related("author__profile").only("author__id", "author__profile__avatar")
+        avatar = get_object_or_404(comments, pk=comment_id).author_avatar
+        if not avatar:
+            raise Http404
+        try:
+            with avatar.open("rb") as source, Image.open(source) as image:
+                # Legacy profile photos can include EXIF data or predate WebP normalization.
+                if max(image.size) > 4096:
+                    raise Http404
+                photo = ImageOps.fit(ImageOps.exif_transpose(image), (96, 96))
+                photo.info.clear()
+                output = BytesIO()
+                photo.save(output, "WEBP", quality=85, method=0)
+        except (OSError, ValueError, Image.DecompressionBombError) as exc:
+            raise Http404 from exc
+        return Response(output.getvalue(), headers={"X-Content-Type-Options": "nosniff"})
 
 
 class ContactMessageSubmitView(generics.GenericAPIView):

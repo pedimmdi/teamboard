@@ -40,6 +40,7 @@ test("discussion reads bypass caching and writes target the authenticated articl
   await api.setArticleLike(slug, false, "token");
   await api.postComment(slug, "متن دیدگاه", "token", 12);
   await api.deleteComment(slug, "comment-id", "token");
+  await api.postComment(slug, "متن پاسخ", "token", 12, "parent-id");
   assert.equal(requests[0].token, undefined);
   assert.equal(requests[0].cache, "no-store");
   assert.equal(requests[1].cache, "no-store");
@@ -49,6 +50,8 @@ test("discussion reads bypass caching and writes target the authenticated articl
     ["GET", root + "/comments/?page=1"], ["GET", root + "/comments/?page=2"],
     ["PUT", root + "/like/"], ["DELETE", root + "/like/"],
     ["POST", root + "/comments/"], ["DELETE", root + "/comments/comment-id/"],
+    ["POST", root + "/comments/"],
   ]);
   assert.deepEqual(JSON.parse(requests[4].body), { content: "متن دیدگاه", expected_author: 12 });
+  assert.deepEqual(JSON.parse(requests[6].body), { content: "متن پاسخ", expected_author: 12, reply_to: "parent-id" });
 });

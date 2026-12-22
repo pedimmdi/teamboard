@@ -5,6 +5,8 @@ from django.conf import settings
 from django.db import models
 from django.db.models import Q
 
+from accounts.avatar_cleanup import is_avatar_key
+
 
 class ContactReply(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -196,6 +198,9 @@ class BlogComment(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     post = models.ForeignKey(BlogPost, on_delete=models.CASCADE, related_name="comments")
     author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    reply_to = models.ForeignKey(
+        "self", null=True, blank=True, on_delete=models.SET_NULL, related_name="replies",
+    )
     content = models.TextField(max_length=2000)
     is_visible = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -209,3 +214,24 @@ class BlogComment(models.Model):
 
     def __str__(self):
         return self.content[:80]
+
+    @property
+    def public_author_name(self):
+        # Never fall back to an account email on a public article.
+        profile = getattr(self.author, "profile", None)
+        return profile.full_name if profile else ""
+
+    @property
+    def author_avatar(self):
+        profile = getattr(self.author, "profile", None)
+        avatar = profile.avatar if profile else None
+        if avatar and is_avatar_key(avatar.name) and avatar.name.startswith(f"profile_images/{self.author_id}/"):
+            return avatar
+        return None
+
+    @property
+    def visible_parent(self):
+        parent = self.reply_to
+        if parent and parent.post_id == self.post_id and parent.is_visible:
+            return parent
+        return None

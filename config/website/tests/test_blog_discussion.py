@@ -1,15 +1,19 @@
 from datetime import timedelta
+from io import BytesIO
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.urls import reverse
 from django.utils import timezone
+from PIL import Image
 from rest_framework.test import APITestCase
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework_simplejwt.tokens import AccessToken
 
 from accounts.models import UserSession
+from accounts.tests.test_avatars import image_file
 from website.models import BlogComment, BlogLike, BlogPost
 
 
@@ -65,7 +69,11 @@ class BlogDiscussionTests(APITestCase):
             "content": "  مطلب خوبی بود\nممنون  ", "author": self.other.pk, "is_visible": False,
         }, format="json")
         self.assertEqual(response.status_code, 201)
-        self.assertEqual(set(response.data), {"id", "content", "author_name", "created_at", "is_own"})
+        self.assertEqual(set(response.data), {
+            "id", "content", "author_name", "author_avatar", "reply_to", "created_at", "is_own",
+        })
+        self.assertIsNone(response.data["author_avatar"])
+        self.assertIsNone(response.data["reply_to"])
         self.assertEqual(response.data["content"], "مطلب خوبی بود\nممنون")
         self.assertEqual(response.data["author_name"], "نیلوفر")
         self.assertTrue(response.data["is_own"])
@@ -82,6 +90,67 @@ class BlogDiscussionTests(APITestCase):
         self.assertEqual(self.client.delete(other_url).status_code, 404)
         self.assertEqual(self.client.delete(delete).status_code, 204)
         self.assertFalse(BlogComment.objects.exists())
+
+    def test_reply_preview_respects_moderation_and_deletion(self):
+        parent = self.post.comments.create(author=self.reader, content="Original\n" + "a" * 180)
+        payload = {"content": "Answer", "reply_to": str(parent.pk)}
+        self.assertEqual(self.client.post(self.comments, payload, format="json").status_code, 401)
+        self.client.force_authenticate(self.other)
+        result = self.client.post(self.comments, payload, format="json")
+        self.assertEqual(result.status_code, 201)
+        preview = result.data["reply_to"]
+        self.assertEqual(preview["id"], str(parent.pk))
+        self.assertEqual(preview["author_name"], "نیلوفر")
+        self.assertEqual(preview["content"], "Original " + "a" * 150 + "…")
+        with self.assertNumQueries(4):
+            page = self.client.get(self.comments)
+        self.assertEqual(page.data["results"][0]["reply_to"], preview)
+        self.assertNotContains(page, self.reader.email)
+        parent.is_visible = False
+        parent.save()
+        self.assertEqual(self.client.post(self.comments, payload, format="json").status_code, 400)
+        page = self.client.get(self.comments)
+        self.assertIsNone(page.data["results"][0]["reply_to"])
+        self.assertNotContains(page, "Original")
+        parent.delete()
+        self.assertIsNone(self.post.comments.get().reply_to_id)
+        self.assertEqual(self.client.post(self.comments, payload, format="json").status_code, 400)
+
+    def test_reply_cannot_reference_another_article(self):
+        other = BlogPost.objects.create(title="Other", slug="other", content="Other")
+        parent = other.comments.create(author=self.other, content="Private")
+        self.client.force_authenticate(self.reader)
+        payload = {"content": "Answer", "reply_to": str(parent.pk)}
+        result = self.client.post(self.comments, payload, format="json")
+        self.assertEqual(result.status_code, 400)
+        self.assertIn("reply_to", result.data)
+        self.assertFalse(self.post.comments.exists())
+        self.post.comments.create(author=self.reader, content="Imported", reply_to=parent)
+        self.assertNotContains(self.client.get(self.comments), "Private")
+
+    def test_avatar_is_only_served_for_visible_comments_on_public_posts(self):
+        with TemporaryDirectory() as media, self.settings(MEDIA_ROOT=media):
+            profile = self.reader.profile
+            profile.avatar = image_file()
+            profile.save(update_fields=["avatar"])
+            comment = self.post.comments.create(author=self.reader, content="Welcome")
+            page = self.client.get(self.comments)
+            photo = page.data["results"][0]["author_avatar"]
+            self.assertIn(str(comment.pk), photo)
+            self.assertNotContains(page, "profile_images")
+            response = self.client.get(photo, HTTP_ACCEPT="image/webp")
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response["Content-Type"], "image/webp")
+            self.assertIn("no-store", response["Cache-Control"])
+            with Image.open(BytesIO(response.content)) as thumb:
+                self.assertEqual(thumb.size, (96, 96))
+            comment.is_visible = False
+            comment.save()
+            self.assertEqual(self.client.get(photo).status_code, 404)
+            comment.is_visible = True
+            comment.save()
+            BlogPost.objects.filter(pk=self.post.pk).update(status=BlogPost.Status.DRAFT)
+            self.assertEqual(self.client.get(photo).status_code, 404)
 
     def test_invalid_content_and_oversized_bodies(self):
         self.client.force_authenticate(self.reader)

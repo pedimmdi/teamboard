@@ -6,6 +6,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.vary import vary_on_headers
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import permissions, status
+from rest_framework.exceptions import ValidationError
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
@@ -57,9 +58,13 @@ class BlogCommentsView(BlogDiscussionView):
     def get(self, request, slug):
         """Read visible comments and like totals, with optional viewer-specific flags."""
         post = self.get_post(slug)
-        comments = post.comments.filter(is_visible=True).select_related("author__profile").only(
+        comments = post.comments.filter(is_visible=True).select_related(
+            "author__profile", "reply_to__author__profile",
+        ).only(
             "id", "post_id", "content", "created_at", "author__id",
-            "author__profile__first_name", "author__profile__last_name",
+            "author__profile__first_name", "author__profile__last_name", "author__profile__avatar",
+            "reply_to__id", "reply_to__post_id", "reply_to__is_visible", "reply_to__content",
+            "reply_to__author__id", "reply_to__author__profile__first_name", "reply_to__author__profile__last_name",
         )
         paginator = PageNumberPagination()
         paginator.page_size = 10
@@ -82,7 +87,17 @@ class BlogCommentsView(BlogDiscussionView):
         # A refresh in another tab can change accounts while a draft is open.
         if serializer.validated_data.get("expected_author", request.user.pk) != request.user.pk:
             return Response({"detail": "The signed-in account has changed."}, status=status.HTTP_409_CONFLICT)
-        comment = post.comments.create(author=request.user, content=serializer.validated_data["content"])
+        parent = None
+        if parent_id := serializer.validated_data.get("reply_to"):
+            # Keep the target visible until the reply is committed, even during moderation.
+            parent = post.comments.select_for_update(of=("self",)).filter(
+                pk=parent_id, is_visible=True,
+            ).first()
+            if parent is None:
+                raise ValidationError({"reply_to": ["This comment is unavailable."]})
+        comment = post.comments.create(
+            author=request.user, content=serializer.validated_data["content"], reply_to=parent,
+        )
         data = BlogCommentSerializer(comment, context={"request": request}).data
         return Response(data, status=status.HTTP_201_CREATED)
 

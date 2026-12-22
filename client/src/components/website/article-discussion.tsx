@@ -3,17 +3,37 @@
 import { useEffect, useEffectEvent, useRef, useState, type FormEvent } from "react";
 import { ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { deleteComment, postComment, readDiscussion, setArticleLike, type Discussion } from "@/lib/blog";
+import { deleteComment, postComment, readDiscussion, setArticleLike, type CommentReference, type Discussion } from "@/lib/blog";
 import { articleAuthUrl } from "@/lib/blog-return";
+import { useLocale } from "@/lib/preferences";
 import { websitePath, type WebsiteLocale } from "@/lib/website";
 import { websiteCopy } from "@/lib/website-copy";
-import ArticleDate from "./article-date";
+import Avatar from "@/components/ui/Avatar";
 import { AuthEntry } from "./public-auth";
 import { WebsiteIcon } from "./website-icons";
 import styles from "./article-discussion.module.css";
 
 type Props = { slug: string; locale: WebsiteLocale };
 const maxLength = 2000;
+
+function ReplyPreview({ comment, onCancel, disabled }: {
+  comment: CommentReference;
+  onCancel?: () => void;
+  disabled?: boolean;
+}) {
+  const { t } = useLocale();
+  return (
+    <div className={styles.preview}>
+      <blockquote id={onCancel ? "reply-preview" : undefined}>
+        <strong>{t("In reply to", "در پاسخ به")} <bdi>{comment.author_name || t("Reader", "یکی از خوانندگان")}</bdi></strong>
+        <span dir="auto">{comment.content}</span>
+      </blockquote>
+      {onCancel && (
+        <button type="button" onClick={onCancel} disabled={disabled}>{t("Cancel reply", "لغو پاسخ")}</button>
+      )}
+    </div>
+  );
+}
 
 export default function ArticleDiscussion({ slug, locale }: Props) {
   const { isLoading, user, accessToken, sessionUnavailable, retrySession } = useAuth();
@@ -32,7 +52,7 @@ function DiscussionPanel({ slug, locale, token, authorId, retrySession }: Props 
   token: string | null;
   retrySession: (() => void) | null;
 }) {
-  const t = (en: string, fa: string) => locale === "fa" ? fa : en;
+  const { t, formatDate } = useLocale();
   const copy = websiteCopy[locale];
   const numbers = new Intl.NumberFormat(locale);
   const returnPath = websitePath(`/blog/${encodeURIComponent(slug)}#comments`, locale);
@@ -42,7 +62,9 @@ function DiscussionPanel({ slug, locale, token, authorId, retrySession }: Props 
   const [action, setAction] = useState<"like" | "post" | "delete" | null>(null);
   const [error, setError] = useState("");
   const [content, setContent] = useState("");
+  const [replyTo, setReplyTo] = useState<CommentReference | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
+  const editor = useRef<HTMLTextAreaElement>(null);
   const list = useRef<HTMLOListElement>(null);
   const busy = reading || action !== null;
 
@@ -73,6 +95,14 @@ function DiscussionPanel({ slug, locale, token, authorId, retrySession }: Props 
     load(page);
   }
 
+  function chooseReply(target: CommentReference | null) {
+    setReplyTo(target);
+    setConfirmId(null);
+    setError("");
+    editor.current?.focus({ preventScroll: true });
+    editor.current?.scrollIntoView({ block: "center" });
+  }
+
   async function save(kind: NonNullable<typeof action>, update: (auth: string) => Promise<void>) {
     if (!token || busy) return;
     setAction(kind);
@@ -82,6 +112,11 @@ function DiscussionPanel({ slug, locale, token, authorId, retrySession }: Props 
     } catch (reason) {
       if (reason instanceof ApiError && reason.status === 409) {
         setError(t("Your account changed. Copy your draft and reload the page", "حساب شما تغییر کرده است، متن دیدگاه را کپی کنید و صفحه را دوباره باز کنید"));
+        return;
+      }
+      if (kind === "post" && reason instanceof ApiError && reason.errors?.reply_to) {
+        setError(t("This comment is no longer available. Cancel your reply to post a separate comment",
+          "دیدگاه اصلی دیگر در دسترس نیست، برای ارسال دیدگاه جداگانه «لغو پاسخ» را بزنید"));
         return;
       }
       const failures = {
@@ -102,8 +137,9 @@ function DiscussionPanel({ slug, locale, token, authorId, retrySession }: Props 
     const text = content.trim();
     if (!text || !authorId) return;
     void save("post", async (auth) => {
-      await postComment(slug, text, auth, authorId);
+      await postComment(slug, text, auth, authorId, replyTo?.id);
       setContent("");
+      setReplyTo(null);
       load(1);
     });
   }
@@ -141,8 +177,8 @@ function DiscussionPanel({ slug, locale, token, authorId, retrySession }: Props 
         </div>
       ) : !token ? (
         <div className={styles.prompt}>
-          <p>{t("Sign in or create an account to like this article or leave a comment",
-            "برای پسندیدن مقاله یا نوشتن دیدگاه، وارد حساب خود شوید یا ثبت‌نام کنید")}</p>
+          <p>{t("Sign in or create an account to like, comment or reply",
+            "برای پسندیدن مقاله، نوشتن دیدگاه یا پاسخ به دیگران، وارد شوید یا ثبت‌نام کنید")}</p>
           <div className={styles.actions}>
             <AuthEntry locale={locale} className={styles.primary} href={articleAuthUrl("/login", returnPath)}>{copy.login}</AuthEntry>
             <AuthEntry locale={locale} href={articleAuthUrl("/register", returnPath)}>{t("Sign up", "ثبت‌نام")}</AuthEntry>
@@ -150,15 +186,19 @@ function DiscussionPanel({ slug, locale, token, authorId, retrySession }: Props 
         </div>
       ) : (
         <form className={styles.form} onSubmit={submit}>
-          <label htmlFor="article-comment">{t("Your comment", "دیدگاه شما")}</label>
-          <small id="comment-visibility">{t("Your comment and profile name will be public", "دیدگاهتان همراه با نام نمایه برای همه نمایش داده می‌شود")}</small>
-          <textarea id="article-comment" aria-describedby="comment-visibility" rows={4} maxLength={maxLength} dir="auto" required
-            placeholder={t("Share your thoughts about this article", "نظر یا تجربه‌تان را درباره این مقاله بنویسید")}
+          <label htmlFor="article-comment">{replyTo ? t("Your reply", "پاسخ شما") : t("Your comment", "دیدگاه شما")}</label>
+          <small id="comment-visibility">{t("Your comment, profile name and photo will be public",
+            "دیدگاه شما همراه با نام و عکس نمایه‌تان منتشر می‌شود")}</small>
+          {replyTo && <ReplyPreview comment={replyTo} disabled={action === "post"} onCancel={() => chooseReply(null)} />}
+          <textarea ref={editor} id="article-comment" rows={4} maxLength={maxLength} required
+            dir={content ? "auto" : locale === "fa" ? "rtl" : "ltr"}
+            aria-describedby={replyTo ? "reply-preview comment-visibility" : "comment-visibility"}
+            placeholder={replyTo ? t("Write a reply", "پاسختان را بنویسید") : t("Share your thoughts about this article", "نظر یا تجربه‌تان را درباره این مقاله بنویسید")}
             value={content} onChange={(event) => setContent(event.target.value)} readOnly={action === "post"} />
           <div className={styles.toolbar}>
             <span dir="ltr">{numbers.format(content.length)} / {numbers.format(maxLength)}</span>
             <button type="submit" className={styles.primary} disabled={busy || !content.trim()}>
-              {action === "post" ? t("Posting…", "در حال ارسال…") : t("Post comment", "ارسال دیدگاه")}
+              {action === "post" ? t("Posting…", "در حال ارسال…") : replyTo ? t("Post reply", "ارسال پاسخ") : t("Post comment", "ارسال دیدگاه")}
             </button>
           </div>
         </form>
@@ -175,27 +215,41 @@ function DiscussionPanel({ slug, locale, token, authorId, retrySession }: Props 
       {data && data.count > 0 && (
         <ol ref={list} className={styles.list} aria-busy={reading}>
           {data.results.map((comment) => (
-            <li key={comment.id}>
+            <li key={comment.id} className={styles.comment}>
+              <Avatar className={styles.avatar} size={42} src={comment.author_avatar}
+                fallback={Array.from(comment.author_name)[0]?.toUpperCase() || t("R", "خ")} />
               <div className={styles.byline}>
                 <strong><bdi>{comment.author_name || (comment.is_own ? t("You", "شما") : t("Reader", "یکی از خوانندگان"))}</bdi></strong>
-                <ArticleDate value={comment.created_at} language={locale} />
+                {comment.is_own && comment.author_name && <span className={styles.owner}>{t("You", "شما")}</span>}
+                <time dateTime={comment.created_at}>{formatDate(comment.created_at, { dateStyle: "medium", timeStyle: "short" })}</time>
               </div>
+              {comment.reply_to && <ReplyPreview comment={comment.reply_to} />}
               <p dir="auto">{comment.content}</p>
-              {token && comment.is_own && (
+              {token && (
                 <div className={styles.actions}>
-                  {confirmId === comment.id ? (
+                  {comment.is_own && confirmId === comment.id ? (
                     <>
                       <span>{t("Delete this comment?", "این دیدگاه حذف شود؟")}</span>
                       <button type="button" disabled={busy} onClick={() => setConfirmId(null)}>{t("Cancel", "انصراف")}</button>
                       <button type="button" className={styles.remove} disabled={busy} onClick={() => save("delete", async (auth) => {
                         await deleteComment(slug, comment.id, auth);
+                        if (replyTo?.id === comment.id) setReplyTo(null);
                         load(data.results.length === 1 ? Math.max(1, query.page - 1) : query.page);
                       })}>{t("Confirm deletion", "تأیید حذف")}</button>
                     </>
                   ) : (
-                    <button type="button" className={styles.remove} disabled={busy} onClick={() => setConfirmId(comment.id)}>
-                      {t("Delete comment", "حذف دیدگاه")}
-                    </button>
+                    <>
+                      <button type="button" className={styles.reply} aria-controls="article-comment"
+                        disabled={busy} onClick={() => chooseReply(comment)}>
+                        <WebsiteIcon name="chat" width="16" height="16" />
+                        {t("Reply", "پاسخ")}
+                      </button>
+                      {comment.is_own && (
+                        <button type="button" className={styles.remove} disabled={busy} onClick={() => setConfirmId(comment.id)}>
+                          {t("Delete comment", "حذف دیدگاه")}
+                        </button>
+                      )}
+                    </>
                   )}
                 </div>
               )}

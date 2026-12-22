@@ -149,24 +149,38 @@ class PublicBlogPostDetailSerializer(PublicBlogPostSerializer):
 
 class BlogCommentInputSerializer(serializers.Serializer):
     content = serializers.CharField(max_length=2000)
+    reply_to = serializers.UUIDField(required=False, allow_null=True)
     expected_author = serializers.IntegerField(
         required=False, min_value=1, help_text="Reject publication if the signed-in account has changed."
     )
 
 
+class BlogReplyPreviewSerializer(serializers.Serializer):
+    id = serializers.UUIDField(read_only=True)
+    author_name = serializers.CharField(source="public_author_name", read_only=True)
+    content = serializers.SerializerMethodField()
+
+    def get_content(self, obj) -> str:
+        text = " ".join(obj.content.split())
+        return text if len(text) <= 160 else text[:159].rstrip() + "…"
+
+
 class BlogCommentSerializer(serializers.ModelSerializer):
-    author_name = serializers.SerializerMethodField()
+    author_name = serializers.CharField(source="public_author_name", read_only=True)
+    author_avatar = serializers.SerializerMethodField(allow_null=True)
+    reply_to = BlogReplyPreviewSerializer(source="visible_parent", read_only=True, allow_null=True)
     is_own = serializers.SerializerMethodField()
 
     class Meta:
         model = BlogComment
-        fields = ("id", "content", "author_name", "created_at", "is_own")
+        fields = ("id", "content", "author_name", "author_avatar", "reply_to", "created_at", "is_own")
         read_only_fields = fields
 
-    def get_author_name(self, obj) -> str:
-        # A profile with no public name is intentionally anonymous. Never fall back to email.
-        profile = getattr(obj.author, "profile", None)
-        return profile.full_name if profile else ""
+    def get_author_avatar(self, obj) -> str | None:
+        if not obj.author_avatar:
+            return None
+        path = reverse("website_api_v1:blog_comment_avatar", args=[obj.id])
+        return self.context["request"].build_absolute_uri(path)
 
     def get_is_own(self, obj) -> bool:
         return self.context["request"].user.pk == obj.author_id
