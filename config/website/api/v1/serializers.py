@@ -1,6 +1,7 @@
+from django.urls import reverse
 from rest_framework import serializers
 
-from website.models import BlogPost
+from website.models import BlogComment, BlogPost
 
 
 class ContactMessageSubmitSerializer(serializers.Serializer):
@@ -78,6 +79,15 @@ class PublicBlogPostSerializer(serializers.ModelSerializer):
     has_persian_translation = serializers.BooleanField(source="translation_available", read_only=True)
     title = serializers.CharField(source="public_title", read_only=True)
     excerpt = serializers.CharField(source="public_excerpt", read_only=True)
+    cover_image = serializers.SerializerMethodField(allow_null=True)
+    cover_alt = serializers.CharField(source="public_cover_alt", read_only=True)
+    cover_width = serializers.IntegerField(read_only=True, allow_null=True)
+    cover_height = serializers.IntegerField(read_only=True, allow_null=True)
+
+    def get_cover_image(self, obj) -> str | None:
+        if obj["cover_id"]:
+            return reverse("website_api_v1:blog_image", args=[obj["cover_id"]])
+        return None
 
 
 class PublicBlogPostListSerializer(PublicBlogPostSerializer):
@@ -93,6 +103,10 @@ class PublicBlogPostListSerializer(PublicBlogPostSerializer):
             "title",
             "slug",
             "excerpt",
+            "cover_image",
+            "cover_alt",
+            "cover_width",
+            "cover_height",
             "published_at",
             "updated_at",
             "has_persian_translation",
@@ -107,6 +121,8 @@ class PublicBlogPostDetailSerializer(PublicBlogPostSerializer):
     """
 
     content = serializers.CharField(source="public_content", read_only=True)
+    seo_title = serializers.CharField(source="public_seo_title", read_only=True)
+    seo_description = serializers.CharField(source="public_seo_description", read_only=True)
 
     class Meta:
         model = BlogPost
@@ -117,12 +133,55 @@ class PublicBlogPostDetailSerializer(PublicBlogPostSerializer):
             "slug",
             "excerpt",
             "content",
+            "cover_image",
+            "cover_alt",
+            "cover_width",
+            "cover_height",
+            "seo_title",
+            "seo_description",
             "published_at",
             "updated_at",
             "has_persian_translation",
         )
 
         read_only_fields = fields
+
+
+class BlogCommentInputSerializer(serializers.Serializer):
+    content = serializers.CharField(max_length=2000)
+    expected_author = serializers.IntegerField(
+        required=False, min_value=1, help_text="Reject publication if the signed-in account has changed."
+    )
+
+
+class BlogCommentSerializer(serializers.ModelSerializer):
+    author_name = serializers.SerializerMethodField()
+    is_own = serializers.SerializerMethodField()
+
+    class Meta:
+        model = BlogComment
+        fields = ("id", "content", "author_name", "created_at", "is_own")
+        read_only_fields = fields
+
+    def get_author_name(self, obj) -> str:
+        # A profile with no public name is intentionally anonymous. Never fall back to email.
+        profile = getattr(obj.author, "profile", None)
+        return profile.full_name if profile else ""
+
+    def get_is_own(self, obj) -> bool:
+        return self.context["request"].user.pk == obj.author_id
+
+
+class BlogLikeSerializer(serializers.Serializer):
+    like_count = serializers.IntegerField(read_only=True)
+    liked = serializers.BooleanField(read_only=True)
+
+
+class BlogDiscussionSerializer(BlogLikeSerializer):
+    count = serializers.IntegerField(read_only=True)
+    next = serializers.URLField(allow_null=True, read_only=True)
+    previous = serializers.URLField(allow_null=True, read_only=True)
+    results = BlogCommentSerializer(many=True, read_only=True)
 
 
 class PublicBlogSitemapSerializer(serializers.ModelSerializer):

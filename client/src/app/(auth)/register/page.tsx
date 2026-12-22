@@ -11,6 +11,7 @@ import PasswordField from "@/components/auth/PasswordField";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import { ApiError, register } from "@/lib/api";
+import { articleAuthUrl, getArticleReturn } from "@/lib/blog-return";
 import {
   getInvitationAuthUrl,
   getSafeInvitationReturn,
@@ -31,7 +32,7 @@ export default function RegisterPage() {
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
-  const [success, setSuccess] = useState(false);
+  const [loginHref, setLoginHref] = useState<string | null>(null);
 
   const requirements = [
     { label: t("At least 8 characters", "حداقل ۸ کاراکتر"), met: password.length >= 8 },
@@ -47,6 +48,8 @@ export default function RegisterPage() {
 
   function getLoginPath() {
     const params = new URLSearchParams(window.location.search);
+    const article = getArticleReturn(params.get("next"));
+    if (article) return articleAuthUrl("/login", article);
     const returnPath =
       getSafeInvitationReturn(params.get("next")) ??
       readInvitationReturn();
@@ -75,7 +78,7 @@ export default function RegisterPage() {
 
     try {
       await register(email.trim(), password, passwordConfirm);
-      setSuccess(true);
+      setLoginHref(articleAuthUrl("/login", params.get("next")));
     } catch (err) {
       if (err instanceof ApiError) {
         const errors = err.errors ?? {};
@@ -116,7 +119,7 @@ export default function RegisterPage() {
     }
   }
 
-  if (success) return <AccountCodeFlow mode="verify" initialEmail={email.trim()} />;
+  if (loginHref) return <AccountCodeFlow mode="verify" initialEmail={email.trim()} loginHref={loginHref} />;
 
   return (
     <AuthShell variant="register">

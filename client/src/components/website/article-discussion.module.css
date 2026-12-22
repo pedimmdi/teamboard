@@ -1,0 +1,82 @@
+.discussion {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  scroll-margin-block-start: 24px;
+  padding-block: 16px 24px;
+  margin-block-end: 8px;
+  border-block-end: 1px solid var(--border);
+  font-size: .875rem;
+}
+
+.heading, .heading h2, .likes, .prompt, .actions, .toolbar, .byline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.heading, .toolbar, .prompt { justify-content: space-between; }
+.toolbar, .likes, .byline time { color: var(--muted); font-size: .8125rem; }
+.likes { gap: 6px; }
+.count {
+  padding: 3px 10px;
+  font-size: .875rem;
+  background: var(--primary-soft);
+  color: var(--primary);
+  border-radius: 999px;
+}
+
+.discussion :is(button, a) {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  min-width: 44px;
+  padding: 6px 12px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--primary);
+  font-size: .875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.discussion :is(button:enabled, a):hover { background: var(--primary-soft); }
+.discussion button:disabled { opacity: .58; cursor: default; }
+.discussion .primary { background: var(--primary); color: var(--primary-foreground); }
+.discussion :is(button.primary:enabled, a.primary):hover { background: var(--primary-hover); }
+.discussion .like { background: var(--surface); border-color: var(--border); border-radius: 999px; }
+.discussion .like[aria-pressed="true"] { background: var(--primary-soft); border-color: var(--primary); }
+.discussion .remove, .discussion .error { color: var(--danger); }
+.discussion .remove:enabled:hover { background: var(--danger-background); }
+
+.prompt, .form {
+  padding: clamp(12px, 3vw, 20px);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+}
+.prompt p { flex: 1 1 290px; }
+.form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.form label { font-weight: 600; }
+.form textarea {
+  width: 100%;
+  min-height: 112px;
+  resize: vertical;
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: var(--input-background);
+  border: 1px solid var(--border);
+  color: var(--foreground);
+  font-size: 1rem;
+  line-height: 1.65;
+}
+.form textarea::placeholder { color: var(--muted); }
+.list { list-style: none; scroll-margin-block-start: 16px; }
+.list li { padding-block: 12px; }
+.list li + li { border-block-start: 1px solid var(--border); }
+.list .actions { justify-content: flex-end; gap: 4px; }
+.discussion .list p { text-align: match-parent; white-space: pre-wrap; color: var(--foreground); margin-block-start: 6px; }

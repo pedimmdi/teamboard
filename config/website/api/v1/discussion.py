@@ -1,0 +1,117 @@
+from django.db import transaction
+from django.db.models import Count, Q
+from django.shortcuts import get_object_or_404
+from django.utils.decorators import method_decorator
+from django.views.decorators.cache import never_cache
+from django.views.decorators.vary import vary_on_headers
+from drf_spectacular.utils import OpenApiParameter, extend_schema
+from rest_framework import permissions, status
+from rest_framework.pagination import PageNumberPagination
+from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
+from rest_framework.views import APIView
+
+from website.models import BlogComment
+from website.security import LimitedCommentJSONParser
+from website.services import get_public_blog_posts
+
+from .serializers import (
+    BlogCommentInputSerializer,
+    BlogCommentSerializer,
+    BlogDiscussionSerializer,
+    BlogLikeSerializer,
+)
+
+
+def like_summary(post, user):
+    counts = post.likes.aggregate(total=Count("pk"), mine=Count("pk", filter=Q(user_id=user.pk)))
+    return {"like_count": counts["total"], "liked": bool(counts["mine"])}
+
+
+@method_decorator([never_cache, vary_on_headers("Authorization")], name="dispatch")
+class BlogDiscussionView(APIView):
+    permission_classes = [permissions.IsAuthenticatedOrReadOnly]
+    parser_classes = [LimitedCommentJSONParser]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "blog_comment"
+
+    def get_throttles(self):
+        if self.request.method in permissions.SAFE_METHODS:
+            return []
+        return super().get_throttles()
+
+    def get_post(self, slug):
+        posts = get_public_blog_posts().only("id")
+        # Serialize writes for this article, including concurrent publication changes.
+        if self.request.method not in permissions.SAFE_METHODS:
+            posts = posts.select_for_update()
+        return get_object_or_404(posts, slug=slug)
+
+
+class BlogCommentsView(BlogDiscussionView):
+    @extend_schema(
+        tags=["Website"], operation_id="website_blog_comments",
+        parameters=[OpenApiParameter("page", int, description="Page number, 10 comments per page.")],
+        responses=BlogDiscussionSerializer,
+    )
+    def get(self, request, slug):
+        """Read visible comments and like totals, with optional viewer-specific flags."""
+        post = self.get_post(slug)
+        comments = post.comments.filter(is_visible=True).select_related("author__profile").only(
+            "id", "post_id", "content", "created_at", "author__id",
+            "author__profile__first_name", "author__profile__last_name",
+        )
+        paginator = PageNumberPagination()
+        paginator.page_size = 10
+        page = paginator.paginate_queryset(comments, request)
+        data = BlogCommentSerializer(page, many=True, context={"request": request}).data
+        response = paginator.get_paginated_response(data)
+        response.data.update(like_summary(post, request.user))
+        return response
+
+    @extend_schema(
+        tags=["Website"], operation_id="website_blog_comment_create",
+        request=BlogCommentInputSerializer, responses={201: BlogCommentSerializer},
+    )
+    @transaction.atomic
+    def post(self, request, slug):
+        """Publish a plain-text comment as the signed-in user."""
+        serializer = BlogCommentInputSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        post = self.get_post(slug)
+        # A refresh in another tab can change accounts while a draft is open.
+        if serializer.validated_data.get("expected_author", request.user.pk) != request.user.pk:
+            return Response({"detail": "The signed-in account has changed."}, status=status.HTTP_409_CONFLICT)
+        comment = post.comments.create(author=request.user, content=serializer.validated_data["content"])
+        data = BlogCommentSerializer(comment, context={"request": request}).data
+        return Response(data, status=status.HTTP_201_CREATED)
+
+
+class BlogCommentDeleteView(BlogDiscussionView):
+    @extend_schema(tags=["Website"], operation_id="website_blog_comment_delete", responses={204: None})
+    @transaction.atomic
+    def delete(self, request, slug, comment_id):
+        """Remove one of your comments on this article."""
+        post = self.get_post(slug)
+        get_object_or_404(BlogComment, post=post, author=request.user, pk=comment_id).delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class BlogLikeView(BlogDiscussionView):
+    throttle_scope = "blog_like"
+
+    @extend_schema(tags=["Website"], operation_id="website_blog_like", request=None, responses=BlogLikeSerializer)
+    @transaction.atomic
+    def put(self, request, slug):
+        """Like a published article once per account."""
+        post = self.get_post(slug)
+        post.likes.get_or_create(user=request.user)
+        return Response(like_summary(post, request.user))
+
+    @extend_schema(tags=["Website"], operation_id="website_blog_unlike", responses=BlogLikeSerializer)
+    @transaction.atomic
+    def delete(self, request, slug):
+        """Remove your like from a published article."""
+        post = self.get_post(slug)
+        post.likes.filter(user=request.user).delete()
+        return Response(like_summary(post, request.user))

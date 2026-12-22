@@ -3,12 +3,13 @@
 import { useLocale } from "@/lib/preferences";
 import { localizeAccountMessage } from "@/lib/account-message";
 import { getAiConsentReturn } from "@/lib/ai-consent";
+import { articleAuthUrl, getArticleReturn } from "@/lib/blog-return";
 import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import AuthShell from "@/components/auth/AuthShell";
-import GoogleSignIn, { readGoogleAiReturn } from "@/components/auth/GoogleSignIn";
+import GoogleSignIn, { readGoogleReturn } from "@/components/auth/GoogleSignIn";
 import PasswordField from "@/components/auth/PasswordField";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
@@ -37,12 +38,13 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (!isLoading && isAuthenticated) {
-      const ai = getAiConsentReturn(window.location.hash) ?? readGoogleAiReturn();
-      if (ai) {
-        window.location.replace(ai);
+      const redirect = getAiConsentReturn(window.location.hash) ?? readGoogleReturn();
+      if (redirect) {
+        window.location.replace(redirect);
         return;
       }
-      const next = getSafeInvitationReturn(new URLSearchParams(window.location.search).get("next")) ?? readInvitationReturn();
+      const value = new URLSearchParams(window.location.search).get("next");
+      const next = getArticleReturn(value) ?? getSafeInvitationReturn(value) ?? readInvitationReturn();
       router.replace(next ?? "/dashboard");
     }
   }, [isLoading, isAuthenticated, router]);
@@ -63,6 +65,11 @@ export default function LoginPage() {
       }
       setTokens(data.access, user);
       const params = new URLSearchParams(window.location.search);
+      const article = getArticleReturn(params.get("next"));
+      if (article) {
+        router.replace(article);
+        return;
+      }
       const returnPath =
         getSafeInvitationReturn(params.get("next")) ??
         readInvitationReturn();
@@ -87,6 +94,8 @@ export default function LoginPage() {
 
   function getRegisterPath() {
     const params = new URLSearchParams(window.location.search);
+    const article = getArticleReturn(params.get("next"));
+    if (article) return articleAuthUrl("/register", article);
     const returnPath =
       getSafeInvitationReturn(params.get("next")) ??
       readInvitationReturn();

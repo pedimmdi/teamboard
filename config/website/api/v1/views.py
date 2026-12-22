@@ -1,5 +1,10 @@
 
 from django.conf import settings
+from django.db.models import Q
+from django.shortcuts import get_object_or_404
+from django.utils.decorators import method_decorator
+from django.views.decorators.cache import never_cache
+from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import (
     OpenApiParameter,
     OpenApiResponse,
@@ -12,10 +17,14 @@ from rest_framework import (
     permissions,
     status,
 )
+from rest_framework.renderers import JSONRenderer
 from rest_framework.response import Response
+from rest_framework.views import APIView
 
+from website.models import BlogImage
 from website.services import (
     create_contact_message,
+    get_public_blog_posts,
     get_public_blog_projection,
     get_public_sitemap_projection,
 )
@@ -39,6 +48,40 @@ BLOG_LANGUAGE = OpenApiParameter(
     "lang", str, enum=["en", "fa"], default="en",
     description="Language of the article content.",
 )
+
+
+class WebPImageRenderer(JSONRenderer):
+    media_type = "image/webp"
+    format = "webp"
+    render_style = "binary"
+
+    def render(self, data, accepted_media_type=None, renderer_context=None):
+        if isinstance(data, bytes):
+            return data
+        # Errors and OPTIONS retain the normal API response format.
+        renderer_context["response"]["Content-Type"] = "application/json"
+        return super().render(data, accepted_media_type, renderer_context)
+
+
+@method_decorator(never_cache, name="dispatch")
+class PublicBlogImageView(APIView):
+    authentication_classes = []
+    permission_classes = [permissions.AllowAny]
+    renderer_classes = [WebPImageRenderer]
+
+    @extend_schema(
+        tags=["Website"], operation_id="website_blog_image", auth=[],
+        responses={(200, "image/webp"): OpenApiTypes.BINARY, 404: OpenApiResponse(description="Image not published.")},
+    )
+    def get(self, request, image_id):
+        """Read a cover or illustration used by a publicly available article."""
+        images = BlogImage.objects.filter(post__in=get_public_blog_posts()).filter(
+            Q(is_cover=True)
+            | Q(post__content__contains=request.path)
+            | (~Q(post__title_fa="") & Q(post__content_fa__contains=request.path))
+        )
+        image = get_object_or_404(images.only("data"), pk=image_id)
+        return Response(bytes(image.data), headers={"X-Content-Type-Options": "nosniff"})
 
 
 class ContactMessageSubmitView(generics.GenericAPIView):

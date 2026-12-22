@@ -6,6 +6,7 @@ import { useLocale } from "@/lib/preferences";
 import { googleSignInUrl } from "@/lib/api";
 import { saveInvitationReturn } from "@/lib/invitation-return";
 import { getAiConsentReturn } from "@/lib/ai-consent";
+import { getArticleReturn } from "@/lib/blog-return";
 import styles from "./account-code.module.css";
 
 const GoogleContext = createContext(false);
@@ -15,12 +16,12 @@ export function GoogleAvailability({ enabled, children }: { enabled: boolean; ch
   return <GoogleContext.Provider value={enabled}>{children}</GoogleContext.Provider>;
 }
 
-export function readGoogleAiReturn() {
+export function readGoogleReturn() {
   try {
     if (new URLSearchParams(location.search).get("google") !== "success") return null;
-    const hash = sessionStorage.getItem(RETURN_KEY);
+    const saved = sessionStorage.getItem(RETURN_KEY);
     sessionStorage.removeItem(RETURN_KEY);
-    return getAiConsentReturn(hash ?? "");
+    return getAiConsentReturn(saved ?? "") ?? getArticleReturn(saved);
   } catch { return null; }
 }
 
@@ -35,8 +36,10 @@ function GoogleSignInAction() {
       ? t("This email is already registered or unverified. Sign in with your password or register by email", "این ایمیل قبلاً ثبت شده یا هنوز تأیید نشده است، با گذرواژه وارد شوید یا با ایمیل ثبت‌نام کنید")
       : t("Please try signing in with Google again", "ورود با گوگل انجام نشد، دوباره تلاش کنید")}</p>}
     <a href={googleSignInUrl} onClick={() => {
-      saveInvitationReturn(new URLSearchParams(location.search).get("next"));
-      try { sessionStorage.setItem(RETURN_KEY, getAiConsentReturn(location.hash) ? location.hash : ""); } catch {}
+      const next = new URLSearchParams(location.search).get("next");
+      saveInvitationReturn(next);
+      const destination = getAiConsentReturn(location.hash) ? location.hash : getArticleReturn(next);
+      try { sessionStorage.setItem(RETURN_KEY, destination ?? ""); } catch {}
     }}>
       <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
         <path fill="#4285f4" d="M23 12.2c0-.8-.1-1.6-.2-2.2H12v4.3h6.2a5.4 5.4 0 0 1-2.4 3.6l3.7 2.8c2.2-2 3.5-4.9 3.5-8.5" />

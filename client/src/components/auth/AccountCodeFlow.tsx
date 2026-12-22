@@ -15,7 +15,9 @@ import CodeField from "./CodeField";
 import styles from "./account-code.module.css";
 import form from "./auth-form.module.css";
 
-export default function AccountCodeFlow({ mode, initialEmail = "" }: { mode: "verify" | "reset"; initialEmail?: string }) {
+export default function AccountCodeFlow({ mode, initialEmail = "", loginHref = "/login" }: {
+  mode: "verify" | "reset"; initialEmail?: string; loginHref?: string;
+}) {
   const { t, locale, formatNumber } = useLocale();
   const verify = mode === "verify";
   const [email, setEmail] = useState(initialEmail);
@@ -63,9 +65,12 @@ export default function AccountCodeFlow({ mode, initialEmail = "" }: { mode: "ve
   if (stage === "done") return <AuthShell variant="recovery"><VerificationStatus tone="success"
     title={verify ? t("Email verified", "ایمیل تأیید شد") : t("Password updated", "گذرواژه تغییر کرد")}
     description={t("You can now sign in to TeamBoard", "حالا می‌توانید وارد تیم بورد شوید")}>
-    <Link className={form.submit} href="/login">{t("Sign in", "ورود")}</Link></VerificationStatus></AuthShell>;
+    <Link className={form.submit} href={loginHref}>{t("Sign in", "ورود")}</Link></VerificationStatus></AuthShell>;
 
-  return <AuthShell variant={stage === "code" ? "review" : "recovery"}>
+  const variant = verify
+    ? (stage === "code" ? "verify" : "resend")
+    : (stage === "code" ? "reset-code" : "recovery");
+  return <AuthShell variant={variant}>
     <header className={form.header}>
       <span className={form.headerIcon}><WebsiteIcon name={verify ? "inbox" : "lock"} width="23" height="23" /></span>
       <h1>{verify ? t("Verify your email", "ایمیلتان را تأیید کنید") : t("Reset your password", "بازیابی گذرواژه")}</h1>
@@ -91,7 +96,7 @@ export default function AccountCodeFlow({ mode, initialEmail = "" }: { mode: "ve
         {stage === "email" ? t("Send code", "ارسال کد") : verify ? t("Verify and continue", "تأیید و ادامه") : t("Reset password", "بازنشانی گذرواژه")}
       </Button>
       <div className={styles.actions}>
-        <Link className={styles.backLink} href="/login"><WebsiteIcon name="arrow" width="16" height="16" />{t("Back to sign in", "بازگشت به صفحه ورود")}</Link>
+        <Link className={styles.backLink} href={loginHref}><WebsiteIcon name="arrow" width="16" height="16" />{t("Back to sign in", "بازگشت به صفحه ورود")}</Link>
         {stage === "code" && <Button className={styles.textButton} type="button" disabled={busy || remaining > 0} onClick={() => void submit(send)}>
           {remaining ? `${t("Resend in", "ارسال مجدد تا")} ${formatNumber(remaining)} ${t("s", "ثانیه")}` : t("Resend code", "ارسال مجدد کد")}
         </Button>}

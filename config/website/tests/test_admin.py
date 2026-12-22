@@ -251,7 +251,7 @@ class WebsiteAdminTests(TestCase):
         self.client.force_login(self.superuser)
         url = reverse("admin:website_blogpost_change", args=[self.draft.pk])
         form_response = self.client.get(url)
-        self.assertContains(form_response, 'dir="rtl" lang="fa"', count=3)
+        self.assertContains(form_response, 'dir="rtl" lang="fa"', count=6)
 
         publication = timezone.localtime() - timedelta(minutes=10)
         fields = {

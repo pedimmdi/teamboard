@@ -59,12 +59,13 @@ export function AuthHeader() {
 
 type AuthShellProps = {
   children: ReactNode;
-  variant?: "login" | "register" | "reset" | "recovery" | "compact" | "review";
+  variant?: "login" | "register" | "reset" | "recovery" | "compact" | "review"
+    | "verify" | "resend" | "reset-code" | "deletion";
 };
 
 export default function AuthShell({ children, variant = "login" }: AuthShellProps) {
   const { locale, t } = useLocale();
-  const centered = variant === "compact" || variant === "review";
+  const centered = variant === "compact";
   return (
     <main className={styles.layout} data-variant={variant}>
       {!centered && (

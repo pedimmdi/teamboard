@@ -1,6 +1,7 @@
 
 import uuid
 
+from django.conf import settings
 from django.db import models
 from django.db.models import Q
 
@@ -108,6 +109,12 @@ class BlogPost(models.Model):
     title_fa = models.CharField(max_length=200, blank=True)
     excerpt_fa = models.CharField(max_length=400, blank=True)
     content_fa = models.TextField(max_length=50000, blank=True)
+    cover_alt = models.CharField(max_length=250, blank=True)
+    cover_alt_fa = models.CharField(max_length=250, blank=True)
+    seo_title = models.CharField(max_length=100, blank=True)
+    seo_title_fa = models.CharField(max_length=100, blank=True)
+    seo_description = models.CharField(max_length=250, blank=True)
+    seo_description_fa = models.CharField(max_length=250, blank=True)
 
     status = models.CharField(
         max_length=12,
@@ -155,3 +162,50 @@ class BlogPost(models.Model):
 
     def __str__(self):
         return self.title
+
+
+class BlogImage(models.Model):
+    """Re-encoded editorial images, fetched separately from article text."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    post = models.ForeignKey(BlogPost, null=True, on_delete=models.CASCADE, related_name="images")
+    uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL)
+    created_at = models.DateTimeField(auto_now_add=True)
+    is_cover = models.BooleanField(default=False)
+    width = models.PositiveIntegerField()
+    height = models.PositiveIntegerField()
+    data = models.BinaryField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=("post",), condition=Q(is_cover=True), name="website_one_blog_cover"),
+        ]
+
+
+class BlogLike(models.Model):
+    post = models.ForeignKey(BlogPost, on_delete=models.CASCADE, related_name="likes")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=("post", "user"), name="website_one_like_per_user"),
+        ]
+
+
+class BlogComment(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    post = models.ForeignKey(BlogPost, on_delete=models.CASCADE, related_name="comments")
+    author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    content = models.TextField(max_length=2000)
+    is_visible = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        indexes = [
+            models.Index(fields=["post", "-created_at", "-id"], condition=Q(is_visible=True),
+                         name="website_blog_comments_idx"),
+        ]
+
+    def __str__(self):
+        return self.content[:80]

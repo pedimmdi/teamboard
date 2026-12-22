@@ -236,6 +236,8 @@ REST_FRAMEWORK = {
         "chat_message_create": "60/min",
         "chat_direct_create": "30/min",
         "website_contact": "5/hour",
+        "blog_comment": "20/min",
+        "blog_like": "60/min",
     },
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
 }

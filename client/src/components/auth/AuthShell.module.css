@@ -142,10 +142,10 @@
   min-inline-size: 0;
   display: grid;
   place-items: center;
-  padding: 62px 20px 34px 34px;
+  padding-block: 62px 34px;
+  padding-inline: 44px 34px;
 }
 
-.formPanel:dir(ltr) { padding-inline: 20px 34px; }
 .navigation {
   display: flex;
   align-items: center;
@@ -215,6 +215,7 @@
 
 .layout[data-variant="compact"] { display: block; padding: 0; }
 .layout[data-variant="compact"] .formPanel { padding: 0; display: block; }
+.layout[data-variant="compact"] .navigation { inline-size: 100%; }
 .layout[data-variant="compact"] .card { margin: max(24px, 50dvh - 292px) auto 24px; }
 
 @media (min-width: 901px) {
@@ -240,7 +241,7 @@
 @media (max-width: 900px) {
   .layout { display: block; padding: 0; }
   .brandPanel { display: none; }
-  .navigation { min-height: 64px; }
+  .navigation { min-height: 64px; inline-size: 100%; }
   .layout .formPanel { padding: 0; display: block; }
   .layout .card, .layout[data-variant="compact"] .card {
     inline-size: min(100% - 32px, 500px);
@@ -249,8 +250,11 @@
   }
 
   .layout[data-variant="register"] .card { margin-block-start: 24px; }
-  .layout[data-variant="login"] .card { margin-block-start: 48px; }
+  .layout:is([data-variant="login"], [data-variant="reset-code"]) .card { margin-block-start: 48px; }
   .layout[data-variant="recovery"] .card { margin-block-start: clamp(24px, 50dvh - 319px, 118px); }
+  .layout[data-variant="verify"] .card { margin-block-start: clamp(24px, 50dvh - 294px, 143px); }
+  .layout[data-variant="resend"] .card { margin-block-start: clamp(24px, 50dvh - 244px, 193px); }
+  .layout[data-variant="deletion"] .card { margin-block-start: clamp(24px, 50dvh - 308px, 129px); }
   .layout[data-variant="reset"] .card { margin-block-start: clamp(24px, 50dvh - 361px, 76px); }
   .layout[data-variant="review"] .card { margin-block-start: clamp(24px, 50dvh - 366px, 71px); }
   .layout[data-variant="compact"] .card { margin-block-start: clamp(24px, 50dvh - 278px, 159px); }
