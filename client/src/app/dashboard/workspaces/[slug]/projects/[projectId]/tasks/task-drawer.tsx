@@ -6,6 +6,7 @@ import {
   ApiError,
   getTask,
   updateTask,
+  type BoardList,
   type ProjectMember,
   type Task,
 } from "@/lib/api";
@@ -31,6 +32,7 @@ export default function TaskDrawer({
   slug,
   projectId,
   taskId,
+  lists,
   canDelete,
   members,
   membersLoading,
@@ -46,6 +48,7 @@ export default function TaskDrawer({
   slug: string;
   projectId: string;
   taskId: string;
+  lists: BoardList[];
   canDelete: boolean;
   members: ProjectMember[];
   membersLoading: boolean;
@@ -160,6 +163,7 @@ export default function TaskDrawer({
               <div className={styles.detailPane} hidden={!wide && section !== "details"} inert={reminderBusy || commentBusy}>
                 <h3>{ui("Details")}</h3>
                 <TaskForm
+                  lists={lists}
                   key={task.updated_at}
                   initial={taskInput(task)}
                   editing

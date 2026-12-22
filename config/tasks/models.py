@@ -30,6 +30,12 @@ class Task(models.Model):
         related_name="tasks",
     )
 
+    # The database FK also includes project and status (migration 0010).
+    board_list = models.ForeignKey(
+        "BoardList", on_delete=models.RESTRICT, related_name="tasks",
+        db_constraint=False, db_index=False,
+    )
+
     title = models.CharField(max_length=200)
 
     description = models.TextField(
@@ -115,6 +121,7 @@ class Task(models.Model):
         ]
 
         indexes = [
+            models.Index(fields=["board_list", "position"], name="task_board_position_idx"),
             models.Index(fields=["project", "created_at"], name="task_project_created_idx"),
             models.Index(
                 fields=["project", "status"],
@@ -136,6 +143,30 @@ class Task(models.Model):
 
     def __str__(self):
         return self.title
+
+
+class BoardList(models.Model):
+    """A project-specific column. Its workflow status drives reports and completion."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    project = models.ForeignKey("projects.Project", on_delete=models.CASCADE, related_name="board_lists")
+    name = models.CharField(max_length=100)
+    status = models.CharField(max_length=20, choices=Task.Status.choices, default=Task.Status.TODO)
+    position = models.PositiveIntegerField(editable=False)
+    is_default = models.BooleanField(default=False, editable=False)
+
+    class Meta:
+        ordering = ["position", "id"]
+        constraints = [
+            models.UniqueConstraint(fields=["id", "project", "status"], name="board_list_scope"),
+            models.UniqueConstraint(fields=["project", "position"], name="board_list_project_position"),
+            models.CheckConstraint(condition=Q(status__in=Task.Status.values), name="board_list_valid_status"),
+            models.CheckConstraint(condition=~Q(name=""), name="board_list_name_required"),
+        ]
+
+    def __str__(self):
+        return self.name
+
 
 class TaskStatusHistory(models.Model):
     """Snapshots survive task deletion.

@@ -3,13 +3,14 @@
 import { useWorkspaceLocale } from "@/lib/workspace-locale";
 import AccountDateInput from "@/components/ui/AccountDateInput";
 import { useId, useState, type FormEvent, type ReactNode } from "react";
-import { ApiError, type ProjectMember, type TaskInput } from "@/lib/api";
+import { ApiError, type BoardList, type ProjectMember, type TaskInput } from "@/lib/api";
 import AssigneePicker from "./assignee-picker";
-import { taskPriorities, taskStatuses, overdueDays } from "./task-utils";
+import { boardListName, taskPriorities, overdueDays } from "./task-utils";
 import styles from "./tasks.module.css";
 
 export default function TaskForm({
   initial,
+  lists,
   members,
   membersLoading,
   membersError,
@@ -22,6 +23,7 @@ export default function TaskForm({
   deleteAction,
 }: {
   initial: TaskInput;
+  lists: BoardList[];
   members: ProjectMember[];
   membersLoading: boolean;
   membersError: string;
@@ -134,21 +136,26 @@ export default function TaskForm({
       {!editing && description}
       <div className={styles.formGrid}>
         <div className={styles.field}>
-          <label htmlFor={`${id}-status`}>{ui("Status")}</label>
+          <label htmlFor={`${id}-list`}>{ui("Board list")}</label>
           <select
-            id={`${id}-status`}
-            value={input.status}
+            id={`${id}-list`}
+            value={input.board_list}
             disabled={busy}
-            onChange={(event) =>
-              update("status", event.target.value as TaskInput["status"])
-            }
+            required
+            onChange={(event) => {
+              const list = lists.find((item) => item.id === event.target.value);
+              if (!list) return;
+              update("board_list", list.id);
+              update("status", list.status);
+            }}
           >
-            {taskStatuses.map((status) => (
-              <option key={status.value} value={status.value}>
-                {ui(status.label)}
+            {lists.map((list) => (
+              <option key={list.id} value={list.id}>
+                {boardListName(list, ui)}
               </option>
             ))}
           </select>
+          {fieldError("board_list")}
           {fieldError("status")}
         </div>
         <div className={styles.field}>

@@ -53,6 +53,37 @@ function client(
   return { api, calls };
 }
 
+test("lists use project-scoped paths and renames preserve workflow status", async () => {
+  const { api, calls } = client();
+  const list = { name: "تحویل به مشتری", status: "done" };
+  await api.getBoardLists("access", "team", "project/2");
+  await api.createBoardList("access", "team", "project/2", list);
+  await api.renameBoardList("access", "team", "project/2", "list/1", "Delivered");
+  await api.deleteBoardList("access", "team", "project/2", "list/1");
+  const base = "/api/v1/workspaces/team/projects/project%2F2/tasks/lists/";
+  const item = base + "list%2F1/";
+  assert.deepEqual(calls.map(({ url }) => new URL(url).pathname), [base, base, item, item]);
+  assert.deepEqual(calls.slice(1).map(({ method }) => method), ["POST", "PATCH", "DELETE"]);
+  assert.deepEqual(JSON.parse(calls[1].body), list);
+  assert.deepEqual(JSON.parse(calls[2].body), { name: "Delivered" });
+});
+
+test("task filtering and moves identify a specific list even when statuses match", async () => {
+  const { api, calls } = client();
+  const list = { board_list: "review-2" };
+  await api.getTasks("access", "team", "project", list);
+  await api.moveTask("access", "team", "project", "task", list, { before_task: "next" });
+  assert.equal(new URL(calls[0].url).searchParams.get("board_list"), "review-2");
+  assert.deepEqual(JSON.parse(calls[1].body), { ...list, before_task: "next" });
+});
+
+test("only default list names follow the interface language", () => {
+  const list = { name: "Done", status: "done", is_default: true };
+  const ui = (label) => label === "Done" ? "انجام‌شده" : label;
+  assert.equal(utils.boardListName(list, ui), "انجام‌شده");
+  assert.equal(utils.boardListName({ ...list, is_default: false }, ui), "Done");
+});
+
 test("task filtering sends encoded project scope, multiple statuses, assignee, dates, and pagination", async () => {
   const { api, calls } = client();
   await api.getTasks("access", "team / 1", "project/2", {

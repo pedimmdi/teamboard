@@ -5,12 +5,12 @@ export async function moveTaskToPosition(
   slug: string,
   projectId: string,
   taskId: string,
-  status: TaskStatus,
+  destination: TaskStatus | { board_list: string },
   beforeId: string | null = null,
   first = false,
 ) {
   const target = beforeId
     ? { before_task: beforeId }
     : { placement: first ? ("first" as const) : ("last" as const) };
-  return moveTask(token, slug, projectId, taskId, status, target);
+  return moveTask(token, slug, projectId, taskId, destination, target);
 }

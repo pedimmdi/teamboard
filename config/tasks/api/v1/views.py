@@ -22,6 +22,10 @@ from tasks.access import (
     get_task_or_404,
 )
 from tasks.services import (
+    TASK_MANAGER_ROLES,
+    create_board_list,
+    rename_board_list,
+    delete_board_list,
     create_task,
     update_task,
     delete_task,
@@ -30,6 +34,9 @@ from tasks.services import (
 from tasks.models import Task
 from tasks.queries import filter_tasks
 from .serializers import (
+    BoardListSerializer,
+    BoardListCreateSerializer,
+    BoardListRenameSerializer,
     TaskSerializer,
     TaskCreateSerializer,
     TaskUpdateSerializer,
@@ -38,12 +45,83 @@ from .serializers import (
 from .pagination import TaskPageNumberPagination
 
 
+class BoardListBaseView(generics.GenericAPIView):
+    permission_classes = [permissions.IsAuthenticated]
+    serializer_class = BoardListSerializer
+    pagination_class = None
+
+    def get_project(self):
+        access = get_task_project_access_or_404(
+            workspace_slug=self.kwargs["slug"],
+            project_id=self.kwargs["project_id"],
+            user=self.request.user,
+            roles=None if self.request.method in permissions.SAFE_METHODS else TASK_MANAGER_ROLES,
+        )
+        return access.project
+
+
+@extend_schema_view(
+    get=extend_schema(
+        tags=["Tasks"], summary="List project board columns", operation_id="board_lists_list",
+        responses={200: BoardListSerializer(many=True)},
+    ),
+    post=extend_schema(
+        tags=["Tasks"], summary="Add a board list", operation_id="board_lists_create",
+        request=BoardListCreateSerializer, responses={201: BoardListSerializer},
+    ),
+)
+class BoardListCreateView(BoardListBaseView):
+    throttle_scope = "task_create"
+
+    def get_throttles(self):
+        return [ScopedRateThrottle()] if self.request.method == "POST" else []
+
+    def get(self, request, *args, **kwargs):
+        return Response(BoardListSerializer(self.get_project().board_lists.all(), many=True).data)
+
+    def post(self, request, *args, **kwargs):
+        project = self.get_project()
+        serializer = BoardListCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        column = create_board_list(project=project, actor=request.user, **serializer.validated_data)
+        return Response(BoardListSerializer(column).data, status=status.HTTP_201_CREATED)
+
+
+@extend_schema_view(
+    patch=extend_schema(
+        tags=["Tasks"], summary="Rename a board list", operation_id="board_lists_rename",
+        request=BoardListRenameSerializer, responses={200: BoardListSerializer},
+    ),
+    delete=extend_schema(
+        tags=["Tasks"], summary="Delete an empty board list", operation_id="board_lists_delete",
+        responses={204: None},
+    ),
+)
+class BoardListDetailView(BoardListBaseView):
+    def patch(self, request, *args, **kwargs):
+        project = self.get_project()
+        serializer = BoardListRenameSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        column = rename_board_list(
+            project=project, actor=request.user, list_id=kwargs["list_id"], **serializer.validated_data,
+        )
+        return Response(BoardListSerializer(column).data)
+
+    def delete(self, request, *args, **kwargs):
+        delete_board_list(project=self.get_project(), actor=request.user, list_id=kwargs["list_id"])
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
 @extend_schema_view(
     get=extend_schema(
         tags=["Tasks"],
         summary="List project tasks",
         operation_id="tasks_list",
         parameters=[
+            OpenApiParameter(
+                name="board_list", type=OpenApiTypes.UUID,
+                location=OpenApiParameter.QUERY, description="Filter by a single project board list.",
+            ),
             OpenApiParameter(
                 name="status",
                 type=OpenApiTypes.STR,
@@ -168,6 +246,12 @@ class TaskListCreateView(generics.GenericAPIView):
         )
 
         task_status = request.query_params.get("status")
+        if "board_list" in request.query_params:
+            try:
+                board_list = serializers.UUIDField().run_validation(request.query_params["board_list"])
+            except serializers.ValidationError:
+                raise ValidationError({"board_list": "Invalid board list ID."})
+            queryset = queryset.filter(board_list_id=board_list)
         priority = request.query_params.get("priority")
         assignee = request.query_params.get("assignee")
         if "unassigned" in request.query_params:
@@ -446,6 +530,7 @@ class TaskDetailView(generics.GenericAPIView):
             title=changes.get("title"),
             description=changes.get("description"),
             status=changes.get("status"),
+            board_list=changes.get("board_list"),
             priority=changes.get("priority"),
             due_date=changes.get("due_date"),
             update_due_date="due_date" in changes,
@@ -476,14 +561,15 @@ class TaskDetailView(generics.GenericAPIView):
 @extend_schema_view(
     post=extend_schema(
         tags=["Tasks"],
-        summary="Move a task within or between status columns",
+        summary="Move a task within or between board lists",
         operation_id="tasks_move",
         description=(
             "Move the task identified by the workspace slug, project ID, and task ID. "
-            "Set status to the destination column and send exactly one selector: "
+            "Set board_list to the destination list UUID, or use status for legacy clients. "
+            "Send exactly one selector: "
             "position (a zero-based index, excluding the moving task), "
             "before_task (the ID of a task in the destination column), or "
-            "placement (first or last). Use the current status to reorder within "
+            "placement (first or last). Use the current board_list to reorder within "
             "the same column. The response is the updated task, not the whole column."
         ),
         request=TaskMoveSerializer,
@@ -522,6 +608,7 @@ class TaskDetailView(generics.GenericAPIView):
                 value={
                     "id": "00000000-0000-4000-8000-000000000001",
                     "project": "00000000-0000-4000-8000-000000000002",
+                    "board_list": "00000000-0000-4000-8000-000000000004",
                     "title": "Review the draft",
                     "description": "",
                     "status": "in_review",

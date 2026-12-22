@@ -84,7 +84,7 @@ def get_accessible_project_tasks(
         Task.objects.filter(project_id=project_id)
         .select_related("assignee__profile", "created_by__profile")
         .only(
-            "project_id", "title", "description", "status", "priority", "due_date", "position",
+            "project_id", "board_list_id", "title", "description", "status", "priority", "due_date", "position",
             "created_at", "updated_at", "completed_at", "assignee__email", "assignee__profile__avatar",
             "created_by__email", "created_by__profile__avatar",
         )

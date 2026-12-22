@@ -4,7 +4,6 @@ from uuid import UUID
 from django.db import models, transaction
 from django.db.models import Max
 from django.shortcuts import get_object_or_404
-from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from notifications.events import (
@@ -13,7 +12,7 @@ from notifications.events import (
 )
 from projects.access import get_project_membership_or_404
 from projects.models import Project, ProjectMembership
-from tasks.models import Task
+from tasks.models import BoardList, Task
 from workspaces.models import Workspace
 
 
@@ -68,19 +67,86 @@ def _validate_assignee(*, project, assignee):
         })
 
 
-def _compact_task_positions(*, project, status):
+def _lock_board_for_manager(project, actor):
+    project = _lock_project(project_id=project.pk)
+    get_project_membership_or_404(
+        project_id=project.pk, user=actor, roles=TASK_MANAGER_ROLES,
+    )
+    return project
+
+
+def _append_board_list(*, project, name, status, is_default=False):
+    last = project.board_lists.aggregate(last=Max("position"))["last"]
+    return BoardList.objects.create(
+        project=project, name=name, status=status, is_default=is_default,
+        position=0 if last is None else last + 1,
+    )
+
+
+@transaction.atomic
+def create_board_list(*, project, actor, name, status=Task.Status.TODO):
+    project = _lock_board_for_manager(project, actor)
+    return _append_board_list(project=project, name=name, status=status)
+
+
+@transaction.atomic
+def rename_board_list(*, project, actor, list_id, name):
+    project = _lock_board_for_manager(project, actor)
+    column = get_object_or_404(project.board_lists, pk=list_id)
+    column.name = name
+    column.is_default = False
+    column.save(update_fields=["name", "is_default"])
+    return column
+
+
+@transaction.atomic
+def delete_board_list(*, project, actor, list_id):
+    project = _lock_board_for_manager(project, actor)
+    column = get_object_or_404(project.board_lists, pk=list_id)
+    if column.tasks.exists():
+        raise ValidationError({"board_list": "Move the tasks out of this list before deleting it."})
+    column.delete()
+
+
+def _resolve_board_list(*, project, board_list, status, task=None):
+    """Resolve the destination under the project lock, including status-only clients."""
+    if board_list is not None:
+        column = get_object_or_404(project.board_lists, pk=board_list)
+        if status is not None and status != column.status:
+            raise ValidationError({"status": "Status does not match the selected list."})
+        return column.pk, column.status
+
+    if task is not None and (status is None or status == task.status):
+        return task.board_list_id, task.status
+    if status is None:
+        status = Task.Status.TODO
+    if status not in Task.Status.values:
+        raise ValidationError({"status": "Invalid task status."})
+    column = project.board_lists.filter(status=status).first()
+    if column is None:
+        column = _append_board_list(
+            project=project, name=Task.Status(status).label, status=status, is_default=True,
+        )
+    return column.pk, status
+
+
+def _next_task_position(board_list_id):
+    last = Task.objects.filter(board_list_id=board_list_id).aggregate(last=Max("position"))["last"]
+    return 0 if last is None else last + 1
+
+
+def _compact_task_positions(board_list_id):
     """
-    Reassign consecutive positions within a project/status column.
+    Reassign consecutive positions within a board list.
 
     Caller must hold the project lock inside a transaction.
     """
-    tasks = list(
-        Task.objects.filter(
-            project=project,
-            status=status,
-        ).order_by("position", "pk")
-    )
+    tasks = Task.objects.filter(board_list_id=board_list_id).only("position").order_by("position", "pk")
 
+    _save_task_positions(tasks)
+
+
+def _save_task_positions(tasks):
     changed_tasks = []
 
     for index, task in enumerate(tasks):
@@ -169,7 +235,8 @@ def create_task(
     actor,
     title,
     description="",
-    status=Task.Status.TODO,
+    status=None,
+    board_list=None,
     priority=Task.Priority.MEDIUM,
     assignee=None,
     due_date=None,
@@ -181,6 +248,9 @@ def create_task(
         user=actor,
     )
 
+    board_list_id, status = _resolve_board_list(
+        project=project, board_list=board_list, status=status,
+    )
     title = _validate_task_fields(
         title=title,
         description=description,
@@ -202,19 +272,9 @@ def create_task(
 
     due_date = _validate_due_date(due_date)
 
-    max_position = Task.objects.filter(
-        project=project,
-        status=status,
-    ).aggregate(
-        max_position=Max("position"),
-    )["max_position"]
-
-    next_position = (
-        0 if max_position is None else max_position + 1
-    )
-
     task = Task.objects.create(
         project=project,
+        board_list_id=board_list_id,
         title=title,
         description=description,
         status=status,
@@ -222,7 +282,7 @@ def create_task(
         assignee=assignee,
         created_by=actor,
         due_date=due_date,
-        position=next_position,
+        position=_next_task_position(board_list_id),
     )
 
     if task.assignee_id is not None:
@@ -243,6 +303,7 @@ def update_task(
     title=None,
     description=None,
     status=None,
+    board_list=None,
     priority=None,
     due_date=None,
     update_due_date=False,
@@ -268,7 +329,9 @@ def update_task(
         if description is None
         else description
     )
-    new_status = task.status if status is None else status
+    destination_id, new_status = _resolve_board_list(
+        project=project, board_list=board_list, status=status, task=task,
+    )
     new_priority = (
         task.priority
         if priority is None
@@ -313,20 +376,10 @@ def update_task(
         and task.assignee_id != old_assignee_id
     )
 
-    old_status = task.status
-    status_changed = new_status != old_status
-
-    if status_changed:
-        max_position = Task.objects.filter(
-            project=project,
-            status=new_status,
-        ).aggregate(
-            max_position=Max("position"),
-        )["max_position"]
-
-        task.position = (
-            0 if max_position is None else max_position + 1
-        )
+    source_id = task.board_list_id
+    if destination_id != source_id:
+        task.board_list_id = destination_id
+        task.position = _next_task_position(destination_id)
 
     task.title = new_title
     task.description = new_description
@@ -340,11 +393,8 @@ def update_task(
     from tasks.reminders import sync_task_reminders
     sync_task_reminders(task)
 
-    if status_changed:
-        _compact_task_positions(
-            project=project,
-            status=old_status,
-        )
+    if destination_id != source_id:
+        _compact_task_positions(source_id)
 
     if assignee_changed and task.assignee_id is not None:
         notify_task_assigned(
@@ -379,18 +429,15 @@ def delete_task(*, task, actor):
         project=project,
     )
 
-    old_status = task.status
+    source_id = task.board_list_id
 
     task.delete()
 
-    _compact_task_positions(
-        project=project,
-        status=old_status,
-    )
+    _compact_task_positions(source_id)
 
 
 @transaction.atomic
-def move_task(*, task, actor, status, position=None, before_task=None, placement=None):
+def move_task(*, task, actor, status=None, board_list=None, position=None, before_task=None, placement=None):
     project = _lock_project(project_id=task.project_id)
 
     get_project_membership_or_404(
@@ -404,12 +451,9 @@ def move_task(*, task, actor, status, position=None, before_task=None, placement
         project=project,
     )
 
-    source_status = task.status
-
-    if status not in Task.Status.values:
-        raise ValidationError({
-            "status": "Invalid task status."
-        })
+    source_id = task.board_list_id
+    if status is None and board_list is None:
+        raise ValidationError({"status": "Provide a destination list or status."})
 
     if sum(value is not None for value in (position, before_task, placement)) != 1:
         raise ValidationError("Provide exactly one of position, before_task, or placement.")
@@ -432,109 +476,33 @@ def move_task(*, task, actor, status, position=None, before_task=None, placement
         if anchor_id == task.pk:
             raise ValidationError({"before_task": "A task cannot be placed before itself."})
         anchor = get_object_or_404(Task, pk=anchor_id, project=project)
-        if anchor.status != status:
-            raise ValidationError({"before_task": "The destination task moved to another column. Refresh and try again."})
+        if board_list is None and anchor.status == status:
+            board_list = anchor.board_list_id
 
-    source_tasks = list(
-        Task.objects.filter(
-            project=project,
-            status=source_status,
-        ).order_by("position", "pk")
+    destination_id, status = _resolve_board_list(
+        project=project, board_list=board_list, status=status, task=task,
     )
+    if anchor is not None and anchor.board_list_id != destination_id:
+        raise ValidationError({"before_task": "The destination task moved to another column. Refresh and try again."})
 
-    if status == source_status:
-        ordered_tasks = [
-            item for item in source_tasks
-            if item.pk != task.pk
-        ]
-
-        if anchor is not None:
-            position = next(index for index, item in enumerate(ordered_tasks) if item.pk == anchor.pk)
-        elif placement is not None:
-            position = 0 if placement == "first" else len(ordered_tasks)
-
-        if position > len(ordered_tasks):
-            raise ValidationError({
-                "position": "Position is out of range."
-            })
-
-        ordered_tasks.insert(position, task)
-
-        changed_tasks = []
-
-        for index, item in enumerate(ordered_tasks):
-            if item.position != index:
-                item.position = index
-                changed_tasks.append(item)
-
-        if changed_tasks:
-            Task.objects.bulk_update(
-                changed_tasks,
-                ["position"],
-            )
-
-    else:
-        destination_tasks = list(
-            Task.objects.filter(
-                project=project,
-                status=status,
-            ).order_by("position", "pk")
-        )
-
-        if anchor is not None:
-            position = next(index for index, item in enumerate(destination_tasks) if item.pk == anchor.pk)
-        elif placement is not None:
-            position = 0 if placement == "first" else len(destination_tasks)
-
-        if position > len(destination_tasks):
-            raise ValidationError({
-                "position": "Position is out of range."
-            })
-
-        remaining_source = [
-            item for item in source_tasks
-            if item.pk != task.pk
-        ]
-
-        task.status = status
-        destination_tasks.insert(position, task)
-
-        changed_source_tasks = []
-
-        for index, item in enumerate(remaining_source):
-            if item.position != index:
-                item.position = index
-                changed_source_tasks.append(item)
-
-        changed_destination_tasks = []
-
-        for index, item in enumerate(destination_tasks):
-            if (
-                item.position != index
-                or item.pk == task.pk
-            ):
-                item.position = index
-                changed_destination_tasks.append(item)
-
-        if changed_source_tasks:
-            Task.objects.bulk_update(
-                changed_source_tasks,
-                ["position"],
-            )
-
-        if changed_destination_tasks:
-            Task.objects.bulk_update(
-                changed_destination_tasks,
-                ["status", "position"],
-            )
-
-    Task.objects.filter(
-        pk=task.pk,
-        project=project,
-    ).update(
-        updated_at=timezone.now(),
+    siblings = list(
+        Task.objects.filter(board_list_id=destination_id).exclude(pk=task.pk)
+        .only("position").order_by("position", "pk")
     )
+    if anchor is not None:
+        position = next(i for i, sibling in enumerate(siblings) if sibling.pk == anchor.pk)
+    elif placement is not None:
+        position = 0 if placement == "first" else len(siblings)
+    if position > len(siblings):
+        raise ValidationError({"position": "Position is out of range."})
 
+    task.board_list_id = destination_id
+    task.status = status
+    task.position = position
+    task.save(update_fields=["board_list", "status", "position", "updated_at"])
+    siblings.insert(position, task)
+    _save_task_positions(siblings)
+    if source_id != destination_id:
+        _compact_task_positions(source_id)
     task.refresh_from_db()
-
     return task

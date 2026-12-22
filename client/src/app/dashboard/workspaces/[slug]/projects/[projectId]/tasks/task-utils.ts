@@ -1,4 +1,5 @@
 import type {
+  BoardList,
   Task,
   TaskInput,
   TaskPriority,
@@ -30,6 +31,10 @@ export const taskPriorities: TaskPriority[] = [
   "high",
   "urgent",
 ];
+export function boardListName(list: BoardList, ui: (key: string) => string) {
+  if (!list.is_default) return list.name;
+  return ui(taskStatuses.find((status) => status.value === list.status)?.label ?? list.name);
+}
 export const taskOrderings = [
   "due_date",
   "-due_date",
@@ -165,12 +170,13 @@ export function overdueDays(
     Math.floor((start - Date.parse(`${dueDate}T00:00:00Z`)) / 86400000),
   );
 }
-export function taskInput(task?: Task, status: TaskStatus = "todo"): TaskInput {
+export function taskInput(task?: Task, status: TaskStatus = "todo", boardList = ""): TaskInput {
   return task
     ? {
         title: task.title,
         description: task.description,
         status: task.status,
+        board_list: task.board_list,
         priority: task.priority,
         assignee: task.assignee,
         due_date: task.due_date,
@@ -179,6 +185,7 @@ export function taskInput(task?: Task, status: TaskStatus = "todo"): TaskInput {
         title: "",
         description: "",
         status,
+        board_list: boardList,
         priority: "medium",
         assignee: null,
         due_date: null,

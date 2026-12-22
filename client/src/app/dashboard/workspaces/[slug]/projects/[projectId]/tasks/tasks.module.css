@@ -225,9 +225,51 @@
 }
 .board {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(242px, calc((100% - 48px) / 4));
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
   align-items: start;
   gap: 16px;
+  padding-block-end: 8px;
+}
+.listControls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.mobileEditList {
+  display: none;
+}
+.form .removeAction {
+  color: var(--danger);
+  margin-inline-end: auto;
+  background: transparent;
+  border: none;
+  font: inherit;
+  font-size: 13px;
+}
+.form .actions {
+  flex-wrap: wrap;
+}
+.columnHeader .listName {
+  display: block;
+  min-width: 0;
+  margin: 0;
+  padding: 3px 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  text-align: start;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-radius: 4px;
+  height: auto;
+}
+.radioOption strong {
+  overflow-wrap: anywhere;
 }
 .column {
   min-width: 0;
@@ -912,6 +954,12 @@
   background: var(--surface);
   box-shadow: var(--shadow-card);
 }
+@media (min-width: 768px) {
+  .column .taskCard:last-of-type:nth-of-type(n + 3) .actionMenu {
+    top: auto;
+    bottom: calc(100% + 5px);
+  }
+}
 .actionMenu > p {
   display: none;
 }
@@ -968,13 +1016,40 @@
     font-weight: 600;
     z-index: 4;
   }
-  .mobileStatusTabs { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 6px 12px; }
-  .mobileStatusTabs button { padding: 4px; min-height: 34px; color: var(--muted); font-weight: 600; }
+  .listControls { justify-content: space-between; }
+  .mobileEditList {
+    display: block;
+    background: transparent;
+    color: var(--primary);
+    border: 0;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    min-height: 40px;
+  }
+  .mobileStatusTabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0,1fr));
+    gap: 6px 12px;
+    max-height: 128px;
+    overflow: auto;
+  }
+  .mobileStatusTabs button {
+    padding: 4px 8px;
+    min-height: 36px;
+    color: var(--muted);
+    font-weight: 600;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
   .mobileStatusTabs .selectedPill { background: var(--primary); color: var(--primary-foreground); }
   .root { gap: 12px; min-height: calc(100dvh - 286px); }
   .mobileNew { margin-top: auto; }
   .board {
-    grid-template-columns: 1fr;
+    grid-auto-flow: row;
+    grid-template-columns: minmax(0, 1fr);
+    overflow: visible;
   }
   .column {
     background: transparent;

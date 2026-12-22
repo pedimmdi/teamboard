@@ -34,8 +34,29 @@ test("sign in, create workspace, project and task, then discuss the task", async
   await projectDialog.getByRole("textbox").first().fill(project);
   await projectDialog.getByRole("button", { name: "Create project" }).click();
   await page.getByRole("link", { name: new RegExp(project) }).filter({ visible: true }).first().click();
+  await expect(page.getByRole("heading", { name: "Create your first list" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "New task", exact: true })).toHaveCount(0);
+  const addList = page.getByRole("button", { name: "Add list", exact: true });
+  const listDialog = page.getByRole("dialog", { name: "Add list" });
+  for (const name of ["To Do", "In Progress", "In Review", "Done", "Backlog"]) {
+    await addList.click();
+    const field = listDialog.getByLabel("List name");
+    if (name === "Backlog") await field.fill(name);
+    else await listDialog.getByRole("button", { name, exact: true }).click();
+    await expect(field).toHaveValue(name);
+    await listDialog.getByRole("button", { name: "Create list" }).click();
+    await expect(page.getByRole("button", { name: `Edit list ${name}`, exact: true })).toBeVisible();
+  }
+  await page.getByRole("button", { name: "Edit list Backlog" }).click();
+  const editor = page.getByRole("dialog", { name: "Edit list" });
+  await editor.getByLabel("List name").fill("Planning");
+  await editor.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByRole("button", { name: "Edit list Planning" })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Edit list Planning" })).toBeVisible();
   await page.getByRole("button", { name: "New task", exact: true }).filter({ visible: true }).first().click();
   const taskDialog = page.getByRole("dialog", { name: "New task" });
+  await expect(taskDialog.getByLabel("Board list", { exact: true }).locator("option:checked")).toHaveText("To Do");
   await taskDialog.getByRole("textbox").first().fill("Browser test task");
   await pickDate(page, taskDialog.getByLabel("Due date"), new Date().toISOString().slice(0, 10));
   await taskDialog.getByRole("button", { name: "Create task" }).click();
@@ -76,14 +97,14 @@ test("sign in, create workspace, project and task, then discuss the task", async
   await expect(drawer.getByText("Browser test reply", { exact: true })).toBeVisible();
 
   await expect(drawer.getByRole("heading", { name: "Details", exact: true })).toBeVisible();
-  await drawer.getByLabel("Status", { exact: true }).selectOption("done");
+  await drawer.getByLabel("Board list", { exact: true }).selectOption({ label: "Done" });
   await drawer.getByRole("button", { name: "Save changes" }).click();
   await drawer.getByRole("button", { name: "Back to tasks" }).click();
   const completedTitle = page.getByRole("button", { name: "Browser test task", exact: true });
   await expect(completedTitle.locator("span")).toHaveCSS("text-decoration-line", "line-through");
   await completedTitle.click();
   await expect(drawer.getByRole("heading", { name: "Details", exact: true })).toBeVisible();
-  await drawer.getByLabel("Status", { exact: true }).selectOption("todo");
+  await drawer.getByLabel("Board list", { exact: true }).selectOption({ label: "To Do" });
   await drawer.getByRole("button", { name: "Save changes" }).click();
   await drawer.getByRole("button", { name: "Back to tasks" }).click();
   await expect(page.getByRole("button", { name: "Browser test task", exact: true }).locator("span"))
