@@ -1065,6 +1065,18 @@ export function createBoardList(
   });
 }
 
+export function moveBoardList(
+  token: string,
+  slug: string,
+  projectId: string,
+  listId: string,
+  beforeList: string | null,
+) {
+  return apiFetch<BoardList[]>(`${listsPath(slug, projectId, listId)}move/`, {
+    token, method: "POST", body: JSON.stringify({ before_list: beforeList }),
+  });
+}
+
 export function renameBoardList(
   token: string,
   slug: string,

@@ -4,6 +4,12 @@ import { useLocale } from "@/lib/preferences";
 
 const persian: Readonly<Record<string, string>> = {
   "Board list": "فهرست برد",
+  "Reorder list {0}": "تغییر جای فهرست «{0}»",
+  "Reorder list": "تغییر جای فهرست",
+  "List position": "جای فهرست",
+  "Drag to reorder or select a position": "برای جابه‌جایی بکشید یا جای فهرست را انتخاب کنید",
+  "Could not save the list order. Try again": "ترتیب فهرست‌ها ذخیره نشد، دوباره تلاش کنید",
+  "List order saved": "ترتیب فهرست‌ها ذخیره شد",
   "Board lists": "فهرست‌های برد",
   "Add list": "افزودن فهرست",
   "Create list": "ایجاد فهرست",

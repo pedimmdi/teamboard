@@ -77,6 +77,22 @@ test("task filtering and moves identify a specific list even when statuses match
   assert.deepEqual(JSON.parse(calls[1].body), { ...list, before_task: "next" });
 });
 
+test("list moves use neighboring IDs, including hidden columns and the end of the board", async () => {
+  const lists = ["a", "b", "hidden", "d"].map((id) => ({ id }));
+  assert.equal(utils.listMoveTarget(lists, "d", "a"), "a");
+  assert.equal(utils.listMoveTarget(lists, "a", "b"), "hidden");
+  assert.equal(utils.listMoveTarget(lists, "b", "d"), null);
+  assert.equal(utils.listMoveTarget(lists, "b", "b"), undefined);
+  assert.equal(utils.listMoveTarget(lists, "missing", "d"), undefined);
+  const { api, calls } = client();
+  await api.moveBoardList("access", "team", "project", "a/1", "b");
+  await api.moveBoardList("access", "team", "project", "b", null);
+  assert.equal(new URL(calls[0].url).pathname, "/api/v1/workspaces/team/projects/project/tasks/lists/a%2F1/move/");
+  assert.equal(calls[0].method, "POST");
+  assert.deepEqual(JSON.parse(calls[0].body), { before_list: "b" });
+  assert.deepEqual(JSON.parse(calls[1].body), { before_list: null });
+});
+
 test("only default list names follow the interface language", () => {
   const list = { name: "Done", status: "done", is_default: true };
   const ui = (label) => label === "Done" ? "انجام‌شده" : label;

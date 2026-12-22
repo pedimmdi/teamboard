@@ -28,6 +28,9 @@ class BoardListTests(APITestCase):
         self.assertEqual(response.status_code, 201, response.data)
         return response.json()["id"]
 
+    def move_list(self, column, before):
+        return self.client.post(f"{self.lists}{column}/move/", {"before_list": before}, format="json")
+
     def add_task(self, title, column):
         response = self.client.post(self.tasks, {
             "title": title, "board_list": column, "assignee": self.owner.pk,
@@ -57,24 +60,30 @@ class BoardListTests(APITestCase):
 
     def test_permissions_for_members_managers_and_workspace_administrators(self):
         column = self.add_list("Review", status="in_review")
+        other = self.add_list("Preparing")
         url = f"{self.lists}{column}/"
         user = get_user_model().objects.create_user(email="board-user@example.com")
         membership = WorkspaceMembership.objects.create(workspace=self.workspace, user=user, role="member")
         self.client.force_authenticate(user)
         self.assertEqual(self.client.get(self.lists).status_code, 404)
         self.assertEqual(self.client.post(self.lists, {"name": "New"}).status_code, 404)
+        self.assertEqual(self.move_list(other, column).status_code, 404)
         project_member = ProjectMembership.objects.create(project=self.project, user=user, role="member")
         self.assertEqual(self.client.get(self.lists).status_code, 200)
         self.assertEqual(self.client.post(self.lists, {"name": "New"}).status_code, 403)
         self.assertEqual(self.client.patch(url, {"name": "New"}).status_code, 403)
         self.assertEqual(self.client.delete(url).status_code, 403)
+        self.assertEqual(self.move_list(other, column).status_code, 403)
+        self.assertEqual(self.client.get(self.lists).json()[0]["id"], column)
         self.add_task("Member task", column)
         project_member.role = "manager"
         project_member.save()
         self.assertEqual(self.client.patch(url, {"name": "New"}).status_code, 200)
+        self.assertEqual(self.move_list(other, column).json()[0]["id"], other)
         project_member.delete()
         membership.role = "admin"
         membership.save()
+        self.assertEqual(self.move_list(other, None).json()[0]["id"], column)
         self.add_list("Approved", status="done")
         self.assertEqual(self.client.get(self.lists.replace(self.workspace.slug, "wrong")).status_code, 404)
 
@@ -89,12 +98,55 @@ class BoardListTests(APITestCase):
             **payload, "title": "Invalid", "assignee": self.owner.pk,
         }, format="json").status_code, 404)
         task = create_task(project=self.project, actor=self.owner, title="Local")
+        self.assertEqual(self.move_list(foreign, None).status_code, 404)
+        self.assertEqual(self.move_list(task.board_list_id, str(foreign)).status_code, 404)
         detail = f"{self.tasks}{task.pk}/"
         self.assertEqual(self.client.patch(detail, payload).status_code, 404)
         self.assertEqual(self.client.post(detail + "move/", {**payload, "placement": "last"}).status_code, 404)
         self.assertEqual(self.client.get(self.tasks, payload).json()["count"], 0)
         with self.assertRaises(IntegrityError), transaction.atomic():
             Task.objects.filter(pk=task.pk).update(board_list_id=foreign)
+
+    def test_reorder_lists_before_an_anchor_or_at_the_end_without_changing_tasks(self):
+        a = self.add_list("A", status="done")
+        gap = self.add_list("Removed")
+        b = self.add_list("B")
+        c = self.add_list("C")
+        self.assertEqual(self.client.delete(f"{self.lists}{gap}/").status_code, 204)
+        self.add_task("Finished", a)
+        self.add_task("First", c)
+        self.add_task("Second", c)
+        tasks = Task.objects.filter(project=self.project).order_by("pk")
+        before = list(tasks.values())
+        history = list(TaskStatusHistory.objects.order_by("pk").values())
+
+        for source, anchor, order in [
+            (c, a, [c, a, b]),     # last to first, compacting a gap
+            (c, a, [c, a, b]),     # repeating the same request
+            (c, b, [a, c, b]),     # forward in the middle
+            (a, None, [c, b, a]),  # append after every list
+        ]:
+            with self.subTest(source=source, anchor=anchor):
+                response = self.move_list(source, anchor)
+                self.assertEqual(response.status_code, 200, response.data)
+                self.assertEqual([entry["id"] for entry in response.json()], order)
+                self.assertEqual([entry["position"] for entry in response.json()], [0, 1, 2])
+                self.assertEqual(self.client.get(self.lists).json(), response.json())
+        self.assertEqual(list(tasks.values()), before)
+        self.assertEqual(list(TaskStatusHistory.objects.order_by("pk").values()), history)
+        last = self.add_list("New")
+        self.assertEqual(self.client.get(self.lists).json()[-1]["id"], last)
+
+    def test_invalid_or_deleted_anchor_does_not_reorder_lists(self):
+        a, b, c = (self.add_list(name) for name in ("A", "B", "C"))
+        self.assertEqual(self.client.delete(f"{self.lists}{b}/").status_code, 204)
+        before = self.client.get(self.lists).json()
+        self.assertEqual(self.client.post(f"{self.lists}{a}/move/", {}, format="json").status_code, 400)
+        self.assertEqual(self.move_list(c, "not-a-uuid").status_code, 400)
+        self.assertEqual(self.move_list(c, c).status_code, 400)
+        self.assertEqual(self.move_list(c, b).status_code, 404)
+        self.assertEqual(self.move_list(b, a).status_code, 404)
+        self.assertEqual(self.client.get(self.lists).json(), before)
 
     def test_moves_and_positions_are_per_list_even_when_status_matches(self):
         left, right = self.add_list("Backlog"), self.add_list("Ready")

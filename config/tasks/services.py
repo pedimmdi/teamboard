@@ -1,8 +1,10 @@
 from datetime import date, datetime
+from itertools import count
 from uuid import UUID
 
 from django.db import models, transaction
 from django.db.models import Max
+from django.http import Http404
 from django.shortcuts import get_object_or_404
 from rest_framework.exceptions import ValidationError
 
@@ -97,6 +99,37 @@ def rename_board_list(*, project, actor, list_id, name):
     column.is_default = False
     column.save(update_fields=["name", "is_default"])
     return column
+
+
+@transaction.atomic
+def move_board_list(*, project, actor, list_id, before_list):
+    """Resolve the drop against the current order, under the lock used for all board writes."""
+    project = _lock_board_for_manager(project, actor)
+    columns = list(project.board_lists.select_for_update())
+    by_id = {column.pk: column for column in columns}
+    if list_id not in by_id or (before_list is not None and before_list not in by_id):
+        raise Http404
+    if list_id == before_list:
+        raise ValidationError({"before_list": "A list cannot be placed before itself."})
+
+    moved = by_id[list_id]
+    columns.remove(moved)
+    target = len(columns) if before_list is None else columns.index(by_id[before_list])
+    columns.insert(target, moved)
+    changes = [(index, column) for index, column in enumerate(columns) if column.position != index]
+    if changes:
+        # The project/position constraint is checked per row. Reserve unused
+        # positions outside the final range first, even if deletions left gaps.
+        occupied = {column.position for column in columns}
+        spare = (position for position in count(len(columns)) if position not in occupied)
+        changed = [column for _, column in changes]
+        for column in changed:
+            column.position = next(spare)
+        BoardList.objects.bulk_update(changed, ["position"])
+        for index, column in changes:
+            column.position = index
+        BoardList.objects.bulk_update(changed, ["position"])
+    return columns
 
 
 @transaction.atomic

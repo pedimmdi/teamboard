@@ -24,6 +24,7 @@ from tasks.access import (
 from tasks.services import (
     TASK_MANAGER_ROLES,
     create_board_list,
+    move_board_list,
     rename_board_list,
     delete_board_list,
     create_task,
@@ -36,6 +37,7 @@ from tasks.queries import filter_tasks
 from .serializers import (
     BoardListSerializer,
     BoardListCreateSerializer,
+    BoardListMoveSerializer,
     BoardListRenameSerializer,
     TaskSerializer,
     TaskCreateSerializer,
@@ -110,6 +112,21 @@ class BoardListDetailView(BoardListBaseView):
     def delete(self, request, *args, **kwargs):
         delete_board_list(project=self.get_project(), actor=request.user, list_id=kwargs["list_id"])
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class BoardListMoveView(BoardListBaseView):
+    @extend_schema(
+        tags=["Tasks"], summary="Reorder a project board list", operation_id="board_lists_move",
+        request=BoardListMoveSerializer, responses={200: BoardListSerializer(many=True)},
+    )
+    def post(self, request, *args, **kwargs):
+        project = self.get_project()
+        serializer = BoardListMoveSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        columns = move_board_list(
+            project=project, actor=request.user, list_id=kwargs["list_id"], **serializer.validated_data,
+        )
+        return Response(BoardListSerializer(columns, many=True).data)
 
 
 @extend_schema_view(

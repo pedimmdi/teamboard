@@ -309,6 +309,52 @@
   font-size: 18px;
 }
 .columnHeader button:hover { color: var(--primary); }
+.columnHeader .listGrip, .mobileStatusTabs .listGrip {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  min-height: 30px;
+  margin: 0;
+  padding: 0;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  user-select: none;
+  touch-action: none;
+  cursor: grab;
+}
+.listGrip:active { cursor: grabbing; }
+.listGrip[aria-disabled="true"] { opacity: .55; cursor: wait; }
+.listGrip:hover, .listGrip:focus-visible { color: var(--primary); background: var(--primary-soft); }
+.dragLabel {
+  pointer-events: none;
+  position: fixed;
+  z-index: 150;
+  transform: translate(-50%, -110%);
+  padding: 6px 14px;
+  max-width: min(220px, 70vw);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: inherit;
+  font-size: 13px;
+  color: var(--primary-foreground);
+  background: var(--primary);
+  box-shadow: var(--shadow-card);
+  border-radius: 10px;
+}
+.column[data-insert], .mobileSlot[data-insert] {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+.column[data-insert="before"], .mobileSlot[data-insert="before"] { --insert-offset: 5px; }
+.column[data-insert="after"], .mobileSlot[data-insert="after"] { --insert-offset: -5px; }
+.column[data-insert], .mobileSlot[data-insert] { box-shadow: inset var(--insert-offset) 0 var(--primary); }
+.column[data-insert]:dir(rtl), .mobileSlot[data-insert]:dir(rtl) {
+  box-shadow: inset calc(-1 * var(--insert-offset)) 0 var(--primary);
+}
 .dot {
   display: inline-block;
   width: 8px;
@@ -1034,7 +1080,19 @@
     max-height: 128px;
     overflow: auto;
   }
-  .mobileStatusTabs button {
+  .mobileSlot { position: relative; min-width: 0; border-radius: 999px; }
+  .mobileSlot .listGrip {
+    position: absolute;
+    inset-inline-start: 3px;
+    inset-block: 0;
+    height: 100%;
+    color: var(--muted);
+    border-radius: 999px;
+  }
+  .mobileSlot:has([aria-pressed="true"]) .listGrip { color: var(--primary-foreground); }
+  .mobileStatusTabs :is(.pill, .selectedPill) {
+    width: 100%;
+    display: block;
     padding: 4px 8px;
     min-height: 36px;
     color: var(--muted);
@@ -1043,6 +1101,7 @@
     white-space: nowrap;
     text-overflow: ellipsis;
   }
+  .mobileSlot .listGrip ~ button[aria-pressed] { padding-inline-start: 31px; }
   .mobileStatusTabs .selectedPill { background: var(--primary); color: var(--primary-foreground); }
   .root { gap: 12px; min-height: calc(100dvh - 286px); }
   .mobileNew { margin-top: auto; }

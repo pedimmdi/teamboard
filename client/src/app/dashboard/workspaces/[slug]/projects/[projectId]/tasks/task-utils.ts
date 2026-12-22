@@ -35,6 +35,14 @@ export function boardListName(list: BoardList, ui: (key: string) => string) {
   if (!list.is_default) return list.name;
   return ui(taskStatuses.find((status) => status.value === list.status)?.label ?? list.name);
 }
+// The API inserts before a stable ID, even when other columns are filtered out.
+export function listMoveTarget(lists: BoardList[], sourceId: string, targetId: string) {
+  const from = lists.findIndex(({ id }) => id === sourceId);
+  const to = lists.findIndex(({ id }) => id === targetId);
+  if (from < 0 || to < 0 || from === to) return undefined;
+  return lists[from < to ? to + 1 : to]?.id ?? null;
+}
+
 export const taskOrderings = [
   "due_date",
   "-due_date",

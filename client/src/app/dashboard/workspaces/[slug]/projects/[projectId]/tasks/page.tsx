@@ -18,12 +18,14 @@ import {
   type TaskQuery,
   type BoardList,
   getBoardLists,
+  moveBoardList,
 } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import Avatar from "@/components/ui/Avatar";
 import { useWorkspace } from "../../../workspace-context";
 import { useProjectContext } from "../project-context";
 import { projectPermissions } from "../../project-utils";
+import ListGrip from "./list-grip";
 import BoardListDialog from "./board-list-dialog";
 import AssigneePicker from "./assignee-picker";
 import TaskActions from "./task-actions";
@@ -33,6 +35,7 @@ import TaskFiltersDialog, { orderingLabels } from "./task-filters";
 import TaskIcon from "./task-icons";
 import {
   boardListName,
+  listMoveTarget,
   emptyTaskFilters,
   hasTaskFilters,
   overdueDays,
@@ -96,6 +99,8 @@ export default function TasksPage() {
   }, [collectionKey]);
   const [list, setList] = useState<PaginatedTasks | null>(null);
   const [lists, setLists] = useState<BoardList[]>([]);
+  const [placing, setPlacing] = useState<{ id: string; target: string } | null>(null);
+  const [insertion, setInsertion] = useState<{ id: string; side: "before" | "after" } | null>(null);
   const [listEditor, setListEditor] = useState<BoardList | "new" | null>(null);
   const [columns, setColumns] = useState<Partial<Record<string, Column>>>(
     {},
@@ -155,6 +160,54 @@ export default function TasksPage() {
     const list = lists.find((item) => item.id === id);
     return list ? boardListName(list, ui) : "";
   }
+  async function reorderList(id: string, target: string) {
+    const before = listMoveTarget(lists, id, target);
+    if (!accessToken || !canDelete || mutationBusy || before === undefined) return;
+    setPlacing(null);
+    setMutationBusy(true);
+    setActionError("");
+    setNotice("");
+    try {
+      const ordered = await moveBoardList(accessToken, workspace.slug, project.id, id, before);
+      if (currentCollection.current !== collectionKey) {
+        setReload((value) => value + 1);
+        return;
+      }
+      setLists(ordered);
+      setActiveList(id);
+      setNotice(ui("List order saved"));
+      const previousIds = new Set(lists.map((item) => item.id));
+      if (ordered.length !== previousIds.size || ordered.some((item) => !previousIds.has(item.id))) {
+        setReload((value) => value + 1);
+      }
+    } catch {
+      if (currentCollection.current === collectionKey) {
+        setActionError("Could not save the list order. Try again");
+        setReload((value) => value + 1);
+      }
+    } finally {
+      setMutationBusy(false);
+    }
+  }
+
+  function listGrip(id: string, index: number) {
+    if (!canDelete || visibleLists.length < 2) return null;
+    return (
+      <ListGrip
+        name={listName(id)}
+        busy={mutationBusy || !!dragged}
+        onChoose={() => setPlacing({ id, target: id })}
+        onMove={(target) => void reorderList(id, target)}
+        onPreview={(target) => {
+          const to = visibleLists.findIndex((item) => item.id === target);
+          if (!target || to === index || to < 0) return setInsertion(null);
+          const side = to < index ? "before" : "after";
+          setInsertion((last) => last?.id === target && last.side === side ? last : { id: target, side });
+        }}
+      />
+    );
+  }
+
   function navigate(next: URLSearchParams, push = false) {
     const url = `${pathname}${next.size ? `?${next}` : ""}`;
     if (push) router.push(url, { scroll: false });
@@ -750,24 +803,27 @@ export default function TasksPage() {
             className={styles.mobileStatusTabs}
             aria-label={ui("Board lists")}
           >
-            {visibleLists.map(({ id }) => (
-              <button
-                key={id}
-                className={
-                  mobileList?.id === id ? styles.selectedPill : styles.pill
-                }
-                aria-pressed={mobileList?.id === id}
-                onClick={() => setActiveList(id)}
-              >
-                {listName(id)} ·{" "}
-                {formatNumber(columns[id]?.count || 0)}
-              </button>
+            {visibleLists.map(({ id }, index) => (
+              <div key={id} className={styles.mobileSlot} data-board-list={id}
+                data-insert={insertion?.id === id ? insertion.side : undefined}>
+                {listGrip(id, index)}
+                <button
+                  className={mobileList?.id === id ? styles.selectedPill : styles.pill}
+                  aria-pressed={mobileList?.id === id}
+                  onClick={() => setActiveList(id)}
+                >
+                  {listName(id)} ·{" "}
+                  {formatNumber(columns[id]?.count || 0)}
+                </button>
+              </div>
             ))}
           </div>
           <div className={styles.board} aria-busy={mutationBusy}>
-            {visibleLists.map((item) => (
+            {visibleLists.map((item, index) => (
               <section
                 key={item.id}
+                data-board-list={item.id}
+                data-insert={insertion?.id === item.id ? insertion.side : undefined}
                 className={`${styles.column} ${mobileList?.id !== item.id ? styles.hiddenColumn : ""} ${dropTarget === item.id ? styles.dropColumn : ""}`}
                 aria-label={ui("{0} column", boardListName(item, ui))}
                 onDragOver={(event) => {
@@ -779,6 +835,7 @@ export default function TasksPage() {
                 onDrop={(event) => drop(event, item.id)}
               >
                 <header className={styles.columnHeader}>
+                  {listGrip(item.id, index)}
                   <span className={`${styles.dot} ${styles[item.status]}`} />
                   {canDelete ? (
                     <button className={styles.listName} onClick={() => setListEditor(item)}
@@ -1018,6 +1075,32 @@ export default function TasksPage() {
             applyFilters(next, mode);
           }}
         />
+      )}
+      {placing && canDelete && (
+        <TaskDialog title={ui("Reorder list")} description={listName(placing.id)} onClose={() => setPlacing(null)}>
+          <form className={styles.form} onSubmit={(event) => {
+            event.preventDefault();
+            void reorderList(placing.id, placing.target);
+          }}>
+            <div className={styles.field}>
+              <label htmlFor="list-position">{ui("List position")}</label>
+              <select id="list-position" value={placing.target}
+                onChange={(event) => setPlacing({ ...placing, target: event.target.value })}>
+                {visibleLists.map(({ id }, index) => (
+                  <option value={id} key={id}>{formatNumber(index + 1)} · {listName(id)}</option>
+                ))}
+              </select>
+            </div>
+            <div className={styles.actions}>
+              <button type="button" className={styles.secondaryButton} onClick={() => setPlacing(null)}>
+                {ui("Cancel")}
+              </button>
+              <button className={styles.primaryButton} disabled={placing.id === placing.target || mutationBusy}>
+                {ui("Save changes")}
+              </button>
+            </div>
+          </form>
+        </TaskDialog>
       )}
       {listEditor && accessToken && canDelete && (
         <BoardListDialog

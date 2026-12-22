@@ -55,6 +55,12 @@ class BoardListCreateSerializer(BoardListRenameSerializer):
     status = serializers.ChoiceField(choices=Task.Status.choices, required=False)
 
 
+class BoardListMoveSerializer(serializers.Serializer):
+    before_list = serializers.UUIDField(
+        allow_null=True, help_text="Move before this project list, or use null to move to the end.",
+    )
+
+
 class TaskSerializer(serializers.ModelSerializer):
     comment_count = serializers.SerializerMethodField()
 
