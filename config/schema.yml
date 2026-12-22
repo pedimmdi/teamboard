@@ -536,6 +536,30 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedPublicBlogPostListList'
           description: ''
+  /api/v1/website/blog-avatars/{comment_id}/:
+    get:
+      operationId: website_blog_comment_avatar
+      description: Return a thumbnail without exposing account IDs or the original
+        upload.
+      parameters:
+      - in: path
+        name: comment_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Website
+      responses:
+        '200':
+          content:
+            image/webp:
+              schema:
+                type: string
+                format: binary
+          description: ''
+        '404':
+          description: No public photo.
   /api/v1/website/blog-images/{image_id}/:
     get:
       operationId: website_blog_image
@@ -3403,6 +3427,53 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/workspaces/{slug}/projects/{project_id}/tasks/lists/{list_id}/move/:
+    post:
+      operationId: board_lists_move
+      summary: Reorder a project board list
+      parameters:
+      - in: path
+        name: list_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: project_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - Tasks
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BoardListMoveRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/BoardListMoveRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/BoardListMoveRequest'
+        required: true
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/BoardList'
+          description: ''
   /api/v1/workspaces/{slug}/reports/:
     get:
       operationId: reports_workspace_overview
@@ -3850,6 +3921,15 @@ components:
         author_name:
           type: string
           readOnly: true
+        author_avatar:
+          type: string
+          nullable: true
+          readOnly: true
+        reply_to:
+          allOf:
+          - $ref: '#/components/schemas/BlogReplyPreview'
+          readOnly: true
+          nullable: true
         created_at:
           type: string
           format: date-time
@@ -3858,11 +3938,13 @@ components:
           type: boolean
           readOnly: true
       required:
+      - author_avatar
       - author_name
       - content
       - created_at
       - id
       - is_own
+      - reply_to
     BlogCommentInputRequest:
       type: object
       properties:
@@ -3870,6 +3952,10 @@ components:
           type: string
           minLength: 1
           maxLength: 2000
+        reply_to:
+          type: string
+          format: uuid
+          nullable: true
         expected_author:
           type: integer
           minimum: 1
@@ -3922,6 +4008,23 @@ components:
       required:
       - like_count
       - liked
+    BlogReplyPreview:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        author_name:
+          type: string
+          readOnly: true
+        content:
+          type: string
+          readOnly: true
+      required:
+      - author_name
+      - content
+      - id
     BoardList:
       type: object
       properties:
@@ -3959,6 +4062,16 @@ components:
           $ref: '#/components/schemas/TaskStatusEnum'
       required:
       - name
+    BoardListMoveRequest:
+      type: object
+      properties:
+        before_list:
+          type: string
+          format: uuid
+          nullable: true
+          description: Move before this project list, or use null to move to the end.
+      required:
+      - before_list
     CalendarEvent:
       type: object
       properties:
