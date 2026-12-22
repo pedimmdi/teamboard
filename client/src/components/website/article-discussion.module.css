@@ -27,7 +27,7 @@
   border-radius: 999px;
 }
 
-.discussion :is(button, a) {
+.discussion button, .prompt a {
   display: inline-flex;
   justify-content: center;
   align-items: center;
@@ -90,6 +90,13 @@
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   gap: 8px 12px;
+  scroll-margin-block: 16px;
+}
+.comment[data-reply] { margin-inline-start: clamp(16px, 5vw, 44px); }
+.comment:focus {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+  background: var(--primary-soft);
 }
 .avatar {
   display: grid;
@@ -137,6 +144,7 @@
   font-size: .8125rem;
 }
 .preview blockquote { flex: 1 1 180px; min-width: 0; }
+.comment a.preview { text-decoration: none; }
 .preview strong { color: var(--primary); font-weight: 600; }
 .preview span {
   display: -webkit-box;

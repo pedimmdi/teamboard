@@ -31,7 +31,8 @@ test("guests can read the discussion and return after sign-in to like, post and 
   await expect(submit).toBeDisabled();
   await editor.fill(text);
   await submit.click();
-  const comment = discussion.getByRole("listitem").filter({ hasText: text });
+  const bodies = discussion.locator("ol > li > p");
+  const comment = bodies.filter({ hasText: text }).locator("..");
   await expect(comment).toBeVisible();
   await expect(editor).toHaveValue("");
   await page.reload();
@@ -41,6 +42,7 @@ test("guests can read the discussion and return after sign-in to like, post and 
   await like.click();
   await expect(like).toHaveAttribute("aria-pressed", pressed);
 
+  const desktopViewport = page.viewportSize();
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto("/fa/blog/website-0");
   const field = discussion.getByRole("textbox");
@@ -56,12 +58,29 @@ test("guests can read the discussion and return after sign-in to like, post and 
   await expect(field).toHaveValue(replyText);
   await comment.getByRole("button", { name: "پاسخ", exact: true }).click();
   await discussion.getByRole("button", { name: "ارسال پاسخ" }).click();
-  const reply = discussion.getByRole("listitem").filter({ hasText: replyText });
-  await expect(reply.locator("blockquote")).toContainText(text);
+  const reply = bodies.filter({ hasText: replyText }).locator("..");
+  async function checkReply(direction) {
+    await expect(bodies).toContainText([text, replyText]);
+    const quote = reply.locator("blockquote");
+    await expect(quote).toContainText(text);
+    await expect(quote).toBeVisible();
+    const [parentBox, replyBox] = await Promise.all([comment.boundingBox(), reply.boundingBox()]);
+    expect(replyBox.y).toBeGreaterThanOrEqual(parentBox.y + parentBox.height);
+    if (direction === "rtl") {
+      expect(replyBox.x + replyBox.width).toBeLessThan(parentBox.x + parentBox.width);
+    } else {
+      expect(replyBox.x).toBeGreaterThan(parentBox.x);
+    }
+    await quote.click();
+    await expect(comment).toBeFocused();
+    await expect(comment).toBeInViewport();
+  }
+  await checkReply("rtl");
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await discussion.screenshot({ path: "test-results/article-reply-mobile-fa.png" });
+  await page.setViewportSize(desktopViewport);
   await page.goto("/blog/website-0");
-  await expect(reply.locator("blockquote")).toContainText(text);
+  await checkReply("ltr");
   await reply.getByRole("button", { name: "Delete comment" }).click();
   await reply.getByRole("button", { name: "Confirm deletion" }).click();
   await expect(reply).toHaveCount(0);

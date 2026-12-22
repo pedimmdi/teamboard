@@ -102,18 +102,22 @@ class BlogDiscussionTests(APITestCase):
         self.assertEqual(preview["id"], str(parent.pk))
         self.assertEqual(preview["author_name"], "نیلوفر")
         self.assertEqual(preview["content"], "Original " + "a" * 150 + "…")
-        with self.assertNumQueries(4):
+        with self.assertNumQueries(5):
             page = self.client.get(self.comments)
-        self.assertEqual(page.data["results"][0]["reply_to"], preview)
+        self.assertEqual([item["id"] for item in page.data["results"]], [str(parent.pk), result.data["id"]])
+        self.assertEqual(page.data["results"][1]["reply_to"], preview)
         self.assertNotContains(page, self.reader.email)
         parent.is_visible = False
         parent.save()
         self.assertEqual(self.client.post(self.comments, payload, format="json").status_code, 400)
         page = self.client.get(self.comments)
+        self.assertEqual(page.data["count"], 1)
+        self.assertEqual(page.data["results"][0]["id"], result.data["id"])
         self.assertIsNone(page.data["results"][0]["reply_to"])
         self.assertNotContains(page, "Original")
         parent.delete()
         self.assertIsNone(self.post.comments.get().reply_to_id)
+        self.assertEqual(self.client.get(self.comments).data["results"], page.data["results"])
         self.assertEqual(self.client.post(self.comments, payload, format="json").status_code, 400)
 
     def test_reply_cannot_reference_another_article(self):
@@ -126,7 +130,49 @@ class BlogDiscussionTests(APITestCase):
         self.assertIn("reply_to", result.data)
         self.assertFalse(self.post.comments.exists())
         self.post.comments.create(author=self.reader, content="Imported", reply_to=parent)
-        self.assertNotContains(self.client.get(self.comments), "Private")
+        page = self.client.get(self.comments)
+        self.assertNotContains(page, "Private")
+        self.assertEqual(page.data["results"][0]["content"], "Imported")
+        self.assertIsNone(page.data["results"][0]["reply_to"])
+
+    def test_replies_follow_their_parent_in_depth_first_order(self):
+        older = self.post.comments.create(author=self.reader, content="Older")
+        newer = self.post.comments.create(author=self.reader, content="Newer")
+        first = self.post.comments.create(author=self.other, content="First", reply_to=newer)
+        self.post.comments.create(author=self.other, content="Second", reply_to=newer)
+        self.post.comments.create(author=self.reader, content="Nested", reply_to=first)
+        self.post.comments.create(author=self.other, content="Latest", reply_to=older)
+
+        with self.assertNumQueries(5):
+            page = self.client.get(self.comments).data
+        self.assertEqual(
+            [item["content"] for item in page["results"]],
+            ["Newer", "First", "Nested", "Second", "Older", "Latest"],
+        )
+        self.assertEqual(page["results"][2]["reply_to"]["id"], str(first.pk))
+
+    def test_pagination_keeps_entire_threads_together(self):
+        roots = [self.post.comments.create(author=self.reader, content=str(i)) for i in range(10)]
+        reply = self.post.comments.create(author=self.other, content="Reply", reply_to=roots[0])
+        self.post.comments.create(author=self.reader, content="Nested", reply_to=reply)
+        page = self.client.get(self.comments).data
+        self.assertEqual(page["count"], 12)
+        self.assertIsNone(page["next"])
+        self.assertEqual([item["content"] for item in page["results"][-3:]], ["0", "Reply", "Nested"])
+
+        self.post.comments.create(author=self.reader, content="10")
+        self.post.comments.create(author=self.other, content="Late reply", reply_to=roots[0])
+        first = self.client.get(self.comments).data
+        self.assertEqual(first["count"], 14)
+        self.assertIsNone(first["previous"])
+        self.assertEqual([item["content"] for item in first["results"]], [str(i) for i in range(10, 0, -1)])
+        second = self.client.get(first["next"]).data
+        self.assertEqual(second["count"], 14)
+        self.assertEqual(
+            [item["content"] for item in second["results"]], ["0", "Reply", "Nested", "Late reply"],
+        )
+        self.assertIsNone(second["next"])
+        self.assertEqual(self.client.get(second["previous"]).data["results"], first["results"])
 
     def test_avatar_is_only_served_for_visible_comments_on_public_posts(self):
         with TemporaryDirectory() as media, self.settings(MEDIA_ROOT=media):
@@ -197,7 +243,7 @@ class BlogDiscussionTests(APITestCase):
         for i in range(11):
             self.post.comments.create(author=self.reader, content=str(i))
         self.post.comments.create(author=self.other, content="Hidden", is_visible=False)
-        with self.assertNumQueries(4):
+        with self.assertNumQueries(5):
             response = self.client.get(self.comments)
         self.assertEqual(response.data["count"], 11)
         self.assertEqual(len(response.data["results"]), 10)

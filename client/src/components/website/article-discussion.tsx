@@ -16,21 +16,40 @@ import styles from "./article-discussion.module.css";
 type Props = { slug: string; locale: WebsiteLocale };
 const maxLength = 2000;
 
+function focusComment(id: string) {
+  const target = document.getElementById(`blog-comment-${id}`);
+  target?.focus({ preventScroll: true });
+  target?.scrollIntoView({ block: "center" });
+}
+
 function ReplyPreview({ comment, onCancel, disabled }: {
   comment: CommentReference;
   onCancel?: () => void;
   disabled?: boolean;
 }) {
   const { t } = useLocale();
+  const quote = (
+    <blockquote id={onCancel ? "reply-preview" : undefined}>
+      <strong>{t("In reply to", "در پاسخ به")} <bdi>{comment.author_name || t("Reader", "یکی از خوانندگان")}</bdi></strong>
+      <span dir="auto">{comment.content}</span>
+    </blockquote>
+  );
+  if (!onCancel) {
+    return (
+      <a className={styles.preview} href={`#blog-comment-${comment.id}`}
+        title={t("Go to original comment", "رفتن به دیدگاه اصلی")}
+        onClick={(event) => {
+          event.preventDefault();
+          focusComment(comment.id);
+        }}>
+        {quote}
+      </a>
+    );
+  }
   return (
     <div className={styles.preview}>
-      <blockquote id={onCancel ? "reply-preview" : undefined}>
-        <strong>{t("In reply to", "در پاسخ به")} <bdi>{comment.author_name || t("Reader", "یکی از خوانندگان")}</bdi></strong>
-        <span dir="auto">{comment.content}</span>
-      </blockquote>
-      {onCancel && (
-        <button type="button" onClick={onCancel} disabled={disabled}>{t("Cancel reply", "لغو پاسخ")}</button>
-      )}
+      {quote}
+      <button type="button" onClick={onCancel} disabled={disabled}>{t("Cancel reply", "لغو پاسخ")}</button>
     </div>
   );
 }
@@ -56,13 +75,13 @@ function DiscussionPanel({ slug, locale, token, authorId, retrySession }: Props 
   const copy = websiteCopy[locale];
   const numbers = new Intl.NumberFormat(locale);
   const returnPath = websitePath(`/blog/${encodeURIComponent(slug)}#comments`, locale);
-  const [query, setQuery] = useState({ page: 1 });
+  const [query, setQuery] = useState<{ page: number; focusId?: string }>({ page: 1 });
   const [data, setData] = useState<Discussion | null>(null);
   const [reading, setReading] = useState(true);
   const [action, setAction] = useState<"like" | "post" | "delete" | null>(null);
   const [error, setError] = useState("");
   const [content, setContent] = useState("");
-  const [replyTo, setReplyTo] = useState<CommentReference | null>(null);
+  const [replyTo, setReplyTo] = useState<(CommentReference & { page: number }) | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const editor = useRef<HTMLTextAreaElement>(null);
   const list = useRef<HTMLOListElement>(null);
@@ -83,11 +102,15 @@ function DiscussionPanel({ slug, locale, token, authorId, retrySession }: Props 
     return () => request.abort();
   }, [slug, query]);
 
-  function load(page: number) {
+  useEffect(() => {
+    if (!reading && query.focusId) focusComment(query.focusId);
+  }, [reading, query]);
+
+  function load(page: number, focusId?: string) {
     setError("");
     setConfirmId(null);
     setReading(true);
-    setQuery({ page });
+    setQuery({ page, focusId });
   }
 
   function changePage(page: number) {
@@ -96,7 +119,7 @@ function DiscussionPanel({ slug, locale, token, authorId, retrySession }: Props 
   }
 
   function chooseReply(target: CommentReference | null) {
-    setReplyTo(target);
+    setReplyTo(target ? { ...target, page: query.page } : null);
     setConfirmId(null);
     setError("");
     editor.current?.focus({ preventScroll: true });
@@ -137,10 +160,10 @@ function DiscussionPanel({ slug, locale, token, authorId, retrySession }: Props 
     const text = content.trim();
     if (!text || !authorId) return;
     void save("post", async (auth) => {
-      await postComment(slug, text, auth, authorId, replyTo?.id);
+      const saved = await postComment(slug, text, auth, authorId, replyTo?.id);
       setContent("");
       setReplyTo(null);
-      load(1);
+      load(replyTo?.page ?? 1, replyTo ? saved.id : undefined);
     });
   }
 
@@ -215,7 +238,8 @@ function DiscussionPanel({ slug, locale, token, authorId, retrySession }: Props 
       {data && data.count > 0 && (
         <ol ref={list} className={styles.list} aria-busy={reading}>
           {data.results.map((comment) => (
-            <li key={comment.id} className={styles.comment}>
+            <li key={comment.id} id={`blog-comment-${comment.id}`} tabIndex={-1}
+              className={styles.comment} data-reply={comment.reply_to ? "" : undefined}>
               <Avatar className={styles.avatar} size={42} src={comment.author_avatar}
                 fallback={Array.from(comment.author_name)[0]?.toUpperCase() || t("R", "خ")} />
               <div className={styles.byline}>

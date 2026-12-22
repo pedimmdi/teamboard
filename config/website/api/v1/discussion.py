@@ -1,5 +1,8 @@
+from collections import defaultdict
+
 from django.db import transaction
 from django.db.models import Count, Q
+from django.db.models.expressions import RawSQL
 from django.shortcuts import get_object_or_404
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
@@ -29,6 +32,37 @@ def like_summary(post, user):
     return {"like_count": counts["total"], "liked": bool(counts["mine"])}
 
 
+def thread_page(comments, root_ids, post_id):
+    """Fetch only this page's descendants, without a query for each reply level."""
+    if not root_ids:
+        return []
+    thread_ids = RawSQL(
+        """
+        WITH RECURSIVE thread(id) AS (
+            SELECT unnest(%s::uuid[])
+            UNION
+            SELECT child.id FROM website_blogcomment child
+            JOIN thread ON child.reply_to_id = thread.id
+            WHERE child.post_id = %s AND child.is_visible
+        )
+        SELECT id FROM thread
+        """,
+        (root_ids, post_id),
+    )
+    children = defaultdict(list)
+    roots = set(root_ids)
+    # Keep roots newest first and show each conversation in reading order.
+    for comment in comments.filter(pk__in=thread_ids).order_by("created_at", "id"):
+        children[None if comment.pk in roots else comment.reply_to_id].append(comment)
+    pending = children[None]
+    ordered = []
+    while pending:
+        comment = pending.pop()
+        ordered.append(comment)
+        pending.extend(reversed(children.get(comment.pk, ())))
+    return ordered
+
+
 @method_decorator([never_cache, vary_on_headers("Authorization")], name="dispatch")
 class BlogDiscussionView(APIView):
     permission_classes = [permissions.IsAuthenticatedOrReadOnly]
@@ -46,13 +80,15 @@ class BlogDiscussionView(APIView):
         # Serialize writes for this article, including concurrent publication changes.
         if self.request.method not in permissions.SAFE_METHODS:
             posts = posts.select_for_update()
+        else:
+            posts = posts.annotate(comment_count=Count("comments", filter=Q(comments__is_visible=True)))
         return get_object_or_404(posts, slug=slug)
 
 
 class BlogCommentsView(BlogDiscussionView):
     @extend_schema(
         tags=["Website"], operation_id="website_blog_comments",
-        parameters=[OpenApiParameter("page", int, description="Page number, 10 comments per page.")],
+        parameters=[OpenApiParameter("page", int, description="Page number, 10 top-level comments plus their replies per page.")],
         responses=BlogDiscussionSerializer,
     )
     def get(self, request, slug):
@@ -68,10 +104,15 @@ class BlogCommentsView(BlogDiscussionView):
         )
         paginator = PageNumberPagination()
         paginator.page_size = 10
-        page = paginator.paginate_queryset(comments, request)
+        # A reply to a removed or moderated comment starts a new visible thread.
+        roots = comments.filter(
+            Q(reply_to__isnull=True) | Q(reply_to__is_visible=False) | ~Q(reply_to__post_id=post.pk)
+        )
+        root_ids = paginator.paginate_queryset(roots.values_list("id", flat=True), request)
+        page = thread_page(comments, root_ids, post.pk)
         data = BlogCommentSerializer(page, many=True, context={"request": request}).data
         response = paginator.get_paginated_response(data)
-        response.data.update(like_summary(post, request.user))
+        response.data.update(count=post.comment_count, **like_summary(post, request.user))
         return response
 
     @extend_schema(

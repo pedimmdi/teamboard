@@ -626,7 +626,7 @@ paths:
         name: page
         schema:
           type: integer
-        description: Page number, 10 comments per page.
+        description: Page number, 10 top-level comments plus their replies per page.
       - in: path
         name: slug
         schema:
