@@ -10,6 +10,7 @@
 }
 
 .feedback { min-block-size: 366px; }
+.feedback:has(.warning) { min-block-size: 390px; }
 .code {
   display: block;
   line-height: 84px;

@@ -1017,7 +1017,7 @@
 
 .mobileHeaderActions {
   display: flex;
-  gap: 8px;
+  gap: 10px;
 }
 
 .mobileHeaderActions a {
@@ -1058,7 +1058,7 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 8px;
+    gap: 12px;
     min-width: 0;
   }
 
@@ -1112,16 +1112,17 @@
 
 .profileGrid, .securityGrid {
   display: grid;
-  grid-template-columns: minmax(0, 0.56fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr);
   gap: 16px;
 }
 .profileGrid > :nth-child(n+3) { grid-column: 1 / -1; }
 .card h2 { font-size: 18px; line-height: 30px; }
-.securityGrid { grid-template-columns: minmax(0, 1fr) minmax(0, .56fr); align-items: start; }
+.securityGrid { grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr); align-items: start; }
 .securityAside { display: grid; min-width: 0; gap: 16px; }
 .securityAside p, .requirement { color: var(--muted); font-size: 14px; }
 .securityAside .requirementMet { color: var(--success); }
 .securityAside .secondaryButton { text-align: center; }
+.inlineRequirements { display: none; }
 .sessionsList { padding: 12px 20px; gap: 0; border-radius: 12px; background: var(--surface); }
 .sessionColumns, .sessionCard {
   display: grid;
@@ -1149,4 +1150,65 @@
 }
 @media (max-width: 500px) {
   .sessionCard .dangerButton { grid-column: 1 / -1; grid-row: auto; margin-block-start: 6px; justify-self: stretch; }
+}
+
+.profileGrid .card, .securityGrid .card { border-radius: 14px; }
+@media (min-width: 1041px) {
+  .pageHeader, .pageHeaderWithAction { min-height: 68px; }
+  .pageHeader h1, .pageHeaderWithAction h1 { line-height: 42px; }
+  .content:has(.profileGrid) { gap: 20px; }
+  .profileGrid > .card:nth-child(-n+2) { min-height: 312px; }
+}
+@media (max-width: 767px) {
+  .profileGrid, .securityGrid, .securityAside { gap: 12px; }
+  .profileGrid .card, .securityGrid .card { padding: 14px 15px; gap: 12px; }
+  .profileGrid .fieldRow, .profileGrid .actions { flex-direction: row; gap: 10px; }
+  .profileGrid .actions > button { min-width: 0; flex: 1; }
+  .profileGrid .field select { padding-inline: 6px; }
+  .profileGrid .field input, .profileGrid .field select { min-width: 0; }
+}
+@media (max-width: 360px) {
+  .profileGrid .fieldRow, .profileGrid .actions { flex-direction: column; }
+}
+
+@media (max-width: 767px) {
+  .securityGrid .card { padding-block: 9px 17px; gap: 11px; }
+  .securityGrid > form { min-height: 535px; }
+  .securityGrid .passwordFields {
+    gap: 7px;
+  }
+  .passwordFields > div { gap: 4px; }
+  .passwordFields label { line-height: 23px; }
+  .passwordFields input { height: 43px; border-radius: 9px; font-size: 16px; }
+  .passwordFields input:not(:focus) { border-color: var(--border); }
+  .passwordFields input::placeholder { font-size: 14px; color: var(--muted); }
+
+  .requirementsCard, .securityAside:has(.requirementsCard:only-child) { display: none; }
+  .inlineRequirements { display: flex; flex-wrap: wrap; margin-block-start: 1px; }
+  .inlineRequirements .requirement { font-size: 13px; line-height: 27px; gap: 4px; }
+  .inlineRequirements .requirement + .requirement:not(:last-child)::before {
+    content: "·";
+    margin-inline-start: 4px;
+    color: var(--muted);
+  }
+  .inlineRequirements .requirement:last-child { flex-basis: 100%; }
+  .inlineRequirements .requirement:not(.requirementMet) .requirementIcon { display: none; }
+  .inlineRequirements .requirementMet { color: var(--success); }
+  .securityGrid .warningAlert {
+    align-items: center;
+    min-height: 56px;
+    padding: 7px 11px;
+    gap: 8px;
+    border: 0;
+    border-radius: 9px;
+  }
+  .securityGrid .warningAlert p, .securityAside p { font-size: 13px; }
+  .securityAside .card { min-height: 162px; gap: 7px; }
+  .securityAside p { min-height: 39px; display: flex; align-items: center; }
+  .securityGrid .actions, .securityAside .secondaryButton { margin-block-start: auto; }
+  .securityGrid .primaryButton, .securityGrid .secondaryButton {
+    padding-block: 9px;
+    border-radius: 9px;
+    white-space: normal;
+  }
 }

@@ -13,8 +13,11 @@ import {
 } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { regionalLocale } from "@/lib/locale";
+import { WebsiteIcon } from "@/components/website/website-icons";
 
 import styles from "../dashboard.module.css";
+import account from "../account-mobile.module.css";
+import mobile from "./sessions.module.css";
 
 function MonitorIcon() {
   return (
@@ -81,45 +84,18 @@ function getDeviceInfo(userAgent: string, t: Translator) {
     browser = t("Safari", "سافاری");
   }
 
-  const deviceLabel = (english: string, persian: string) => t(
-    `${browser} on ${english}`,
-    `${browser} در ${persian}`,
-  );
-
-  if (isIPhone) {
-    return {
-      name: deviceLabel("iPhone", "آیفون"),
-      type: "phone" as const,
-    };
-  }
-
-  if (isIPad) {
-    return {
-      name: deviceLabel("iPad", "آیپد"),
-      type: "phone" as const,
-    };
-  }
-
-  if (isAndroid) {
-    return {
-      name: deviceLabel("Android", "اندروید"),
-      type: "phone" as const,
-    };
-  }
-
-  let name = deviceLabel("Desktop", "رایانه");
-
-  if (ua.includes("mac os")) {
-    name = deviceLabel("macOS", "مک");
-  } else if (ua.includes("windows")) {
-    name = deviceLabel("Windows", "ویندوز");
-  } else if (ua.includes("linux")) {
-    name = deviceLabel("Linux", "لینوکس");
-  }
+  let system = t("Desktop", "رایانه");
+  if (isIPhone) system = t("iPhone", "آیفون");
+  else if (isIPad) system = t("iPad", "آیپد");
+  else if (isAndroid) system = t("Android", "اندروید");
+  else if (ua.includes("mac os")) system = t("macOS", "مک");
+  else if (ua.includes("windows")) system = t("Windows", "ویندوز");
+  else if (ua.includes("linux")) system = t("Linux", "لینوکس");
 
   return {
-    name,
-    type: "desktop" as const,
+    name: t(`${browser} on ${system}`, `${browser} در ${system}`),
+    shortName: `${browser} · ${system}`,
+    phone: isIPhone || isIPad || isAndroid,
   };
 }
 
@@ -154,7 +130,7 @@ function formatRelativeTime(dateString: string, locale: ReturnType<typeof useLoc
 }
 
 export default function SessionsPage() {
-  const { locale, t, formatNumber } = useLocale();
+  const { locale, t, formatNumber, formatDate } = useLocale();
   const { accessToken, isAuthenticated, isLoading } = useAuth();
 
   const [loadedPage, setLoadedPage] = useState<{ number: number; data: PaginatedSessions } | null>(null);
@@ -258,27 +234,40 @@ export default function SessionsPage() {
   };
 
   const sessions = sessionPage?.results ?? [];
+  const paginated = Boolean(sessionPage?.previous || sessionPage?.next);
   const hasOtherSessions = (sessionPage?.count ?? 0) > 1 || sessions.some((session) => !session.is_current);
   const busy = isLoadingSessions || isRevokingOthers || revokingId !== null;
 
   return (
-    <section className={styles.page}>
-      <div className={styles.content}>
-        <header className={styles.pageHeaderWithAction}>
-          <div>
+    <section className={`${styles.page} ${mobile.sessions}`}>
+      <div className={`${styles.content} ${mobile.content}`}>
+        <header className={`${styles.pageHeaderWithAction} ${mobile.header}`}>
+          <div className={account.intro}>
             <h1>{t("Active sessions", "نشست‌های فعال")}</h1>
             <p>{t("Devices that are currently signed in to your account.", "دستگاه‌هایی که اکنون به حساب شما وارد شده‌اند.")}</p>
           </div>
 
           <button
             type="button"
-            className={styles.dangerButton}
+            className={`${styles.dangerButton} ${mobile.danger}`}
             onClick={handleRevokeOthers}
             disabled={busy || !hasOtherSessions}
           >
             {isRevokingOthers
               ? t("Signing out...", "در حال خروج…")
               : t("Sign out of other devices", "خروج از حساب در سایر دستگاه‌ها")}
+          </button>
+          <button
+            type="button"
+            aria-label={t("Refresh sessions", "به‌روزرسانی نشست‌ها")}
+            className={mobile.refresh}
+            onClick={() => loadPage(displayedPage)}
+            disabled={busy}
+          >
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2"
+              strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M20 5v6h-6m6-1a8 8 0 1 0-2 8" />
+            </svg>
           </button>
         </header>
 
@@ -305,35 +294,52 @@ export default function SessionsPage() {
           ) : (
             sessions.map((session) => {
               const device = getDeviceInfo(session.user_agent, t);
+              const lastSeen = session.last_seen_at;
+              const relative = formatRelativeTime(lastSeen, locale, t);
+              const date = formatDate(lastSeen, { day: "numeric", month: "short", year: "numeric" });
+              const time = formatDate(lastSeen, { hour: "2-digit", minute: "2-digit", hour12: false });
 
               return (
                 <div
                   key={session.id}
-                  className={styles.sessionCard}
+                  className={`${styles.sessionCard} ${mobile.card}`}
+                  data-current={session.is_current}
                 >
-                  <div className={styles.sessionDetails}>
-                    <div className={styles.deviceIcon}>
-                    {device.type === "phone" ? (
-                      <PhoneIcon />
-                    ) : (
-                      <MonitorIcon />
-                    )}
+                  <div className={`${styles.sessionDetails} ${mobile.details}`}>
+                    <div className={`${styles.deviceIcon} ${mobile.icon}`}>
+                      {device.phone ? <PhoneIcon /> : <MonitorIcon />}
+                    </div>
+                    <span className={`${styles.sessionTitle} ${mobile.title}`}>
+                      <span className={mobile.wide}>{device.name}</span>
+                      <span className={mobile.compact}>{device.shortName}</span>
+                    </span>
                   </div>
-
-                    <span className={styles.sessionTitle}>{device.name}</span>
-                  </div>
-                  <span><span className={styles.mobileLabel}>{t("IP", "نشانی IP")} </span><bdi>{session.ip_address ?? t("Unavailable", "در دسترس نیست")}</bdi></span>
-                  <span><span className={styles.mobileLabel}>{t("Last active", "آخرین فعالیت")} </span>{formatRelativeTime(session.last_seen_at, locale, t)}</span>
+                  <span className={mobile.address}>
+                    <span className={`${styles.mobileLabel} ${mobile.wide}`}>{t("IP", "نشانی IP")} </span>
+                    <bdi><span className={mobile.compact}>{t("IP", "نشانی IP")} </span><bdi>{session.ip_address ?? t("Unavailable", "در دسترس نیست")}</bdi></bdi>
+                  </span>
+                  <span className={mobile.activity}>
+                    <span className={`${styles.mobileLabel} ${account.intro}`}>{t("Last active", "آخرین فعالیت")} </span>
+                    <time dateTime={lastSeen}>
+                      <span className={mobile.wide}>{relative}</span>
+                      <span className={mobile.compact}>{session.is_current ? relative : `${date} · ${time}`}</span>
+                    </time>
+                  </span>
                   {session.is_current ? (
-                    <span className={styles.successBadge}>{t("This device", "این دستگاه")}</span>
+                    <span className={`${styles.successBadge} ${mobile.current}`}>{t("This device", "این دستگاه")}</span>
                   ) : (
                     <button
                       type="button"
-                      className={styles.dangerButton}
+                      className={`${styles.dangerButton} ${mobile.danger}`}
                       onClick={() => handleRevoke(session.id)}
                       disabled={busy}
                     >
-                      {revokingId === session.id ? t("Revoking...", "در حال پایان دادن…") : t("Revoke", "پایان دادن به نشست")}
+                      {revokingId === session.id ? t("Revoking...", "در حال پایان دادن…") : (
+                        <>
+                          <span className={mobile.wide}>{t("Revoke", "پایان دادن به نشست")}</span>
+                          <span className={mobile.compact}>{t("Revoke", "پایان نشست")}</span>
+                        </>
+                      )}
                     </button>
                   )}
                 </div>
@@ -342,22 +348,32 @@ export default function SessionsPage() {
           )}
         </div>
 
-        {(sessionPage?.previous || sessionPage?.next) && (
-          <nav className={styles.sessionsPagination} aria-label={t("Session pages", "صفحه‌های نشست‌ها")}>
+        {sessionPage && sessions.length > 0 && (
+          <nav className={`${styles.sessionsPagination} ${mobile.pagination}`} data-paginated={paginated}
+            aria-label={t("Session pages", "صفحه‌های نشست‌ها")}>
             <button type="button" className={styles.secondaryButton}
+              aria-label={t("Previous page", "صفحهٔ قبل")}
               disabled={busy || !sessionPage.previous} onClick={() => loadPage(displayedPage - 1)}>
-              {t("Previous page", "صفحهٔ قبل")}
+              <span className={mobile.wide}>{t("Previous page", "صفحهٔ قبل")}</span>
+              <span className={mobile.compact}>{t("Previous", "قبلی")}</span>
             </button>
-            <span aria-live="polite">{t(`Page ${formatNumber(displayedPage)}`, `صفحهٔ ${formatNumber(displayedPage)}`)}</span>
+            <span aria-live="polite">
+              {paginated ? t(`Page ${formatNumber(displayedPage)}`, `صفحهٔ ${formatNumber(displayedPage)}`) :
+                t(`Showing 1–${formatNumber(sessions.length)} of ${formatNumber(sessionPage.count)}`,
+                  `نمایش ۱ تا ${formatNumber(sessions.length)} از ${formatNumber(sessionPage.count)}`)}
+            </span>
             <button type="button" className={styles.secondaryButton}
+              aria-label={t("Next page", "صفحهٔ بعد")}
               disabled={busy || !sessionPage.next} onClick={() => loadPage(displayedPage + 1)}>
-              {t("Next page", "صفحهٔ بعد")}
+              <span className={mobile.wide}>{t("Next page", "صفحهٔ بعد")}</span>
+              <span className={mobile.compact}>{t("Next", "بعدی")}</span>
             </button>
           </nav>
         )}
 
-        <p className={styles.sessionHint}>
-          {t("Revoking a session signs that device out immediately.", "پایان دادن به نشست بلافاصله آن دستگاه را از حسابتان خارج می‌کند.")}
+        <p className={`${styles.sessionHint} ${mobile.hint}`}>
+          <WebsiteIcon name="lock" width="18" height="18" />
+          {t("Revoking a session signs that device out immediately", "با پایان نشست، آن دستگاه بلافاصله از حساب خارج می‌شود")}
         </p>
       </div>
     </section>

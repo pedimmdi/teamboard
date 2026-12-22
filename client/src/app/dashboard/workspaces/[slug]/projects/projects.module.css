@@ -713,7 +713,30 @@
   border: 0;
   overflow: visible;
 }
-.projectIdentity { font-size: 17px; gap: 14px; }
+.projectIdentity { font-size: 17px; gap: 12px; }
+.projectIdentity strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.projectIdentity > span:last-child,
+.clickableCard .mobileTitle > span:last-child {
+  color: var(--primary);
+  margin-inline-start: auto;
+  inline-size: 16px;
+  block-size: 16px;
+}
+.projectBoardCard .badge, .clickableCard .badge {
+  justify-content: center;
+  min-width: 70px;
+  min-height: 24px;
+  padding: 4px 12px;
+  font-size: 11px;
+  font-weight: 600;
+}
+.projectBoardCard .manager, .clickableCard .manager { min-width: 94px; }
+.projectBoardCard .badge[data-role-tone="member"], .clickableCard .badge[data-role-tone="member"] {
+  color: var(--primary);
+  background: var(--primary-soft);
+}
+.projectsHeader .primaryButton { padding-block: 9px; }
+.projectsHeader + .projectView button { min-width: 93px; }
 .projectIdentity .avatar, .projectLink .avatar { width: 38px; height: 38px; flex: none; border-radius: 10px; font-size: 17px; }
 .projectBoardCard .rowDescription { white-space: normal; font-size: 12px; line-height: 21px; margin: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
 .projectBoardCard .mobileFooter { border-block-start: 1px solid var(--border); padding-top: 16px; display: flex; justify-content: space-between; font-size: 11px; }
@@ -738,6 +761,27 @@
 }
 @media (max-width: 767px) {
   .projectHeader { flex-direction: row; align-items: center; gap: 8px; min-height: 48px; }
+  .page:has(.projectsHeader) { padding-block-start: 16px; }
+  .projectsHeader {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .projectsHeader ~ .tableCard { box-shadow: none; }
+  .projectsHeader ~ .tableCard .mobileList { gap: 14px; }
+  .mobileCard.clickableCard { padding: 12px 13px 8px; }
+  .clickableCard .mobileTitle { align-items: center; height: 40px; }
+  .clickableCard .projectLink { gap: 12px; font-size: 15px; font-weight: 700; }
+  .clickableCard .projectLink bdi { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .mobileCard.clickableCard .rowDescription { line-height: 26px; min-height: 26px; margin: 3px 0 2px; }
+  .clickableCard .mobileFooter { margin-top: 0; }
+  .mobileCreate { width: 100%; margin-top: 14px; min-height: 44px; gap: 6px; font-size: 13px; }
+  .projectsHeader ~ .tableCard .pagination { padding: 14px 0 0; gap: 6px; }
+  .projectsHeader ~ .tableCard .paginationButtons { gap: 8px; }
+  .projectsHeader ~ .tableCard .secondaryButton { min-width: clamp(60px, 20vw, 84px); min-height: 34px; padding: 6px 8px; font-size: 12px; }
   .titleRow { gap: 6px; }
   .header h1 { font-size: 24px; }
   .projectHeader h1 { font-size: 18px; }

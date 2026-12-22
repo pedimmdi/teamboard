@@ -25,6 +25,7 @@ import { useAuth } from "@/lib/auth";
 import { websitePath } from "@/lib/website";
 
 import styles from "./dashboard.module.css";
+import mobile from "./account-mobile.module.css";
 
 type DashboardLayoutProps = {
   children: ReactNode;
@@ -483,8 +484,9 @@ function DashboardShell({ children }: DashboardLayoutProps) {
         </div>
       </header>
 
-      <main className={styles.main}>
-        {(isProfile || isSecurity || isSessions) && (
+      <main className={isSessions ? `${styles.main} ${mobile.sessionsMain}` : styles.main}>
+        {children}
+        {(isProfile || pathname === "/dashboard/security") && (
           <nav
             className={styles.mobileAccountNav}
             aria-label={t("Account navigation", "ناوبری حساب کاربری")}
@@ -510,7 +512,6 @@ function DashboardShell({ children }: DashboardLayoutProps) {
             {sessionActions}
           </nav>
         )}
-        {children}
       </main>
 
       <nav className={styles.mobileTabBar} aria-label={t("Dashboard", "داشبورد")}>

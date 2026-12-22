@@ -12,7 +12,7 @@ const workspaceViews = [
   ["settings", "Settings", "تنظیمات"],
 ];
 const projectViews = [
-  ["tasks", "New task", "کار جدید"],
+  ["tasks", "Add list", "افزودن فهرست"],
   ["calendar", "Calendar", "تقویم"],
   ["chat", "Chats", "گفت‌وگوها"],
   ["reports", "Reports", "گزارش‌ها"],
@@ -85,6 +85,13 @@ for (const locale of ["en", "fa"]) {
             await page.setViewportSize({ width: 390, height: 844 });
             await expect(target).toBeVisible();
             await expectReflow(page);
+            if (route === "projects") {
+              const arrows = page.locator('article span[style*="arrow-right.svg"]');
+              await expect(arrows.first()).toBeVisible();
+              for (const arrow of await arrows.all()) {
+                await expect(arrow).toHaveCSS("transform", isPersian ? "matrix(-1, 0, 0, 1, 0, 0)" : "none");
+              }
+            }
             if (route === "chat") {
               const send = page.getByRole("button", { name: label("Send message", "ارسال پیام"), exact: true });
               await expect(send).toBeVisible();

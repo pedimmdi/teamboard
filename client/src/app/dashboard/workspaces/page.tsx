@@ -129,6 +129,17 @@ export default function WorkspacesPage() {
           count,
         );
 
+  const createAction = (isLoading || error || count > 0) && (
+    <button
+      type="button"
+      className={styles.primaryButton}
+      onClick={() => setIsCreateOpen(true)}
+      disabled={!accessToken}
+    >
+      {t("Create workspace", "ایجاد فضای کاری")}
+    </button>
+  );
+
   return (
     <div className={styles.page}>
       <div className={styles.content}>
@@ -143,15 +154,14 @@ export default function WorkspacesPage() {
           </div>
 
           <div className={styles.headerActions}>
-            <Link className={styles.secondaryButton} href="/accept-invitation/">{t("Accept an invitation", "پذیرش دعوت")}</Link>
-            {(isLoading || error || count > 0) && <button
-              type="button"
-              className={styles.primaryButton}
-              onClick={() => setIsCreateOpen(true)}
-              disabled={!accessToken}
-            >
-              {t("Create workspace", "ایجاد فضای کاری")}
-            </button>}
+            <Link className={styles.secondaryButton} href="/accept-invitation/">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none"
+                stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true">
+                <path d="M2 3.5h12v9H2zM2 4l6 4.5L14 4" />
+              </svg>
+              {t("Accept an invitation", "پذیرش دعوت")}
+            </Link>
+            {createAction}
           </div>
         </header>
 
@@ -225,9 +235,9 @@ export default function WorkspacesPage() {
               ))}
             </div>
 
-            {(hasPrevious || hasNext) && <div className={styles.pagination}>
+            <div className={styles.pagination}>
               <span className={styles.paginationInfo}>
-                {t("Showing", "نمایش")} <bdi>{formatNumber(startItem)}–{formatNumber(endItem)}</bdi> {t("of", "از")} {formatNumber(count)}
+                {t("Showing", "نمایش")} {formatNumber(startItem)}{t("–", " تا ")}{formatNumber(endItem)} {t("of", "از")} {formatNumber(count)}
               </span>
 
               <div className={styles.paginationActions}>
@@ -255,9 +265,10 @@ export default function WorkspacesPage() {
                   {t("Next", "بعدی")}
                 </button>
               </div>
-            </div>}
+            </div>
           </>
         )}
+        {createAction}
       </div>
 
       {isCreateOpen && accessToken && (

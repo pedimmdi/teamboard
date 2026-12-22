@@ -62,7 +62,7 @@ export default function TaskDeletionApprovalPage() {
     "این درخواست دیگر معتبر نیست، در صورت نیاز از برنامه هوش مصنوعی دوباره درخواست حذف بدهید");
 
   return (
-    <AuthShell variant="review">
+    <AuthShell variant="deletion">
       <section className={styles.panel}>
         <span className={`${styles.icon} ${styles.trash}`}>
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

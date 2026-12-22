@@ -1,6 +1,6 @@
 .inbox { max-width: 1240px; margin-inline: auto; }
 .heading { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
-.heading h1 { margin: 0; font-size: clamp(24px, 4vw, 30px); letter-spacing: -.025em; }
+.heading h1 { margin: 0; font-size: 32px; line-height: 44px; }
 .heading p, .state p, .content p { color: var(--text-secondary); margin: 5px 0 0; font-size: 14px; }
 .headingIcon, .icon {
   display: inline-grid; place-items: center; flex: none; width: 42px; height: 42px;
@@ -20,6 +20,8 @@
   color: var(--foreground); border: 1px solid var(--border-strong); background: var(--surface); border-radius: 8px; cursor: pointer;
 }
 .panel button:disabled { opacity: .55; cursor: default; }
+.heading p { margin-top: 4px; line-height: 24px; }
+.toolbar button { line-height: 20px; }
 .filters button { flex: 1; min-height: 28px; padding: 3px 12px; font-size: 12px; border: none; background: transparent; white-space: nowrap; }
 .filters button[aria-pressed=true] { background: var(--surface); color: var(--primary); }
 .panel button:hover:not(:disabled) { background: var(--primary-soft); color: var(--primary); }
@@ -30,6 +32,7 @@
   display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start;
   position: relative; gap: 12px; padding: 14px 16px; min-height: 98px;
 }
+.row[data-unread=true] { background: var(--primary-soft); }
 .row[data-unread=true]::before { content: ""; position: absolute; inset-block-start: 6px; inset-inline-start: 6px; width: 6px; height: 6px; background: var(--primary); border-radius: 50%; }
 .icon { width: 36px; height: 36px; font-weight: 700; }
 .icon[data-tone="workspace"] { color: var(--success); background: var(--success-background); }
@@ -46,13 +49,20 @@ button.primary { margin-top: 16px; background: var(--primary); color: var(--prim
 button.primary:hover:not(:disabled) { background: var(--primary-hover); color: var(--primary-foreground); }
 .actionError { color: var(--danger); background: var(--danger-background); margin: 12px; padding: 12px; border-radius: 8px; }
 @media (max-width: 640px) {
+  .heading { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .toolbar, .row, .footer { padding-inline: 12px; }
   .filters { width: 100%; gap: 0; }
   .filters button { padding: 4px 2px; }
   .toolbar { padding: 0; background: transparent; }
-  .actions { width: 100%; justify-content: space-between; }
-  .row { grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; }
+  .actions { width: 100%; justify-content: space-between; flex-wrap: wrap; }
+  .actions span { order: 1; }
+  .row { grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; min-height: 104px; }
+  .row[data-unread=true] { min-height: 136px; }
   .icon { grid-row: span 2; }
-  .rowActions { flex-direction: row; align-items: center; justify-content: space-between; gap: 4px; flex-wrap: wrap; }
-  .rowActions button { margin-inline-end: 0; padding-inline: 5px; }
+  .rowActions { flex-direction: row; grid-column: 1 / -1; align-items: end; justify-content: flex-end; gap: 6px; flex-wrap: wrap; }
+  .rowActions time { position: absolute; inset-block-start: 8px; inset-inline-end: 12px; font-size: 10px; }
+  .row { border: 1px solid var(--border); padding-block: 28px 8px; }
+  .row[data-unread=true] .icon { background: var(--surface); }
+  .rowActions button:first-of-type:not(:last-child) { background: var(--primary); color: var(--primary-foreground); }
+  .rowActions button { min-width: min(140px, 46%); padding: 4px 8px; min-height: 30px; }
 }

@@ -8,3 +8,7 @@
   mask-repeat: no-repeat;
   mask-size: contain;
 }
+
+.forward:dir(rtl) {
+  transform: scaleX(-1);
+}

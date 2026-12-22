@@ -14,6 +14,7 @@ import { useAuth } from "@/lib/auth";
 import type { AccountTimeZone, CalendarSystem } from "@/lib/account-dates";
 
 import styles from "../dashboard.module.css";
+import mobile from "../account-mobile.module.css";
 
 function getInitials(firstName: string, lastName: string) {
   const first = firstName.trim().charAt(0);
@@ -313,7 +314,7 @@ export default function DashboardPage() {
   return (
     <section className={styles.page}>
       <div className={styles.content}>
-        <header className={styles.pageHeader}>
+        <header className={`${styles.pageHeader} ${mobile.intro}`}>
           <div>
             <h1>{t("Profile", "نمایه")}</h1>
             <p>{t("Manage your personal information.", "اطلاعات شخصی خود را مدیریت کنید.")}</p>

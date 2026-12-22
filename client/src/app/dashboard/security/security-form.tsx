@@ -11,11 +11,12 @@ import { changePassword } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 
 import styles from "../dashboard.module.css";
+import mobile from "../account-mobile.module.css";
 
 function AlertIcon() {
   return (
     <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
-      <circle cx="10" cy="10" r="6.5" stroke="currentColor" strokeWidth="1.5" />
+      <path d="M8.7 3.6a1.5 1.5 0 0 1 2.6 0l6.4 11.1a1.5 1.5 0 0 1-1.3 2.3H3.6a1.5 1.5 0 0 1-1.3-2.3Z" stroke="currentColor" strokeWidth="1.5" />
       <path
         d="M10 6.8V10.2M10 13.1V13.2"
         stroke="currentColor"
@@ -80,6 +81,20 @@ export default function SecurityForm({ aiEnabled }: { aiEnabled: boolean }) {
     return null;
   }
 
+  const requirementTitle = t("Password requirements", "شرایط گذرواژه");
+  const passwordRules = [
+    { met: requirements.length, label: t("At least 8 characters", "حداقل ۸ نویسه") },
+    { met: requirements.notNumeric, label: t("Not entirely numeric", "فقط عدد نباشد") },
+    { met: requirements.notCommon, label: t("Avoid commonly used passwords", "از گذرواژه‌های رایج استفاده نکنید") },
+  ].map(({ met, label }) => (
+    <div key={label} className={`${styles.requirement} ${met ? styles.requirementMet : ""}`}>
+      <span className={styles.requirementIcon}>
+        <CheckIcon />
+      </span>
+      <span>{label}</span>
+    </div>
+  ));
+
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
@@ -120,7 +135,7 @@ export default function SecurityForm({ aiEnabled }: { aiEnabled: boolean }) {
   return (
     <section className={`${styles.page} ${styles.securityPage}`}>
       <div className={styles.content}>
-        <header className={styles.pageHeaderWithAction}>
+        <header className={`${styles.pageHeaderWithAction} ${mobile.intro}`}>
           <div>
             <h1>{t("Security", "امنیت")}</h1>
             <p>{t("Update your password to keep your account secure.", "گذرواژه و دسترسی به حسابتان را مدیریت کنید")}</p>
@@ -147,6 +162,7 @@ export default function SecurityForm({ aiEnabled }: { aiEnabled: boolean }) {
                 id="new-password"
                 name="new_password"
                 label={t("New password", "گذرواژه جدید")}
+                placeholder={t("Enter new password", "گذرواژه جدید را وارد کنید")}
                 value={newPassword}
                 onChange={(event) => setNewPassword(event.target.value)}
                 autoComplete="new-password"
@@ -159,6 +175,7 @@ export default function SecurityForm({ aiEnabled }: { aiEnabled: boolean }) {
                 id="confirm-new-password"
                 name="password_confirm"
                 label={t("Confirm new password", "تکرار گذرواژه جدید")}
+                placeholder={t("Repeat new password", "گذرواژه جدید را تکرار کنید")}
                 value={passwordConfirm}
                 onChange={(event) => setPasswordConfirm(event.target.value)}
                 autoComplete="new-password"
@@ -169,17 +186,21 @@ export default function SecurityForm({ aiEnabled }: { aiEnabled: boolean }) {
               />
             </div>
 
+            <div className={styles.inlineRequirements} role="group" aria-label={requirementTitle}>
+              {passwordRules}
+            </div>
+
             <div className={styles.warningAlert}>
               <span className={styles.alertIcon}>
                 <AlertIcon />
               </span>
               <p>
-                {t("You'll be signed out on all devices after changing your password.", "پس از تغییر گذرواژه، از حساب خود در همه دستگاه‌ها خارج می‌شوید.")}
+                {t("Changing your password signs you out of all devices", "با تغییر گذرواژه، از همه دستگاه‌ها خارج می‌شوید")}
               </p>
             </div>
 
             {errorMessage && (
-              <p className={styles.errorMessage}>{localizeAccountMessage(locale, errorMessage, "تغییر گذرواژه انجام نشد.")}</p>
+              <p className={styles.errorMessage} role="alert">{localizeAccountMessage(locale, errorMessage, "تغییر گذرواژه انجام نشد")}</p>
             )}
 
             <div className={styles.actions}>
@@ -193,42 +214,9 @@ export default function SecurityForm({ aiEnabled }: { aiEnabled: boolean }) {
             </div>
           </form>
           <div className={styles.securityAside}>
-            <section className={styles.card}>
-              <h2>{t("Password requirements", "شرایط گذرواژه")}</h2>
-              <div className={styles.requirements}>
-                <div
-                  className={`${styles.requirement} ${
-                    requirements.length ? styles.requirementMet : ""
-                  }`}
-                >
-                  <span className={styles.requirementIcon}>
-                    <CheckIcon />
-                  </span>
-                  <span>{t("At least 8 characters", "حداقل ۸ نویسه")}</span>
-                </div>
-
-                <div
-                  className={`${styles.requirement} ${
-                    requirements.notNumeric ? styles.requirementMet : ""
-                  }`}
-                >
-                  <span className={styles.requirementIcon}>
-                    <CheckIcon />
-                  </span>
-                  <span>{t("Not entirely numeric", "فقط عدد نباشد")}</span>
-                </div>
-
-                <div
-                  className={`${styles.requirement} ${
-                    requirements.notCommon ? styles.requirementMet : ""
-                  }`}
-                >
-                  <span className={styles.requirementIcon}>
-                    <CheckIcon />
-                  </span>
-                  <span>{t("Not a commonly used password", "از گذرواژه‌های رایج استفاده نکنید")}</span>
-                </div>
-              </div>
+            <section className={`${styles.card} ${styles.requirementsCard}`}>
+              <h2>{requirementTitle}</h2>
+              <div className={styles.requirements}>{passwordRules}</div>
             </section>
             {aiEnabled && <section className={styles.card}>
               <h2>{t("AI connections", "اتصال‌های هوش مصنوعی")}</h2>

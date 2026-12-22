@@ -71,7 +71,7 @@ export default function ProjectsPage() {
   return (
     <div className={styles.page}>
       <div className={styles.content}>
-        <header className={styles.header}>
+        <header className={`${styles.header} ${styles.projectsHeader}`}>
           <div>
             <h1>{ui("Projects")}</h1>
             <p>
@@ -79,7 +79,7 @@ export default function ProjectsPage() {
               <bdi>{workspace.name}</bdi>
             </p>
           </div>
-          {canCreate && (loading || error || !!result?.count) && (
+          {canCreate && !mobile && (loading || error || !!result?.count) && (
             <button
               className={styles.primaryButton}
               onClick={() => setCreating(true)}
@@ -125,6 +125,7 @@ export default function ProjectsPage() {
                     <div className={styles.projectIdentity}>
                       <Avatar className={styles.avatar} src={project.avatar} fallback={project.name.charAt(0).toUpperCase()} size={32} />
                       <strong>{project.name}</strong>
+                      <DesignIcon name="arrow-right" />
                     </div>
                     <p className={styles.rowDescription}>{project.description}</p>
                     <div className={styles.mobileFooter}>
@@ -184,25 +185,25 @@ export default function ProjectsPage() {
                       href={`${base}/${project.id}/tasks`}
                     >
                       <Avatar className={styles.avatar} src={project.avatar} fallback={project.name.charAt(0).toUpperCase()} size={32} />
-                      {project.name}
+                      <bdi>{project.name}</bdi>
                     </Link>
-                    {badge(project.role)}
+                    <DesignIcon name="arrow-right" />
                   </div>
                   <p className={styles.rowDescription} dir="auto">{project.description}</p>
                   <div className={styles.mobileFooter}>
-                    <span>{ui("Created")} {createdDate(project.created_at)}</span>
-                    <Link
-                      href={`${base}/${project.id}/tasks`}
-                      aria-label={ui("Open {0}", project.name)}
-                    >
-                      <DesignIcon name="chevron-right" />
-                    </Link>
+                    {badge(project.role)}
+                    <span>{createdDate(project.created_at)}</span>
                   </div>
                 </article>
               ))}
             </div>
             </>}
-            {(result.previous || result.next) && <div className={styles.pagination}>
+            {mobile && canCreate && (
+              <button className={`${styles.primaryButton} ${styles.mobileCreate}`} onClick={() => setCreating(true)}>
+                <span aria-hidden="true">+</span>{ui("New project")}
+              </button>
+            )}
+            {(mobile || result.previous || result.next) && <div className={styles.pagination}>
               <span>
                 {ui("Showing")} {formatNumber(start)}–{formatNumber(start ? start + result.results.length - 1 : 0)}{" "}
                 {ui("of")} {formatNumber(result.count)}

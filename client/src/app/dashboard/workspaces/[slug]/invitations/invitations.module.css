@@ -16,13 +16,14 @@
 .heading h2 {
   margin: 0;
   font-size: 30px;
-  line-height: 44px;
+  line-height: 42px;
   font-weight: 700;
   color: var(--foreground);
 }
 
 .heading p {
-  margin: 8px 0 0;
+  margin: 4px 0 0;
+  line-height: 26px;
   font-size: 14px;
   color: var(--muted);
 }
@@ -80,6 +81,8 @@
 .table th {
   text-align: start;
   height: 46px;
+  padding-block: 10px;
+  background: var(--surface-subtle);
   color: var(--muted);
   font-weight: 600;
 }
@@ -167,32 +170,40 @@
     display: none;
   }
 
-  .mobileList {
-    display: block;
-  }
+  .heading > div:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .card { background: transparent; border: none; }
+  .mobileList { display: grid; gap: 10px; }
 
   .mobileCard {
-    padding: 16px;
-    border-bottom: 1px solid var(--border);
-  }
-
-  .mobileCard:last-child {
-    border-bottom: none;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 6px;
+    align-items: center;
+    min-height: 98px;
+    padding: 9px 11px;
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    background: var(--surface);
   }
 
   .mobileTop {
+    grid-column: 1 / -1;
+    font-size: 13px;
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     justify-content: space-between;
     flex-wrap: wrap;
-    gap: 12px;
+    gap: 6px;
   }
+
+  .mobileTop .email { min-width: 0; flex: 1; line-height: 20px; }
+  .badge { min-width: 96px; line-height: 16px; justify-content: center; }
 
   .mobileDates {
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    margin-top: 14px;
+    gap: 2px;
+    line-height: 19px;
     color: var(--muted);
     font-size: 12px;
   }
@@ -227,15 +238,22 @@
 }
 
 @media (max-width: 768px) {
-  .headingActions {
-    width: 100%;
-    justify-content: space-between;
-    flex-wrap: wrap;
+  .section {
+    min-height: calc(100dvh - 198px);
+    gap: 12px;
   }
 
+  .heading, .headingActions, .card { display: contents; }
+  .count { display: none; }
+
   .inviteButton {
-    flex-shrink: 0;
+    order: 1;
+    min-height: 44px;
+    margin-block-start: auto;
   }
+
+  .footer { order: 2; padding: 0; gap: 8px; font-size: 12px; }
+  .pagination button { min-width: 82px; min-height: 34px; }
 }
 
 .actionCell {
@@ -251,7 +269,6 @@
 .mobileActions {
   display: flex;
   justify-content: flex-end;
-  margin-top: 10px;
 }
 
 .actionError,
@@ -272,8 +289,4 @@
   border: 1px solid var(--success-border);
   background: var(--success-background);
   color: var(--success);
-}
-
-@media (max-width: 767px) {
-  .heading h2 { font-size: 24px; line-height: 32px; }
 }

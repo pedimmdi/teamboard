@@ -1,4 +1,4 @@
-.infoCard { display: flex; align-items: center; gap: 16px; padding: 18px 20px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.infoCard { display: flex; align-items: center; gap: 16px; min-height: 106px; padding: 18px 20px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
 .orgIcon { flex: 0 0 62px; display: grid; place-items: center; height: 62px; border-radius: 14px; background: var(--primary-soft); color: var(--primary); font-size: 25px; font-weight: 700; }
 .infoCard h2 { font-size: 22px; overflow-wrap: anywhere; }
 .infoCard [data-role-tone] { padding: 4px 14px; border-radius: 7px; font-size: 12px; font-weight: 600; }
@@ -11,4 +11,15 @@
   .infoCard { flex-wrap: wrap; padding: 16px; }
   .details { width: 100%; }
   .details dd { font-size: 14px; }
+}
+@media (max-width: 767px) {
+  .infoCard { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 4px 12px; padding: 12px 15px; min-height: 94px; }
+  .orgIcon { grid-row: 1 / 3; align-self: start; width: 48px; height: 48px; font-size: 20px; border-radius: 12px; }
+  .infoCard > div { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  .infoCard h2 { min-width: 0; font-size: 17px; line-height: 30px; }
+  .infoCard [data-role-tone] { flex: none; padding: 4px 12px; line-height: 18px; }
+  .details { grid-column: 2; flex-wrap: wrap; justify-content: start; gap: 4px 8px; }
+  .details > div { display: flex; gap: 4px; padding: 0; flex: none; }
+  .details > div + div { padding-inline-start: 8px; }
+  .details dt, .details dd { font-size: 12px; line-height: 20px; }
 }
