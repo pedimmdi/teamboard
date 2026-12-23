@@ -4,14 +4,14 @@ from pathlib import Path
 from django.core.files.base import ContentFile
 from PIL import Image, ImageOps
 
-from .validators import validate_avatar
+from .validators import AVATAR_FORMATS, validate_avatar
 
 
 def normalize_avatar(value):
     """Normalize new avatars; existing files and attachments are untouched."""
     validate_avatar(value)
     value.seek(0)
-    with Image.open(value) as image:
+    with Image.open(value, formats=AVATAR_FORMATS) as image:
         normalized = ImageOps.exif_transpose(image)
         transparent = "A" in normalized.getbands() or "transparency" in normalized.info
         target_mode = "RGBA" if transparent else "RGB"

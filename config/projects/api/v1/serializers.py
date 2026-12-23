@@ -73,7 +73,7 @@ class PaginatedProjectSerializer(serializers.Serializer):
 
 
 class ProjectUpdateSerializer(serializers.Serializer):
-    avatar = serializers.ImageField(required=False, allow_null=True, validators=[validate_avatar])
+    avatar = serializers.FileField(required=False, allow_null=True, validators=[validate_avatar])
     name = serializers.CharField(
         max_length=150,
         trim_whitespace=True,

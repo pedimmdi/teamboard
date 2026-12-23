@@ -10,9 +10,9 @@ export function getAiConsentInteraction(hash: string) {
 
 export function getAiConsentReturn(hash: string) {
   const id = loginHash.exec(hash)?.[1];
-  if (id) return `/ai/authorize#interaction=${id}`;
+  if (id) return `/ai/authorize#interaction=${encodeURIComponent(id)}`;
   const approval = approvalLoginHash.exec(hash)?.[1];
-  return approval ? `/ai/approve-task-deletion#approval=${approval}` : null;
+  return approval ? `/ai/approve-task-deletion#approval=${encodeURIComponent(approval)}` : null;
 }
 
 export function getTaskDeletionApproval(hash: string) {

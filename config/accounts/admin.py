@@ -13,6 +13,7 @@ from django.urls import reverse
 from projects.models import ProjectMembership
 from workspaces.models import WorkspaceMembership
 
+from .admin_fields import AVATAR_FORMFIELD_OVERRIDES
 from .models import Profile, User, UserSession
 
 
@@ -44,6 +45,7 @@ class AdminUserChangeForm(forms.ModelForm):
 
 class ProfileInline(admin.StackedInline):
     model = Profile
+    formfield_overrides = AVATAR_FORMFIELD_OVERRIDES
     can_delete = False
     extra = 0
     readonly_fields = ("created_at", "updated_at")
@@ -172,6 +174,7 @@ class UserAdmin(BaseUserAdmin):
 
 @admin.register(Profile)
 class ProfileAdmin(admin.ModelAdmin):
+    formfield_overrides = AVATAR_FORMFIELD_OVERRIDES
     list_display = ("user", "avatar_preview", "first_name", "last_name", "created_at")
     search_fields = ("user__email", "first_name", "last_name")
     readonly_fields = ("created_at", "updated_at")

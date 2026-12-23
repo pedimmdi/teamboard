@@ -184,7 +184,9 @@ class BlogDiscussionTests(APITestCase):
             photo = page.data["results"][0]["author_avatar"]
             self.assertIn(str(comment.pk), photo)
             self.assertNotContains(page, "profile_images")
-            response = self.client.get(photo, HTTP_ACCEPT="image/webp")
+            with patch.object(Image, "open", wraps=Image.open) as opened:
+                response = self.client.get(photo, HTTP_ACCEPT="image/webp")
+            self.assertEqual(set(opened.call_args.kwargs["formats"]), {"JPEG", "PNG", "WEBP"})
             self.assertEqual(response.status_code, 200)
             self.assertEqual(response["Content-Type"], "image/webp")
             self.assertIn("no-store", response["Cache-Control"])

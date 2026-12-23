@@ -25,6 +25,7 @@ from rest_framework.renderers import JSONRenderer
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from accounts.validators import AVATAR_FORMATS
 from website.models import BlogComment, BlogImage
 from website.services import (
     create_contact_message,
@@ -107,7 +108,7 @@ class BlogCommentAvatarView(APIView):
         if not avatar:
             raise Http404
         try:
-            with avatar.open("rb") as source, Image.open(source) as image:
+            with avatar.open("rb") as source, Image.open(source, formats=AVATAR_FORMATS) as image:
                 # Legacy profile photos can include EXIF data or predate WebP normalization.
                 if max(image.size) > 4096:
                     raise Http404

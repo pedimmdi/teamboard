@@ -1,5 +1,7 @@
 from django.contrib import admin
 
+from accounts.admin_fields import AVATAR_FORMFIELD_OVERRIDES
+
 from .models import (
     Workspace,
     WorkspaceMembership,
@@ -9,6 +11,7 @@ from .models import (
 
 @admin.register(Workspace)
 class WorkspaceAdmin(admin.ModelAdmin):
+    formfield_overrides = AVATAR_FORMFIELD_OVERRIDES
     list_display = (
         "name",
         "slug",

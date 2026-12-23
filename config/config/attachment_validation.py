@@ -23,7 +23,7 @@ def validate_attachment_content(file, field):
             if not file.read().rstrip().endswith(b"%%EOF"):
                 raise ValueError
         elif extension in FORMATS:
-            with Image.open(file) as image:
+            with Image.open(file, formats=(FORMATS[extension],)) as image:
                 if image.format != FORMATS[extension] or max(image.size) > 4096:
                     raise ValueError
                 image.verify()

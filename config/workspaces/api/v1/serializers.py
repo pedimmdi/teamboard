@@ -3,6 +3,7 @@ from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 from drf_spectacular.utils import extend_schema_field, extend_schema_serializer
 
+from accounts.validators import validate_avatar
 from workspaces.models import (
     Workspace,
     WorkspaceMembership,
@@ -13,6 +14,12 @@ from workspaces.services import create_workspace
 
 class WorkspaceSerializer(serializers.ModelSerializer):
     role = serializers.SerializerMethodField()
+    avatar = serializers.FileField(
+        required=False,
+        allow_null=True,
+        max_length=Workspace._meta.get_field("avatar").max_length,
+        validators=[validate_avatar],
+    )
 
     class Meta:
         model = Workspace

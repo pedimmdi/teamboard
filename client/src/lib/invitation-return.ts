@@ -9,7 +9,7 @@ type StoredInvitationReturn = {
 export function getSafeInvitationReturn(
   value: string | null,
 ): string | null {
-  if (!value) return null;
+  if (typeof value !== "string" || !/^\/accept-invitation\/?(?:\?|$)/.test(value)) return null;
 
   try {
     const url = new URL(value, "https://teamboard.local");

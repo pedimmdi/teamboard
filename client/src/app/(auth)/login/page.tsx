@@ -2,14 +2,14 @@
 
 import { useLocale } from "@/lib/preferences";
 import { localizeAccountMessage } from "@/lib/account-message";
-import { getAiConsentReturn } from "@/lib/ai-consent";
+import { resolveLoginReturn } from "@/lib/login-return";
 import { articleAuthUrl, getArticleReturn } from "@/lib/blog-return";
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import AuthShell from "@/components/auth/AuthShell";
-import GoogleSignIn, { readGoogleReturn } from "@/components/auth/GoogleSignIn";
+import GoogleSignIn from "@/components/auth/GoogleSignIn";
 import PasswordField from "@/components/auth/PasswordField";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
@@ -17,7 +17,6 @@ import { WebsiteIcon } from "@/components/website/website-icons";
 import { ApiError, getCurrentUser, login } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import {
-  clearInvitationReturn,
   getInvitationAuthUrl,
   getSafeInvitationReturn,
   readInvitationReturn,
@@ -35,18 +34,16 @@ export default function LoginPage() {
 
   const { setTokens, isLoading, isAuthenticated } = useAuth();
   const router = useRouter();
+  const navigating = useRef(false);
 
   useEffect(() => {
-    if (!isLoading && isAuthenticated) {
-      const redirect = getAiConsentReturn(window.location.hash) ?? readGoogleReturn();
-      if (redirect) {
-        window.location.replace(redirect);
-        return;
-      }
-      const value = new URLSearchParams(window.location.search).get("next");
-      const next = getArticleReturn(value) ?? getSafeInvitationReturn(value) ?? readInvitationReturn();
-      router.replace(next ?? "/dashboard");
-    }
+    if (isLoading || !isAuthenticated || navigating.current) return;
+    // Google returns are single-use, even when React replays the effect.
+    navigating.current = true;
+    const destination = resolveLoginReturn(window.location);
+    // The AI pages read the hash on load, so use a full navigation like before.
+    if (destination.startsWith("/ai/")) window.location.replace(destination);
+    else router.replace(destination);
   }, [isLoading, isAuthenticated, router]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -58,29 +55,7 @@ export default function LoginPage() {
       const data = await login(email.trim(), password);
       const user = await getCurrentUser(data.access);
 
-      const ai = getAiConsentReturn(window.location.hash);
-      if (ai) {
-        window.location.replace(ai);
-        return;
-      }
       setTokens(data.access, user);
-      const params = new URLSearchParams(window.location.search);
-      const article = getArticleReturn(params.get("next"));
-      if (article) {
-        router.replace(article);
-        return;
-      }
-      const returnPath =
-        getSafeInvitationReturn(params.get("next")) ??
-        readInvitationReturn();
-
-      if (returnPath) {
-        saveInvitationReturn(returnPath);
-      } else {
-        clearInvitationReturn();
-      }
-
-      router.replace(returnPath ?? "/dashboard");
     } catch (err) {
       setError(
         err instanceof ApiError || err instanceof Error

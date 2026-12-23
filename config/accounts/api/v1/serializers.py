@@ -189,7 +189,7 @@ class CurrentUserSerializer(serializers.ModelSerializer):
     time_zone = serializers.ChoiceField(
         source="profile.time_zone", choices=Profile.TimeZone.choices, required=False,
     )
-    avatar = serializers.ImageField(
+    avatar = serializers.FileField(
         source="profile.avatar",
         required=False,
         allow_null=True,
