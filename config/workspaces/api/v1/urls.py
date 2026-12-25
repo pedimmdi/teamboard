@@ -1,4 +1,5 @@
 from django.urls import include, path
+from projects.api.v1.views import AIIdentityListCreateView
 
 from .views import (
     WorkspaceDetailView,
@@ -29,6 +30,11 @@ urlpatterns = [
         "",
         WorkspaceListCreateView.as_view(),
         name="workspace_list_create",
+    ),
+    path(
+        "<slug:slug>/ai-identities/",
+        AIIdentityListCreateView.as_view(),
+        name="workspace-ai-identity-list-create",
     ),
     path(
         "<slug:slug>/",

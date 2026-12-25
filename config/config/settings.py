@@ -229,6 +229,7 @@ REST_FRAMEWORK = {
         "workspace_invitation": "30/hour",
         "invitation_accept": "5/hour",
         "project_create": "10/hour",
+        "ai_identity_create": "10/hour",
         "project_member_add": "60/hour",
         "avatar_upload": "10/hour",
         "task_create": "60/hour",

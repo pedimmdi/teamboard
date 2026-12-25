@@ -886,6 +886,40 @@ export type PaginatedProjectMembers = {
   results: ProjectMember[];
 };
 export type ProjectInput = { name: string; description: string };
+export type AIIdentity = {
+  id: string;
+  name: string;
+  description: string;
+  created_at: string;
+  updated_at: string;
+};
+
+export type ProjectAIMembership = {
+  id: string;
+  ai_identity_id: string;
+  ai_name: string;
+  ai_description: string;
+  joined_at: string;
+};
+
+export type PaginatedAIIdentities = {
+  count: number;
+  next: string | null;
+  previous: string | null;
+  results: AIIdentity[];
+};
+
+export type PaginatedProjectAIMembers = {
+  count: number;
+  next: string | null;
+  previous: string | null;
+  results: ProjectAIMembership[];
+};
+
+export type AIIdentityInput = {
+  name: string;
+  description: string;
+};
 
 function projectsPath(slug: string, projectId?: string) {
   const base = `/api/v1/workspaces/${encodeURIComponent(slug)}/projects/`;
@@ -980,6 +1014,72 @@ export function removeProjectMember(
   );
 }
 
+function workspaceAIIdentitiesPath(slug: string) {
+  return `/api/v1/workspaces/${encodeURIComponent(slug)}/ai-identities/`;
+}
+
+export function getWorkspaceAIIdentities(
+  token: string,
+  slug: string,
+  page = 1,
+) {
+  return apiFetch<PaginatedAIIdentities>(
+    `${workspaceAIIdentitiesPath(slug)}?${new URLSearchParams({ page: String(page) })}`,
+    { token },
+  );
+}
+
+export function createWorkspaceAIIdentity(
+  token: string,
+  slug: string,
+  data: AIIdentityInput,
+) {
+  return apiFetch<AIIdentity>(workspaceAIIdentitiesPath(slug), {
+    token,
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+}
+
+export function getProjectAIMembers(
+  token: string,
+  slug: string,
+  projectId: string,
+  page = 1,
+) {
+  return apiFetch<PaginatedProjectAIMembers>(
+    `${projectsPath(slug, projectId)}ai-members/?${new URLSearchParams({ page: String(page) })}`,
+    { token },
+  );
+}
+
+export function addProjectAIMember(
+  token: string,
+  slug: string,
+  projectId: string,
+  aiIdentityId: string,
+) {
+  return apiFetch<ProjectAIMembership>(
+    `${projectsPath(slug, projectId)}ai-members/`,
+    {
+      token,
+      method: "POST",
+      body: JSON.stringify({ ai_identity_id: aiIdentityId }),
+    },
+  );
+}
+
+export function removeProjectAIMember(
+  token: string,
+  slug: string,
+  projectId: string,
+  membershipId: string,
+) {
+  return apiFetch<null>(
+    `${projectsPath(slug, projectId)}ai-members/${encodeURIComponent(membershipId)}/`,
+    { token, method: "DELETE" },
+  );
+}
 export type TaskStatus = "todo" | "in_progress" | "in_review" | "done";
 export type BoardList = {
   id: string;

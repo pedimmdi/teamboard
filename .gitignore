@@ -272,3 +272,6 @@ read-benchmark-*.json
 # Local measurements and run output
 artifacts/**
 !artifacts/.gitkeep
+
+# Root Playwright test output
+test-results/
