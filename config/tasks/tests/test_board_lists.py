@@ -49,17 +49,30 @@ class BoardListTests(APITestCase):
         self.assertEqual(self.client.post(self.lists, {"name": "A", "status": "invalid"}).status_code, 400)
         columns = [self.add_list(f"  فهرست {n}  ") for n in range(6)]
         self.assertEqual(self.client.get(self.lists).json(), [
-            {"id": column, "name": f"فهرست {n}", "status": "todo", "position": n, "is_default": False}
+            {"id": column, "name": f"فهرست {n}", "position": n, "is_default": False}
             for n, column in enumerate(columns)
         ])
         url = f"{self.lists}{columns[2]}/"
         self.assertEqual(self.client.patch(url, {"name": "QA"}).json()["name"], "QA")
         self.assertEqual(self.client.delete(url).status_code, 204)
-        last = self.add_list("Release", status="done")
+        last = self.add_list("Release")
         self.assertEqual(self.client.get(self.lists).json()[-1]["id"], last)
 
+    def test_group_creation_is_ordered_and_rejects_the_entire_invalid_group(self):
+        self.add_list("Existing")
+        endpoint = self.lists + "batch/"
+        names = ["شنبه", "یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنج‌شنبه", "جمعه"]
+        response = self.client.post(endpoint, {"names": names}, format="json")
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual([item["name"] for item in response.json()], names)
+        self.assertEqual([item["position"] for item in response.json()], list(range(1, 8)))
+        before = self.client.get(self.lists).json()
+        for invalid in [[], ["A", " "], ["A", "a"], ["A", "B" * 101], names + ["Extra"]]:
+            self.assertEqual(self.client.post(endpoint, {"names": invalid}, format="json").status_code, 400)
+            self.assertEqual(self.client.get(self.lists).json(), before)
+
     def test_permissions_for_members_managers_and_workspace_administrators(self):
-        column = self.add_list("Review", status="in_review")
+        column = self.add_list("Review")
         other = self.add_list("Preparing")
         url = f"{self.lists}{column}/"
         user = get_user_model().objects.create_user(email="board-user@example.com")
@@ -71,6 +84,7 @@ class BoardListTests(APITestCase):
         project_member = ProjectMembership.objects.create(project=self.project, user=user, role="member")
         self.assertEqual(self.client.get(self.lists).status_code, 200)
         self.assertEqual(self.client.post(self.lists, {"name": "New"}).status_code, 403)
+        self.assertEqual(self.client.post(self.lists + "batch/", {"names": ["A", "B"]}, format="json").status_code, 403)
         self.assertEqual(self.client.patch(url, {"name": "New"}).status_code, 403)
         self.assertEqual(self.client.delete(url).status_code, 403)
         self.assertEqual(self.move_list(other, column).status_code, 403)
@@ -84,7 +98,7 @@ class BoardListTests(APITestCase):
         membership.role = "admin"
         membership.save()
         self.assertEqual(self.move_list(other, None).json()[0]["id"], column)
-        self.add_list("Approved", status="done")
+        self.add_list("Approved")
         self.assertEqual(self.client.get(self.lists.replace(self.workspace.slug, "wrong")).status_code, 404)
 
     def test_list_and_task_writes_cannot_cross_projects(self):
@@ -108,7 +122,7 @@ class BoardListTests(APITestCase):
             Task.objects.filter(pk=task.pk).update(board_list_id=foreign)
 
     def test_reorder_lists_before_an_anchor_or_at_the_end_without_changing_tasks(self):
-        a = self.add_list("A", status="done")
+        a = self.add_list("A")
         gap = self.add_list("Removed")
         b = self.add_list("B")
         c = self.add_list("C")
@@ -173,38 +187,114 @@ class BoardListTests(APITestCase):
         self.assertEqual(self.positions(right), [("C", 0), ("B", 1)])
         self.assertEqual(TaskStatusHistory.objects.filter(task_id=b).count(), 1)
 
-    def test_workflow_status_and_completion_follow_the_list(self):
-        active = self.add_list("Working", status="in_progress")
-        completed = self.add_list("Shipped", status="done")
-        archived = self.add_list("Archived", status="done")
+    def test_checklist_and_roles_are_scoped_to_the_project(self):
+        from dashboard.services import get_workspace_dashboard
+        from notifications.models import Notification
+
+        teammate, watcher, outsider = [
+            get_user_model().objects.create_user(email=f"{role}@example.com")
+            for role in ("teammate", "watcher", "outsider")
+        ]
+        for user in (teammate, watcher):
+            WorkspaceMembership.objects.create(workspace=self.workspace, user=user, role="member")
+            ProjectMembership.objects.create(project=self.project, user=user, role="member")
+        data = {"title": "Launch", "assignee": self.owner.pk, "checklist": ["QA", "Review"]}
+        for invalid in ([outsider.pk], [self.owner.pk], [teammate.pk, teammate.pk]):
+            self.assertEqual(self.client.post(self.tasks, {**data, "collaborators": invalid}, format="json").status_code, 400)
+        self.assertFalse(self.project.tasks.exists())
+        response = self.client.post(self.tasks, {**data, "collaborators": [teammate.pk]}, format="json")
+        self.assertEqual(response.status_code, 201, response.data)
+        task = response.json()
+        self.assertEqual(task["collaborators"], [teammate.pk])
+        self.assertEqual([item["title"] for item in task["checklist"]], data["checklist"])
+        path = f"{self.tasks}{task['id']}/"
+        for user in (self.owner, teammate):
+            self.client.force_authenticate(user)
+            self.assertEqual(self.client.put(path + "follow/").status_code, 400)
+        self.client.force_authenticate(outsider)
+        self.assertEqual(self.client.put(path + "follow/").status_code, 404)
+        self.assertEqual(self.client.post(path + "checklist/", {"title": "Hidden"}).status_code, 404)
+        self.client.force_authenticate(watcher)
+        for _ in range(2):
+            self.assertEqual(self.client.put(path + "follow/").json()["followers"], [watcher.pk])
+        self.assertEqual(get_workspace_dashboard(workspace=self.workspace, user=watcher)["follow_up"]["count"], 1)
+        self.assertEqual(get_workspace_dashboard(workspace=self.workspace, user=teammate)["my_tasks"]["count"], 1)
+        self.client.force_authenticate(self.owner)
+        item = path + "checklist/" + task["checklist"][0]["id"] + "/"
+        self.assertEqual(self.client.patch(item, {"title": " "}).status_code, 400)
+        result = self.client.patch(item, {"title": "Test", "completed": True}, format="json").json()
+        self.assertEqual(result["status"], "todo")
+        self.assertTrue(result["checklist"][0]["completed"])
+        self.assertEqual(result["checklist"][0]["title"], "Test")
+        self.assertTrue(Notification.objects.filter(recipient=watcher, task_id=task["id"]).exists())
+        self.assertEqual(len(self.client.delete(item).json()["checklist"]), 1)
+        self.assertEqual(self.client.delete(item).status_code, 404)
+        self.client.force_authenticate(watcher)
+        self.assertEqual(self.client.delete(path + "follow/").status_code, 204)
+        self.assertEqual(self.client.get(path).json()["followers"], [])
+        ProjectMembership.objects.filter(project=self.project, user=teammate).delete()
+        self.assertEqual(self.client.get(path).json()["collaborators"], [])
+
+    def test_completion_and_moves_are_independent(self):
+        active = self.add_list("Working")
+        archived = self.add_list("Archived")
         task = self.add_task("Draft", active)
         url = f"{self.tasks}{task}/"
-        self.assertEqual(self.client.get(url).json()["status"], "in_progress")
-        self.assertEqual(self.client.patch(url, {"board_list": active, "status": "done"}).status_code, 400)
-        moved = self.client.post(url + "move/", {"board_list": completed, "position": 0}).json()
+        self.assertEqual(self.client.post(url + "move/", {"board_list": archived, "status": "done", "position": 0}).status_code, 400)
+        completed = self.client.patch(url, {"status": "done"}).json()
+        self.assertEqual(completed["board_list"], active)
+        self.assertIsNotNone(completed["completed_at"])
+        moved = self.client.post(url + "move/", {"board_list": archived, "position": 0}).json()
         self.assertEqual(moved["status"], "done")
-        self.assertIsNotNone(moved["completed_at"])
-        self.assertEqual(self.client.patch(url, {"board_list": archived}).json()["completed_at"], moved["completed_at"])
+        self.assertEqual(moved["completed_at"], completed["completed_at"])
         self.assertEqual(TaskStatusHistory.objects.filter(task_id=task, status="done").count(), 1)
-        reopened = self.client.patch(url, {"status": "in_progress"}).json()
+        reopened = self.client.patch(url, {"status": "todo"}).json()
         self.assertIsNone(reopened["completed_at"])
-        self.assertEqual(reopened["board_list"], active)
+        self.assertEqual(reopened["board_list"], archived)
 
     def test_legacy_bulk_writes_reuse_lists_and_allow_project_cascade(self):
         custom = self.add_list("Custom")
         Task.objects.bulk_create([Task(project=self.project, title=name) for name in ("A", "B")])
         self.assertEqual(Task.objects.filter(board_list_id=custom).count(), 2)
-        Task.objects.filter(project=self.project).update(status="in_review")
-        generated = self.project.board_lists.get(status="in_review")
-        self.assertTrue(generated.is_default)
-        self.assertEqual(generated.tasks.count(), 2)
-        changed = self.client.patch(f"{self.lists}{generated.pk}/", {"name": "In Review"}).json()
-        self.assertFalse(changed["is_default"])
+        Task.objects.filter(project=self.project).update(status="done")
+        self.assertEqual(Task.objects.filter(board_list_id=custom, status="done").count(), 2)
+        self.assertEqual(self.project.board_lists.count(), 1)
         self.project.delete()
         self.assertFalse(BoardList.objects.exists())
 
 
 class BoardListMigrationTests(TransactionTestCase):
+    def test_intermediate_states_become_open_without_moving_tasks_or_adding_history(self):
+        user = get_user_model().objects.create_user(email="old-board@example.com")
+        workspace = Workspace.objects.create(name="Legacy workflow")
+        WorkspaceMembership.objects.create(workspace=workspace, user=user, role="owner")
+        project = create_project(workspace=workspace, created_by=user, name="Legacy")
+        previous = [("tasks", "0010_project_board_lists")]
+        executor = MigrationExecutor(connection)
+        latest = executor.loader.graph.leaf_nodes()
+        try:
+            executor.migrate(previous)
+            models = executor.loader.project_state(previous).apps
+            legacy = models.get_model("tasks", "Task")
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "ALTER TRIGGER tasks_assign_board_list_trigger ON tasks_task "
+                    "RENAME TO task_assign_board_list"
+                )
+            for index, state in enumerate(("in_progress", "in_review", "done")):
+                legacy.objects.create(project_id=project.pk, assignee_id=user.pk, title=state,
+                                      status=state, position=index)
+            fields = ("id", "board_list_id", "position", "completed_at", "updated_at")
+            before = list(legacy.objects.order_by("pk").values_list(*fields))
+            history = list(TaskStatusHistory.objects.order_by("pk").values_list("pk", "changed_at"))
+        finally:
+            MigrationExecutor(connection).migrate(latest)
+        self.assertEqual(list(Task.objects.order_by("pk").values_list(*fields)), before)
+        self.assertEqual(list(TaskStatusHistory.objects.order_by("pk").values_list("pk", "changed_at")), history)
+        self.assertEqual(Task.objects.filter(status="todo").count(), 2)
+        self.assertEqual(Task.objects.filter(status="done").count(), 1)
+        self.assertEqual(project.board_lists.count(), 3)
+
     def test_existing_tasks_keep_order_history_and_completion_in_occupied_lists_only(self):
         owner = get_user_model().objects.create_user(email="board-migration@example.com")
         workspace = Workspace.objects.create(name="Migration")
@@ -226,8 +316,8 @@ class BoardListMigrationTests(TransactionTestCase):
             MigrationExecutor(connection).migrate(latest)
 
         self.assertFalse(empty.board_lists.exists())
-        self.assertEqual(list(project.board_lists.values_list("name", "status", "position", "is_default")), [
-            ("To Do", "todo", 0, True), ("Done", "done", 1, True),
+        self.assertEqual(list(project.board_lists.values_list("name", "position", "is_default")), [
+            ("To Do", 0, True), ("Done", 1, True),
         ])
         self.assertEqual(list(Task.objects.order_by("pk").values_list(*fields)), before)
         self.assertEqual(list(TaskStatusHistory.objects.order_by("pk").values()), history)

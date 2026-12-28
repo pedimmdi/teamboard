@@ -2,7 +2,7 @@ import csv
 
 from django.db.models import Count, Q
 from django.http import HttpResponse
-from django.utils import timezone
+from accounts.dates import account_day
 from drf_spectacular.utils import OpenApiTypes, extend_schema
 from rest_framework import generics, permissions
 from rest_framework.exceptions import ValidationError
@@ -63,7 +63,7 @@ class ReportHistoryView(ScopedReportView):
     @extend_schema(tags=["Reports"], parameters=[HistoryFilters])
     def get(self, request, **kwargs):
         projects = self.projects(request, **kwargs)
-        report = history_report(projects, self.filters(request), request.user, timezone.localdate())
+        report = history_report(projects, self.filters(request), request.user, account_day(request.user))
         return Response(self.get_serializer(report).data)
 
 
@@ -74,7 +74,7 @@ class ReportWorkloadView(ScopedReportView):
     def get(self, request, **kwargs):
         projects = self.projects(request, **kwargs)
         tasks = self.current_tasks(request, projects, self.filters(request))
-        return Response(self.get_serializer(workload_rows(tasks, timezone.localdate()), many=True).data)
+        return Response(self.get_serializer(workload_rows(tasks, account_day(request.user)), many=True).data)
 
 
 class ReportProjectRankingView(ScopedReportView):
@@ -92,7 +92,7 @@ class ReportProjectRankingView(ScopedReportView):
         rows = projects.annotate(
             total_tasks=Count("tasks", filter=included),
             completed_tasks=Count("tasks", filter=included & done),
-            overdue_tasks=Count("tasks", filter=included & ~done & Q(tasks__due_date__lt=timezone.localdate())),
+            overdue_tasks=Count("tasks", filter=included & ~done & Q(tasks__due_date__lt=account_day(request.user))),
         ).order_by(filters["ordering"], "pk").values("id", "name", "total_tasks", "completed_tasks", "overdue_tasks")
         page = self.paginate_queryset(rows)
         data = [{

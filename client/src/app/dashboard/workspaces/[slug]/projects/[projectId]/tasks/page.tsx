@@ -9,19 +9,23 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   ApiError,
   createTask,
+  updateTask,
   deleteTask,
   getProjectMembers,
   getTasks,
   type PaginatedTasks,
   type ProjectMember,
-  type Task,
+  type TaskCard,
   type TaskQuery,
   type BoardList,
   getBoardLists,
+  getBoardSnapshot,
   moveBoardList,
 } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import Avatar from "@/components/ui/Avatar";
+import { today } from "@/components/calendar/calendar-dates";
+import { IRAN_TIME_ZONE } from "@/lib/iran-time";
 import { useWorkspace } from "../../../workspace-context";
 import { useProjectContext } from "../project-context";
 import { projectPermissions } from "../../project-utils";
@@ -48,7 +52,7 @@ import {
   type TaskFilters,
 } from "./task-utils";
 import styles from "./tasks.module.css";
-import { moveTaskToPosition } from "./task-moves";
+import { applyBoardMove, columnPageSize, moveTaskToPosition, readBoardColumn, type Column } from "./task-moves";
 
 function TaskDrawerLoading() {
   const { ui } = useWorkspaceLocale();
@@ -60,15 +64,15 @@ const TaskDrawer = dynamic(() => import("./task-drawer"), {
   loading: TaskDrawerLoading,
 });
 
-type Column = PaginatedTasks & { page: number };
-type Move = { task: Task; listId: string; first: boolean };
+type Move = { task: TaskCard; listId: string; first: boolean };
 
 export default function TasksPage() {
-  const { ui, formatDate, formatNumber } = useWorkspaceLocale();
+  const { ui, formatDate, formatNumber, timeZone } = useWorkspaceLocale();
+  const currentDay = today(timeZone === IRAN_TIME_ZONE);
   const taskDate = (date: string, withYear = false) => formatDate(date, {
     month: "short", day: "2-digit", year: withYear ? "numeric" : undefined,
   });
-  const { project, setTeam } = useProjectContext();
+  const { project, setTeam, initialBoard } = useProjectContext();
   const workspace = useWorkspace();
   const { accessToken } = useAuth();
   const router = useRouter();
@@ -92,7 +96,7 @@ export default function TasksPage() {
     setSearchState({ source: filters.search, value: filters.search });
   const search =
     searchState.source === filters.search ? searchState.value : filters.search;
-  const collectionKey = `${project.id}|${queryKey}|${view}`;
+  const collectionKey = `${project.id}|${queryKey}|${view}|${page}`;
   const currentCollection = useRef(collectionKey);
   useEffect(() => {
     currentCollection.current = collectionKey;
@@ -115,13 +119,13 @@ export default function TasksPage() {
   const [filtering, setFiltering] = useState(false);
   const [creating, setCreating] = useState<BoardList | null>(null);
   const [saving, setSaving] = useState(false);
-  const [deleting, setDeleting] = useState<Task | null>(null);
+  const [deleting, setDeleting] = useState<TaskCard | null>(null);
   const [blocked, setBlocked] = useState(false);
   const [actionError, setActionError] = useState("");
   const [mutationBusy, setMutationBusy] = useState(false);
   const [moving, setMoving] = useState<Move | null>(null);
   const draggedSincePointerDown = useRef(false);
-  const [dragged, setDragged] = useState<Task | null>(null);
+  const [dragged, setDragged] = useState<TaskCard | null>(null);
   const [dropTarget, setDropTarget] = useState<string | null>(null);
   const [loadingColumn, setLoadingColumn] = useState<string | null>(null);
   const [columnErrors, setColumnErrors] = useState<
@@ -131,7 +135,7 @@ export default function TasksPage() {
   const [missingId, setMissingId] = useState<string | null>(null);
   const [notice, setNotice] = useTransientMessage<string>("");
   const updateCommentCount = useCallback((id: string, count: number) => {
-    const update = (task: Task) => task.id === id ? { ...task, comment_count: count } : task;
+    const update = <T extends TaskCard,>(task: T) => task.id === id ? { ...task, comment_count: count } : task;
     setList((current) => current && { ...current, results: current.results.map(update) });
     setColumns((current) => {
       const updated = { ...current };
@@ -143,7 +147,7 @@ export default function TasksPage() {
     });
   }, []);
 
-  function commentCount(task: Task) {
+  function commentCount(task: TaskCard) {
     return (
       <span className={styles.commentCount} aria-label={ui("{0} comments", task.comment_count)}>
         <TaskIcon name="comment" />
@@ -151,11 +155,9 @@ export default function TasksPage() {
       </span>
     );
   }
-  const visibleLists = filters.statuses.length
-    ? lists.filter((list) => filters.statuses.includes(list.status))
-    : lists;
+  const visibleLists = lists;
   const mobileList = visibleLists.find((list) => list.id === activeList) ?? visibleLists[0];
-  const initialList = visibleLists.find((list) => list.status === "todo") ?? visibleLists[0] ?? lists[0];
+  const initialList = lists[0];
   function listName(id: string) {
     const list = lists.find((item) => item.id === id);
     return list ? boardListName(list, ui) : "";
@@ -246,38 +248,31 @@ export default function TasksPage() {
   useEffect(() => {
     if (!accessToken) return;
     let cancelled = false;
+    const controller = new AbortController();
     async function load() {
       setLoading(true);
       setError("");
       setColumnErrors({});
       const query = JSON.parse(queryKey) as TaskQuery;
+      const prefetched = initialBoard.current;
+      initialBoard.current = null;
       try {
-        const boardLists = await getBoardLists(accessToken!, workspace.slug, project.id);
-        if (cancelled) return;
-        setLists(boardLists);
         if (view === "list") {
-          const data = await getTasks(
-            accessToken!,
-            workspace.slug,
-            project.id,
-            { ...query, page, page_size: 20 },
-          );
-          if (!cancelled) setList(data);
+          const [boardLists, data] = await Promise.all([
+            getBoardLists(accessToken!, workspace.slug, project.id),
+            getTasks(accessToken!, workspace.slug, project.id, { ...query, page, page_size: 20 }, controller.signal),
+          ]);
+          if (cancelled) return;
+          setLists(boardLists);
+          setList(data);
         } else {
-          const requested = boardLists.filter(({ status }) =>
-            !query.status?.length || query.status.includes(status),
-          );
-          const results: Record<string, Column> = {};
-          // Limit concurrent requests even when a board has many custom lists.
-          for (let i = 0; i < requested.length && !cancelled; i += 4) {
-            await Promise.all(requested.slice(i, i + 4).map(async ({ id }) => {
-              const tasks = await getTasks(accessToken!, workspace.slug, project.id, {
-                ...query, board_list: id, ordering: "position", page: 1, page_size: 4,
-              });
-              results[id] = { ...tasks, page: 1 };
-            }));
-          }
-          if (!cancelled) setColumns(results);
+          const columns = await (prefetched?.key === queryKey ? prefetched.data :
+            getBoardSnapshot(accessToken!, workspace.slug, project.id, query, controller.signal));
+          if (cancelled) return;
+          setLists(columns.map(column => column.board_list));
+          setColumns(Object.fromEntries(columns.map(({ board_list, count, results }) => [
+            board_list.id, { count, results, page: 1, hasMore: count > results.length },
+          ])));
         }
       } catch (err) {
         if (!cancelled) {
@@ -303,12 +298,14 @@ export default function TasksPage() {
     void load();
     return () => {
       cancelled = true;
+      controller.abort();
     };
   }, [
     accessToken,
     workspace.slug,
     project.id,
     queryKey,
+    initialBoard,
     view,
     page,
     reload,
@@ -360,7 +357,7 @@ export default function TasksPage() {
   };
   async function showMore(listId: string) {
     const current = columns[listId];
-    if (!accessToken || !current?.next || loadingColumn) return;
+    if (!accessToken || !current?.hasMore || loadingColumn) return;
     const requestCollection = collectionKey;
     setLoadingColumn(listId);
     setColumnErrors((previous) => ({ ...previous, [listId]: "" }));
@@ -370,13 +367,14 @@ export default function TasksPage() {
         board_list: listId,
         ordering: "position",
         page: current.page + 1,
-        page_size: 4,
+        page_size: columnPageSize,
       });
       if (currentCollection.current !== requestCollection) return;
       setColumns((previous) => ({
         ...previous,
         [listId]: {
-          ...data,
+          count: data.count,
+          hasMore: Boolean(data.next),
           page: current.page + 1,
           results: [
             ...new Map(
@@ -399,7 +397,7 @@ export default function TasksPage() {
       setLoadingColumn(null);
     }
   }
-  function requestDelete(task: Task) {
+  function requestDelete(task: TaskCard) {
     setDeleting(task);
     setActionError("");
     setBlocked(false);
@@ -435,19 +433,45 @@ export default function TasksPage() {
       setMutationBusy(false);
     }
   }
+  const [pendingCompletion, setPendingCompletion] = useState<TaskCard | null>(null);
+  async function toggleCompletion(task: TaskCard) {
+    if (!accessToken || mutationBusy) return;
+    setMutationBusy(true);
+    const status = task.status === "done" ? "todo" : "done";
+    setPendingCompletion({ ...task, status });
+    try {
+      await updateTask(accessToken, workspace.slug, project.id, task.id, {
+        status,
+      });
+      setReload(value => value + 1);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Unable to save task.");
+    } finally {
+      setPendingCompletion(null);
+      setMutationBusy(false);
+    }
+  }
+
+  function completion(task: TaskCard) {
+    return <input type="checkbox" className={styles.completion} checked={(pendingCompletion?.id === task.id ? pendingCompletion.status : task.status) === "done"}
+      aria-label={ui("Complete task {0}", task.title)} disabled={mutationBusy}
+      onChange={() => void toggleCompletion(task)} />;
+  }
+
   async function performMove(
-    task: Task,
+    task: TaskCard,
     listId: string,
-    before: Task | null = null,
+    before: TaskCard | null = null,
     first = false,
   ) {
-    if (!accessToken || mutationBusy) return;
+    if (!accessToken || mutationBusy || loadingColumn) return;
     setMutationBusy(true);
     setActionError("");
     setError("");
     setNotice("");
+    let moved = false;
     try {
-      await moveTaskToPosition(
+      const saved = await moveTaskToPosition(
         accessToken,
         workspace.slug,
         project.id,
@@ -456,12 +480,40 @@ export default function TasksPage() {
         before?.id ?? null,
         first,
       );
+      if (currentCollection.current !== collectionKey) return;
+      moved = true;
       setMoving(null);
       setActiveList(listId);
+      if (view === "board") {
+        setColumns(current => applyBoardMove(current, task.board_list, saved, before?.id ?? null, first));
+      } else {
+        setList(current => current && {
+          ...current, results: current.results.map(row => row.id === saved.id ? saved : row),
+        });
+      }
       setNotice(
         ui("Moved {0} to {1}.", task.title, listName(listId)),
       );
+      // Reconcile only the affected pages. Keep the board mounted and its scroll position intact.
+      const query = JSON.parse(queryKey) as TaskQuery;
+      if (view === "list") {
+        const data = await getTasks(accessToken, workspace.slug, project.id, { ...query, page, page_size: 20 });
+        if (currentCollection.current === collectionKey) setList(data);
+      } else {
+        const affected = [...new Set([task.board_list, listId])];
+        const refreshed = await Promise.all(affected.map(id =>
+          readBoardColumn(accessToken, workspace.slug, project.id, query, id, columns[id]?.page ?? 1),
+        ));
+        if (currentCollection.current === collectionKey) {
+          setColumns(current => ({ ...current, ...Object.fromEntries(affected.map((id, index) => [id, refreshed[index]])) }));
+        }
+      }
     } catch (err) {
+      if (currentCollection.current !== collectionKey) return;
+      if (moved) {
+        setActionError("Task moved, but the latest board could not be loaded.");
+        return;
+      }
       const fields = err instanceof ApiError ? err.errors : null;
       const message = fields ? Object.values(fields).flat().join(" ") : "";
       const text =
@@ -472,13 +524,12 @@ export default function TasksPage() {
       setMutationBusy(false);
       setDragged(null);
       setDropTarget(null);
-      setReload((value) => value + 1);
     }
   }
   function drop(
     event: DragEvent,
     listId: string,
-    before: Task | null = null,
+    before: TaskCard | null = null,
   ) {
     event.preventDefault();
     event.stopPropagation();
@@ -487,20 +538,20 @@ export default function TasksPage() {
     setDragged(null);
     setDropTarget(null);
   }
-  const priority = (task: Task) => (
+  const priority = (task: TaskCard) => (
     <span className={`${styles.priority} ${styles[task.priority]}`}>
       {ui(task.priority.charAt(0).toUpperCase() + task.priority.slice(1))}
     </span>
   );
-  const badge = (task: Task) => (
+  const badge = (task: TaskCard) => (
     <span className={`${styles.badge} ${styles[task.status]}`}>
       {ui(taskStatuses.find((status) => status.value === task.status)?.label ?? "")}
     </span>
   );
-  const due = (task: Task, year = false) =>
+  const due = (task: TaskCard, year = false) =>
     task.due_date ? (
       <span
-        className={`${styles.due} ${overdueDays(task.due_date, task.status) ? styles.overdue : ""}`}
+        className={`${styles.due} ${overdueDays(task.due_date, task.status, currentDay) ? styles.overdue : ""}`}
       >
         <TaskIcon name="calendar" />
         <time dateTime={task.due_date}>{taskDate(task.due_date, year)}</time>
@@ -508,7 +559,7 @@ export default function TasksPage() {
     ) : (
       <span className={styles.hint}>{year ? ui("No due date") : ""}</span>
     );
-  const assignee = (task: Task, email = false) => (
+  const assignee = (task: TaskCard, email = false) => (
     <span
       className={styles.assignee}
       title={task.assignee_email || ui("Project member")}
@@ -528,11 +579,11 @@ export default function TasksPage() {
       ) : null}
     </span>
   );
-  const actions = (task: Task) => (
+  const actions = (task: TaskCard) => (
     <TaskActions
       task={task}
       canDelete={canDelete}
-      disabled={mutationBusy || loading}
+      disabled={mutationBusy || loading || Boolean(loadingColumn)}
       onOpen={() => openTask(task.id)}
       onMove={() => {
         setMoving({ task, listId: task.board_list, first: false });
@@ -836,7 +887,7 @@ export default function TasksPage() {
               >
                 <header className={styles.columnHeader}>
                   {listGrip(item.id, index)}
-                  <span className={`${styles.dot} ${styles[item.status]}`} />
+
                   {canDelete ? (
                     <button className={styles.listName} onClick={() => setListEditor(item)}
                       aria-label={ui("Edit list {0}", boardListName(item, ui))}>
@@ -856,7 +907,7 @@ export default function TasksPage() {
                     key={task.id}
                     data-task-id={task.id}
                     className={`${styles.taskCard} ${dragged?.id === task.id ? styles.dragging : ""} ${dropTarget === task.id ? styles.dropBefore : ""}`}
-                    draggable={!mutationBusy}
+                    draggable={!mutationBusy && !loadingColumn}
                     onPointerDown={() => { draggedSincePointerDown.current = false; }}
                     onClick={(event) => {
                       if (!draggedSincePointerDown.current &&
@@ -885,7 +936,7 @@ export default function TasksPage() {
                   >
                     <div className={styles.cardTitle}>
                       {priority(task)}
-                      {actions(task)}
+                      {completion(task)}
                     </div>
                     <button
                         className={styles.titleButton}
@@ -894,9 +945,10 @@ export default function TasksPage() {
                         <span className={task.status === "done" ? styles.completedTitle : undefined}>{task.title}</span>
                     </button>
                     <div className={styles.cardFooter}>
+                      {assignee(task)}
                       {due(task)}
                       {commentCount(task)}
-                      {assignee(task)}
+                      {actions(task)}
                     </div>
                   </article>
                 ))}
@@ -908,7 +960,7 @@ export default function TasksPage() {
                     {ui(columnErrors[item.id] ?? "")}
                   </p>
                 )}
-                {columns[item.id]?.next && (
+                {columns[item.id]?.hasMore && (
                   <button
                     className={styles.showMore}
                     aria-label={
@@ -994,7 +1046,7 @@ export default function TasksPage() {
                           <span className={task.status === "done" ? styles.completedTitle : undefined}>{task.title}</span>
                         </button>
                       </td>
-                      <td>{badge(task)}</td>
+                      <td>{completion(task)} {badge(task)}</td>
                       <td>{priority(task)}</td>
                       <td>{assignee(task, true)}</td>
                       <td>{due(task, true)}</td>
@@ -1011,22 +1063,20 @@ export default function TasksPage() {
                     openTask(task.id);
                 }}>
                   <div className={styles.cardTitle}>
-                    <button
-                      className={styles.titleButton}
-                      onClick={() => openTask(task.id)}
-                    >
-                      <span className={task.status === "done" ? styles.completedTitle : undefined}>{task.title}</span>
-                    </button>
-                    {actions(task)}
+                    <div className={styles.mobileTaskMeta}>
+                      {priority(task)}
+                      {badge(task)}
+                    </div>
+                    {completion(task)}
                   </div>
-                  <div className={styles.mobileTaskMeta}>
-                    {badge(task)}
-                    {priority(task)}
-                  </div>
+                  <button className={styles.titleButton} onClick={() => openTask(task.id)}>
+                    <span className={task.status === "done" ? styles.completedTitle : undefined}>{task.title}</span>
+                  </button>
                   <div className={styles.mobileTaskFooter}>
+                    {assignee(task)}
                     {due(task)}
                     {commentCount(task)}
-                    {assignee(task, true)}
+                    {actions(task)}
                   </div>
                 </article>
               ))}
@@ -1126,7 +1176,7 @@ export default function TasksPage() {
         >
           <TaskForm
             lists={lists}
-            initial={taskInput(undefined, creating.status, creating.id)}
+            initial={taskInput(undefined, "todo", creating.id)}
             {...memberProps}
             onBusyChange={setSaving}
             onCancel={() => setCreating(null)}
@@ -1228,7 +1278,7 @@ export default function TasksPage() {
                   />
                   <span>
                     <strong>{boardListName(item, ui)}</strong>
-                    <small className={styles.hint}>{ui(taskStatuses.find((status) => status.value === item.status)?.label ?? "")}</small>
+
                   </span>
                 </label>
               ))}

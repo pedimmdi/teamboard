@@ -25,7 +25,7 @@ class TaskMoveConcurrencyTests(TransactionTestCase):
                 actor = User.objects.get(pk=self.user.pk)
                 ready.set()
                 target = {"before_task": self.tasks[3].pk} if anchor else {"placement": "last"}
-                return move_task(task=task, actor=actor, status="todo", **target).pk
+                return move_task(task=task, actor=actor, board_list=task.board_list_id, **target).pk
             finally:
                 connections.close_all()
 
@@ -35,7 +35,7 @@ class TaskMoveConcurrencyTests(TransactionTestCase):
                 future = executor.submit(worker)
                 self.assertTrue(ready.wait(timeout=15))
                 if anchor:
-                    move_task(task=self.tasks[3], actor=self.user, status="todo", position=0)
+                    move_task(task=self.tasks[3], actor=self.user, board_list=self.project.board_lists.get().pk, position=0)
                 else:
                     new_task = create_task(project=self.project, actor=self.user, title="Concurrent insert")
             self.assertEqual(future.result(timeout=30), self.tasks[2].pk)
@@ -113,7 +113,7 @@ class TaskMoveConcurrencyTests(TransactionTestCase):
                 return move_task(
                     task=task,
                     actor=actor,
-                    status=Task.Status.TODO,
+                    board_list=task.board_list_id,
                     position=0,
                 ).pk
             finally:

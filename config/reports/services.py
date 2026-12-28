@@ -1,5 +1,6 @@
 from django.db.models import Count, Q
 from django.utils import timezone
+from accounts.dates import account_day
 
 from projects.models import Project, ProjectMembership
 from tasks.models import Task
@@ -25,6 +26,17 @@ def get_task_overview(tasks, today):
         "completion_rate": round(done * 100 / total, 2) if total else 0.0,
     }
     return summary, status_distribution, priority_distribution
+
+
+def list_progress(projects, tasks):
+    from tasks.models import BoardList
+
+    included = Q(tasks__in=tasks)
+    lists = BoardList.objects.filter(project__in=projects).annotate(
+        total_tasks=Count("tasks", filter=included),
+        completed_tasks=Count("tasks", filter=included & Q(tasks__status=Task.Status.DONE)),
+    ).order_by("project__name", "project_id", "position")
+    return list(lists.values("id", "project_id", "project__name", "name", "total_tasks", "completed_tasks"))
 
 
 def get_project_report(*, project, today=None):
@@ -95,6 +107,7 @@ def get_project_report(*, project, today=None):
         "project_name": project.name,
         "as_of": today,
         "summary": summary,
+        "lists": list_progress([project], tasks),
         "status_distribution": status_counts,
         "priority_distribution": priority_counts,
         "member_workload": workload,
@@ -106,7 +119,7 @@ def get_workspace_report(*, workspace, user, today=None):
     Aggregate analytics across projects visible to the user.
     """
     if today is None:
-        today = timezone.localdate()
+        today = account_day(user)
 
     membership = WorkspaceMembership.objects.get(
         workspace=workspace,
@@ -185,6 +198,7 @@ def get_workspace_report(*, workspace, user, today=None):
         "as_of": today,
         "total_projects": len(project_summaries),
         "summary": summary,
+        "lists": list_progress(projects, tasks),
         "status_distribution": status_distribution,
         "priority_distribution": priority_distribution,
         "projects": project_summaries,

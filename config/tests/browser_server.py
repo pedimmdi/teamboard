@@ -143,12 +143,24 @@ WorkspaceMembership.objects.get_or_create(workspace=quality_workspace, user=qual
 with transaction.atomic():
     quality_project, _ = Project.objects.get_or_create(workspace=quality_workspace, name="UI quality project", defaults={"created_by": quality_user})
     ProjectMembership.objects.get_or_create(project=quality_project, user=quality_user, defaults={"role": "manager"})
+    for role in ("collaborator", "follower"):
+        participant, _ = User.objects.get_or_create(
+            email=f"browser-{role}@example.com", defaults={"is_email_verified": True},
+        )
+        participant.set_password(password)
+        participant.save(update_fields=["password"])
+        WorkspaceMembership.objects.get_or_create(
+            workspace=quality_workspace, user=participant, defaults={"role": "member"},
+        )
+        ProjectMembership.objects.get_or_create(
+            project=quality_project, user=participant, defaults={"role": "member"},
+        )
 if not quality_project.tasks.exists():
     statuses = tuple(Task.Status.values)
     Task.objects.bulk_create([
         Task(project=quality_project, title=f"Quality task {index:03}", assignee=quality_user,
              created_by=quality_user, status=statuses[index % len(statuses)],
-             position=(index // len(statuses) + 1) * 1024,
+             position=(index + 1) * 1024,
              due_date=timezone.now().date() + timedelta(days=index % 16 - 5))
         for index in range(240)
     ])

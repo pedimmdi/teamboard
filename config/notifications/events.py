@@ -5,7 +5,7 @@ from notifications.models import Notification
 from notifications.services import create_notification
 
 
-def notify_task_assigned(*, task, actor):
+def notify_task_assigned(*, task, actor, collaborators=()):
     """
     Create a notification for a task assignment.
 
@@ -15,6 +15,15 @@ def notify_task_assigned(*, task, actor):
 
     if task.assignee_id is None:
         return None, False
+
+    if collaborators:
+        for member in collaborators:
+            create_notification(
+                recipient=member, actor=actor, event_type=Notification.EventType.TASK_ASSIGNED,
+                workspace=task.project.workspace, project=task.project, task=task,
+                deduplication_key=f"task_assigned:{task.pk}:{uuid4()}",
+            )
+        return
 
     return create_notification(
         recipient=task.assignee,
@@ -29,9 +38,9 @@ def notify_task_assigned(*, task, actor):
         payload={},
     )
 
-def notify_task_updated(*, task, actor, changed_fields):
+def notify_task_updated(*, task, actor, changed_fields, include_assignee=True):
     """
-    Notify the current assignee about meaningful task changes.
+    Notify the assignee, collaborators and followers about meaningful task changes.
 
     The caller must invoke this inside the same
     database transaction as the task update.
@@ -42,24 +51,32 @@ def notify_task_updated(*, task, actor, changed_fields):
         "description",
         "status",
         "priority",
+        "start_date",
         "due_date",
+        "checklist",
+        "board_list",
     }
 
     fields = sorted(set(changed_fields) & allowed_fields)
 
-    if not fields or task.assignee_id is None:
-        return None, False
+    if not fields:
+        return
 
-    return create_notification(
-        recipient=task.assignee,
-        actor=actor,
-        event_type=Notification.EventType.TASK_UPDATED,
-        workspace=task.project.workspace,
-        project=task.project,
-        task=task,
-        deduplication_key=f"task_updated:{task.pk}:{uuid4()}",
-        payload={"changed_fields": fields},
-    )
+    recipients = task.collaborators.all().union(task.followers.all())
+    if include_assignee and task.assignee_id:
+        recipients = recipients.union(type(task.assignee).objects.filter(pk=task.assignee_id))
+    for recipient in recipients:
+        create_notification(
+            recipient=recipient,
+            actor=actor,
+            event_type=Notification.EventType.TASK_UPDATED,
+            workspace=task.project.workspace,
+            project=task.project,
+            task=task,
+            deduplication_key=f"task_updated:{task.pk}:{uuid4()}",
+            payload={"changed_fields": fields},
+        )
+
 
 def notify_comment_mentioned(*, comment, actor, recipient):
     """

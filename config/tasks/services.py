@@ -14,7 +14,7 @@ from notifications.events import (
 )
 from projects.access import get_project_membership_or_404
 from projects.models import Project, ProjectMembership
-from tasks.models import BoardList, Task
+from tasks.models import BoardList, ChecklistItem, Task
 from workspaces.models import Workspace
 
 
@@ -77,18 +77,29 @@ def _lock_board_for_manager(project, actor):
     return project
 
 
-def _append_board_list(*, project, name, status, is_default=False):
+def _append_board_list(*, project, name, is_default=False):
     last = project.board_lists.aggregate(last=Max("position"))["last"]
     return BoardList.objects.create(
-        project=project, name=name, status=status, is_default=is_default,
+        project=project, name=name, is_default=is_default,
         position=0 if last is None else last + 1,
     )
 
 
 @transaction.atomic
-def create_board_list(*, project, actor, name, status=Task.Status.TODO):
+def create_board_list(*, project, actor, name):
     project = _lock_board_for_manager(project, actor)
-    return _append_board_list(project=project, name=name, status=status)
+    return _append_board_list(project=project, name=name)
+
+
+@transaction.atomic
+def create_board_lists(*, project, actor, names):
+    project = _lock_board_for_manager(project, actor)
+    last = project.board_lists.aggregate(last=Max("position"))["last"]
+    start = 0 if last is None else last + 1
+    return BoardList.objects.bulk_create([
+        BoardList(project=project, name=name, position=position)
+        for position, name in enumerate(names, start)
+    ])
 
 
 @transaction.atomic
@@ -142,24 +153,16 @@ def delete_board_list(*, project, actor, list_id):
 
 
 def _resolve_board_list(*, project, board_list, status, task=None):
-    """Resolve the destination under the project lock, including status-only clients."""
     if board_list is not None:
         column = get_object_or_404(project.board_lists, pk=board_list)
-        if status is not None and status != column.status:
-            raise ValidationError({"status": "Status does not match the selected list."})
-        return column.pk, column.status
-
-    if task is not None and (status is None or status == task.status):
-        return task.board_list_id, task.status
-    if status is None:
-        status = Task.Status.TODO
-    if status not in Task.Status.values:
-        raise ValidationError({"status": "Invalid task status."})
-    column = project.board_lists.filter(status=status).first()
-    if column is None:
-        column = _append_board_list(
-            project=project, name=Task.Status(status).label, status=status, is_default=True,
+    elif task is not None:
+        column = task.board_list
+    else:
+        column = project.board_lists.first() or _append_board_list(
+            project=project, name="Tasks", is_default=True,
         )
+    if status is None:
+        status = task.status if task else Task.Status.TODO
     return column.pk, status
 
 
@@ -194,22 +197,13 @@ def _save_task_positions(tasks):
         )
 
 
-def _validate_due_date(value):
-    """
-    Accept a date or None.
-
-    Reject datetime values because Task.due_date
-    is a DateField, not a DateTimeField.
-    """
-    if value is None:
-        return None
-
-    if isinstance(value, datetime) or not isinstance(value, date):
-        raise ValidationError({
-            "due_date": "Due date must be a valid date."
-        })
-
-    return value
+def _validate_schedule(start_date, due_date):
+    for field, value in (("start_date", start_date), ("due_date", due_date)):
+        if value is not None and (isinstance(value, datetime) or not isinstance(value, date)):
+            label = "Start" if field == "start_date" else "Due"
+            raise ValidationError({field: f"{label} date must be a valid date."})
+    if start_date and due_date and start_date > due_date:
+        raise ValidationError({"start_date": "Start date must be on or before the due date."})
 
 
 def _validate_task_fields(
@@ -261,6 +255,22 @@ def _validate_task_fields(
     return title
 
 
+def _set_collaborators(task, collaborators):
+    ids = {user.pk for user in collaborators}
+    if task.assignee_id in ids or len(ids) != len(collaborators):
+        raise ValidationError({"collaborators": "Choose distinct members other than the assignee."})
+    eligible = ProjectMembership.objects.filter(
+        project_id=task.project_id, user_id__in=ids,
+        project__workspace__memberships__user_id=models.F("user_id"),
+    ).values_list("user_id", flat=True)
+    if set(eligible) != ids:
+        raise ValidationError({"collaborators": "Choose project members."})
+    previous = set(task.collaborators.values_list("pk", flat=True))
+    task.collaborators.set(collaborators)
+    task.followers.remove(*ids)
+    return [member for member in collaborators if member.pk not in previous]
+
+
 @transaction.atomic
 def create_task(
     *,
@@ -272,7 +282,10 @@ def create_task(
     board_list=None,
     priority=Task.Priority.MEDIUM,
     assignee=None,
+    start_date=None,
     due_date=None,
+    collaborators=(),
+    checklist=(),
 ):
     project = _lock_project(project_id=project.pk)
 
@@ -303,7 +316,7 @@ def create_task(
         assignee=assignee,
     )
 
-    due_date = _validate_due_date(due_date)
+    _validate_schedule(start_date, due_date)
 
     task = Task.objects.create(
         project=project,
@@ -314,10 +327,17 @@ def create_task(
         priority=priority,
         assignee=assignee,
         created_by=actor,
+        start_date=start_date,
         due_date=due_date,
         position=_next_task_position(board_list_id),
     )
 
+    if collaborators:
+        _set_collaborators(task, collaborators)
+    ChecklistItem.objects.bulk_create([ChecklistItem(task=task, title=title) for title in checklist])
+
+    if collaborators:
+        notify_task_assigned(task=task, actor=actor, collaborators=collaborators)
     if task.assignee_id is not None:
         notify_task_assigned(
             task=task,
@@ -338,10 +358,13 @@ def update_task(
     status=None,
     board_list=None,
     priority=None,
+    start_date=None,
+    update_start_date=False,
     due_date=None,
     update_due_date=False,
     assignee=None,
     update_assignee=False,
+    collaborators=None,
 ):
     project = _lock_project(project_id=task.project_id)
 
@@ -389,11 +412,17 @@ def update_task(
         if getattr(task, field_name) != new_value:
             changed_fields.append(field_name)
 
-    if update_due_date:
-        validated_due_date = _validate_due_date(due_date)
-
-        if task.due_date != validated_due_date:
+    if update_start_date or update_due_date:
+        _validate_schedule(
+            start_date if update_start_date else task.start_date,
+            due_date if update_due_date else task.due_date,
+        )
+        if update_start_date and task.start_date != start_date:
+            changed_fields.append("start_date")
+            task.start_date = start_date
+        if update_due_date and task.due_date != due_date:
             changed_fields.append("due_date")
+            task.due_date = due_date
 
     old_assignee_id = task.assignee_id
 
@@ -419,10 +448,11 @@ def update_task(
     task.status = new_status
     task.priority = new_priority
 
-    if update_due_date:
-        task.due_date = validated_due_date
-
     task.save()
+    if collaborators is not None:
+        added = _set_collaborators(task, collaborators)
+        if added:
+            notify_task_assigned(task=task, actor=actor, collaborators=added)
     from tasks.reminders import sync_task_reminders
     sync_task_reminders(task)
 
@@ -435,11 +465,14 @@ def update_task(
             actor=actor,
         )
 
-    if changed_fields and not assignee_changed:
+    if destination_id != source_id:
+        changed_fields.append("board_list")
+    if changed_fields:
         notify_task_updated(
             task=task,
             actor=actor,
             changed_fields=changed_fields,
+            include_assignee=not assignee_changed,
         )
 
     task.refresh_from_db(fields=["completed_at"])
@@ -470,7 +503,7 @@ def delete_task(*, task, actor):
 
 
 @transaction.atomic
-def move_task(*, task, actor, status=None, board_list=None, position=None, before_task=None, placement=None):
+def move_task(*, task, actor, board_list, position=None, before_task=None, placement=None):
     project = _lock_project(project_id=task.project_id)
 
     get_project_membership_or_404(
@@ -485,8 +518,8 @@ def move_task(*, task, actor, status=None, board_list=None, position=None, befor
     )
 
     source_id = task.board_list_id
-    if status is None and board_list is None:
-        raise ValidationError({"status": "Provide a destination list or status."})
+    if board_list is None:
+        raise ValidationError({"board_list": "Provide a destination list."})
 
     if sum(value is not None for value in (position, before_task, placement)) != 1:
         raise ValidationError("Provide exactly one of position, before_task, or placement.")
@@ -509,12 +542,8 @@ def move_task(*, task, actor, status=None, board_list=None, position=None, befor
         if anchor_id == task.pk:
             raise ValidationError({"before_task": "A task cannot be placed before itself."})
         anchor = get_object_or_404(Task, pk=anchor_id, project=project)
-        if board_list is None and anchor.status == status:
-            board_list = anchor.board_list_id
 
-    destination_id, status = _resolve_board_list(
-        project=project, board_list=board_list, status=status, task=task,
-    )
+    destination_id = get_object_or_404(project.board_lists, pk=board_list).pk
     if anchor is not None and anchor.board_list_id != destination_id:
         raise ValidationError({"before_task": "The destination task moved to another column. Refresh and try again."})
 
@@ -530,12 +559,13 @@ def move_task(*, task, actor, status=None, board_list=None, position=None, befor
         raise ValidationError({"position": "Position is out of range."})
 
     task.board_list_id = destination_id
-    task.status = status
     task.position = position
-    task.save(update_fields=["board_list", "status", "position", "updated_at"])
+    task.save(update_fields=["board_list", "position", "updated_at"])
     siblings.insert(position, task)
     _save_task_positions(siblings)
     if source_id != destination_id:
         _compact_task_positions(source_id)
+    if destination_id != source_id:
+        notify_task_updated(task=task, actor=actor, changed_fields=["board_list"])
     task.refresh_from_db()
     return task

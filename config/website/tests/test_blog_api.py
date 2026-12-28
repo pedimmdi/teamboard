@@ -110,6 +110,7 @@ class PublicBlogAPITests(APITestCase):
         for post in (self.new_post, self.draft_post, self.future_post):
             BlogPost.objects.filter(pk=post.pk).update(
                 title_fa="کار تیمی بهتر",
+                author_name="Sam", author_name_fa="سام",
                 excerpt_fa="ایده‌هایی برای همکاری بهتر.",
                 content_fa="## روالی روشن‌تر",
             )
@@ -127,8 +128,10 @@ class PublicBlogAPITests(APITestCase):
 
         detail = self.client.get(self.detail_url(self.new_post.slug), {"lang": "fa"})
         self.assertEqual(detail.data["content"], "## روالی روشن‌تر")
+        self.assertEqual(detail.data["author_name"], "سام")
         original = self.client.get(self.detail_url(self.new_post.slug))
         self.assertEqual(original.data["title"], self.new_post.title)
+        self.assertEqual(original.data["author_name"], "Sam")
         self.assertTrue(original.data["has_persian_translation"])
         fallback = self.client.get(self.detail_url(self.old_post.slug), {"lang": "fa"})
         self.assertEqual(fallback.data["title"], self.old_post.title)

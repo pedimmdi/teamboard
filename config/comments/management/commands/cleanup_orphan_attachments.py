@@ -7,8 +7,7 @@ from pathlib import Path
 from django.core.management.base import BaseCommand, CommandError
 from django.utils import timezone
 
-from comments.models import CommentAttachment
-from comments.storage import attachment_storage
+from comments.storage import attachment_is_referenced, attachment_storage
 
 
 logger = logging.getLogger(__name__)
@@ -92,9 +91,7 @@ class Command(BaseCommand):
 
                 storage_key = f"uploads/{path.name}"
 
-                if CommentAttachment.objects.filter(
-                    storage_key=storage_key
-                ).exists():
+                if attachment_is_referenced(storage_key):
                     continue
 
                 orphaned += 1
@@ -106,9 +103,7 @@ class Command(BaseCommand):
                     continue
 
                 # Recheck immediately before deletion.
-                if CommentAttachment.objects.filter(
-                    storage_key=storage_key
-                ).exists():
+                if attachment_is_referenced(storage_key):
                     continue
 
                 storage.delete(storage_key)

@@ -3,17 +3,33 @@ import { cache } from "react";
 import Link from "next/link";
 import Markdown from "react-markdown";
 import ArticleDate from "@/components/website/article-date";
-import ArticleDiscussion from "@/components/website/article-discussion";
+import ArticleDiscussion from "@/components/website/lazy-discussion";
 import { ArticleCover, MarkdownImage } from "@/components/website/article-image";
 import { notFound } from "next/navigation";
 import { WebsiteIcon } from "@/components/website/website-icons";
 import { getLocale } from "@/lib/server-preferences";
 import { articleMetadata, blogImageUrl, jsonLd, siteUrl, websitePath } from "@/lib/website";
-import { post } from "@/lib/website-data";
+import { post, posts } from "@/lib/website-data";
 import { websiteCopy } from "@/lib/website-copy";
 import styles from "../../website.module.css";
 
 const read = cache(post);
+
+type MarkdownNode = { type: string; depth?: number; children?: MarkdownNode[] };
+
+function normalizeHeadings() {
+  return (tree: MarkdownNode) => {
+    let previous = 1;
+    function visit(node: MarkdownNode) {
+      if (node.type === "heading" && node.depth) {
+        node.depth = Math.min(Math.max(2, node.depth), previous + 1);
+        previous = node.depth;
+      }
+      node.children?.forEach(visit);
+    }
+    visit(tree);
+  };
+}
 type ArticleProps = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: ArticleProps) {
@@ -36,7 +52,11 @@ export default async function Article({ params }: ArticleProps) {
   const contentLocale = fallback ? "en" : locale;
   const articleUrl = siteUrl + websitePath(`/blog/${encodeURIComponent(item.slug)}`, contentLocale);
   const blogUrl = websitePath("/blog", locale);
-
+  const author = item.author_name?.trim();
+  const related = await posts(1, 4, contentLocale).then(
+    data => data.results.filter(post => post.id !== item.id).slice(0, 3),
+    () => [],
+  );
   return (
     <article className={styles.document}>
       {!fallback && (
@@ -51,8 +71,8 @@ export default async function Article({ params }: ArticleProps) {
                   "@type": "BlogPosting",
                   headline: item.title,
                   description: articleMetadata(item, locale).description,
-                  image: blogImageUrl(item.cover_image) ?? siteUrl + "/opengraph-image",
-                  author: { "@type": "Organization", name: "TeamBoard", url: siteUrl },
+                  image: blogImageUrl(item.cover_image) ?? siteUrl + `/brand/${contentLocale}-blog.png`,
+                  author: author ? { "@type": "Person", name: author } : { "@type": "Organization", name: "TeamBoard", url: siteUrl },
                   datePublished: item.published_at,
                   dateModified: item.updated_at,
                   mainEntityOfPage: articleUrl,
@@ -79,6 +99,9 @@ export default async function Article({ params }: ArticleProps) {
             <WebsiteIcon name="calendar" width="16" height="16" />
             <ArticleDate value={item.published_at} language={contentLocale} />
           </div>
+          <p>{author || (contentLocale === "fa" ? "تیم بورد" : "TeamBoard")}
+            {item.updated_at && item.updated_at !== item.published_at && <> · {contentLocale === "fa" ? "به‌روزرسانی" : "Updated"} <ArticleDate value={item.updated_at} language={contentLocale} /></>}
+          </p>
           {item.excerpt && <p>{item.excerpt}</p>}
         </header>
         <ArticleCover item={item}>
@@ -89,8 +112,14 @@ export default async function Article({ params }: ArticleProps) {
           </div>
         </ArticleCover>
         <div className={styles.markdown}>
-          <Markdown skipHtml components={{ img: MarkdownImage, h1: "h2" }}>{item.content ?? ""}</Markdown>
+          <Markdown skipHtml remarkPlugins={[normalizeHeadings]} components={{ img: MarkdownImage }}>{item.content ?? ""}</Markdown>
         </div>
+        {related.length > 0 && <section>
+          <h2>{contentLocale === "fa" ? "مطالب دیگر وبلاگ" : "More from the blog"}</h2>
+          <ul>{related.map(post => <li key={post.id}>
+            <Link href={websitePath("/blog/" + encodeURIComponent(post.slug), contentLocale)}>{post.title}</Link>
+          </li>)}</ul>
+        </section>}
       </div>
       <ArticleDiscussion slug={item.slug} locale={locale} />
       <Link className={styles.textLink} href={blogUrl}><WebsiteIcon name="arrow" className={styles.directionBack} />{copy.backToBlog}</Link>

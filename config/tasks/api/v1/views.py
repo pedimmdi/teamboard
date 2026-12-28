@@ -1,6 +1,7 @@
 from django.contrib.auth import get_user_model
-from django.db.models import Case, When, Value, IntegerField, F
-from django.utils import timezone
+from django.db.models import Case, When, Value, IntegerField, F, Window, Count
+from django.db.models.functions import RowNumber
+from accounts.dates import account_day
 from django.shortcuts import get_object_or_404
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import generics, permissions, status, serializers
@@ -24,6 +25,7 @@ from tasks.access import (
 from tasks.services import (
     TASK_MANAGER_ROLES,
     create_board_list,
+    create_board_lists,
     move_board_list,
     rename_board_list,
     delete_board_list,
@@ -32,14 +34,16 @@ from tasks.services import (
     delete_task,
     move_task,
 )
-from tasks.models import Task
+from tasks.models import BoardList, Task
 from tasks.queries import filter_tasks
 from .serializers import (
     BoardListSerializer,
     BoardListCreateSerializer,
+    BoardListBatchSerializer,
     BoardListMoveSerializer,
     BoardListRenameSerializer,
     TaskSerializer,
+    TaskCardSerializer,
     TaskCreateSerializer,
     TaskUpdateSerializer,
     TaskMoveSerializer,
@@ -87,6 +91,19 @@ class BoardListCreateView(BoardListBaseView):
         serializer.is_valid(raise_exception=True)
         column = create_board_list(project=project, actor=request.user, **serializer.validated_data)
         return Response(BoardListSerializer(column).data, status=status.HTTP_201_CREATED)
+
+
+class BoardListBatchView(BoardListBaseView):
+    @extend_schema(
+        request=BoardListBatchSerializer, responses={201: BoardListSerializer(many=True)},
+        summary="Create a group of board lists in the supplied order",
+    )
+    def post(self, request, *args, **kwargs):
+        project = self.get_project()
+        serializer = BoardListBatchSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        columns = create_board_lists(project=project, actor=request.user, **serializer.validated_data)
+        return Response(BoardListSerializer(columns, many=True).data, status=status.HTTP_201_CREATED)
 
 
 @extend_schema_view(
@@ -145,9 +162,7 @@ class BoardListMoveView(BoardListBaseView):
                 location=OpenApiParameter.QUERY,
                 description=(
                     "Filter tasks by one or more comma-separated "
-                    "statuses. Allowed values: todo, in_progress, "
-                    "in_review, done. "
-                    "Example: status=todo,done."
+                    "statuses. Allowed values: todo, done. Example: status=todo,done."
                 ),
             ),
             OpenApiParameter(
@@ -213,8 +228,7 @@ class BoardListMoveView(BoardListBaseView):
                     "Prefix with '-' "
                     "for descending order. Default: -created_at. "
                     "Priority ordering follows low, medium, high, urgent. "
-                    "Status ordering follows todo, in_progress, "
-                    "in_review, done. "
+                    "Status ordering follows todo, done. "
                     "Tasks without a due_date always appear last "
                     "when ordering by due_date."
                 ),
@@ -255,7 +269,8 @@ class TaskListCreateView(generics.GenericAPIView):
             workspace__slug=self.kwargs["slug"],
         )
 
-    def get(self, request, *args, **kwargs):
+    @staticmethod
+    def filtered_tasks(request, **kwargs):
         queryset = get_accessible_project_tasks(
             workspace_slug=kwargs["slug"],
             project_id=kwargs["project_id"],
@@ -357,10 +372,13 @@ class TaskListCreateView(generics.GenericAPIView):
             priority=priority,
             assignee_id=assignee_id,
             due_before=parsed_date,
-            overdue_before=timezone.localdate() if is_overdue else None,
+            overdue_before=account_day(request.user) if is_overdue else None,
             search=search,
         )
+        return queryset
 
+    def get(self, request, *args, **kwargs):
+        queryset = self.filtered_tasks(request, **kwargs)
         # Ordering
         ordering = request.query_params.get(
             "ordering",
@@ -401,9 +419,7 @@ class TaskListCreateView(generics.GenericAPIView):
                 rank_field = "status_rank"
                 rank_expression = Case(
                     When(status=Task.Status.TODO, then=Value(1)),
-                    When(status=Task.Status.IN_PROGRESS, then=Value(2)),
-                    When(status=Task.Status.IN_REVIEW, then=Value(3)),
-                    When(status=Task.Status.DONE, then=Value(4)),
+                    When(status=Task.Status.DONE, then=Value(2)),
                     output_field=IntegerField(),
                 )
 
@@ -479,6 +495,46 @@ class TaskListCreateView(generics.GenericAPIView):
         )
 
 
+class BoardColumnSerializer(serializers.Serializer):
+    board_list = BoardListSerializer()
+    count = serializers.IntegerField()
+    results = TaskCardSerializer(many=True)
+
+
+class BoardSnapshotView(generics.GenericAPIView):
+    permission_classes = [permissions.IsAuthenticated]
+    serializer_class = BoardColumnSerializer
+    pagination_class = None
+
+    @extend_schema(
+        tags=["Tasks"], summary="Load the first page of every board list in a single request",
+        parameters=[
+            OpenApiParameter(name=key, type=OpenApiTypes.STR)
+            for key in ("status", "priority", "assignee", "search", "due_before", "overdue")
+        ],
+        responses=BoardColumnSerializer(many=True),
+    )
+    def get(self, request, **kwargs):
+        queryset = TaskListCreateView.filtered_tasks(request, **kwargs)
+        lists = BoardList.objects.filter(project_id=kwargs["project_id"])
+        columns = {item.pk: {"board_list": item, "count": 0, "results": []} for item in lists}
+        cards = queryset.prefetch_related(None).select_related(None).select_related("assignee__profile").only(
+            "board_list_id", "title", "priority", "status", "assignee__email", "assignee__profile__avatar",
+            "due_date", "position",
+        )
+        rows = cards.annotate(
+            row=Window(RowNumber(), partition_by="board_list_id", order_by=[F("position").asc(), F("pk").desc()]),
+            total=Window(Count("pk"), partition_by="board_list_id"),
+        ).filter(row__lte=4).order_by("board_list_id", "row")
+        for task in rows:
+            column = columns.get(task.board_list_id)
+            if column is not None:
+                column["count"] = task.total
+                column["results"].append(task)
+        return Response(self.get_serializer(columns.values(), many=True).data,
+                        headers={"Cache-Control": "private, no-store"})
+
+
 @extend_schema_view(
     get=extend_schema(
         tags=["Tasks"],
@@ -549,10 +605,13 @@ class TaskDetailView(generics.GenericAPIView):
             status=changes.get("status"),
             board_list=changes.get("board_list"),
             priority=changes.get("priority"),
+            start_date=changes.get("start_date"),
+            update_start_date="start_date" in changes,
             due_date=changes.get("due_date"),
             update_due_date="due_date" in changes,
             assignee=changes.get("assignee"),
             update_assignee="assignee" in changes,
+            collaborators=changes.get("collaborators"),
         )
 
         output = TaskSerializer(
@@ -582,7 +641,7 @@ class TaskDetailView(generics.GenericAPIView):
         operation_id="tasks_move",
         description=(
             "Move the task identified by the workspace slug, project ID, and task ID. "
-            "Set board_list to the destination list UUID, or use status for legacy clients. "
+            "Set board_list to the destination list UUID. Completion is independent. "
             "Send exactly one selector: "
             "position (a zero-based index, excluding the moving task), "
             "before_task (the ID of a task in the destination column), or "
@@ -594,7 +653,7 @@ class TaskDetailView(generics.GenericAPIView):
             200: TaskSerializer,
             400: OpenApiResponse(
                 description=(
-                    "Invalid status or selector: missing or multiple selectors, "
+                    "Invalid list or selector: missing or multiple selectors, "
                     "an out-of-range position, an invalid placement, or an anchor "
                     "that is the moving task itself or in a different column."
                 ),
@@ -604,20 +663,20 @@ class TaskDetailView(generics.GenericAPIView):
         examples=[
             OpenApiExample(
                 "Move by index",
-                value={"status": "in_review", "position": 0},
+                value={"board_list": "00000000-0000-4000-8000-000000000004", "position": 0},
                 request_only=True,
             ),
             OpenApiExample(
                 "Move before a task",
                 value={
-                    "status": "in_review",
+                    "board_list": "00000000-0000-4000-8000-000000000004",
                     "before_task": "00000000-0000-4000-8000-000000000003",
                 },
                 request_only=True,
             ),
             OpenApiExample(
                 "Move to the end",
-                value={"status": "in_review", "placement": "last"},
+                value={"board_list": "00000000-0000-4000-8000-000000000004", "placement": "last"},
                 request_only=True,
             ),
             OpenApiExample(
@@ -628,7 +687,10 @@ class TaskDetailView(generics.GenericAPIView):
                     "board_list": "00000000-0000-4000-8000-000000000004",
                     "title": "Review the draft",
                     "description": "",
-                    "status": "in_review",
+                    "status": "todo",
+                    "checklist": [],
+                    "collaborators": [],
+                    "followers": [],
                     "priority": "medium",
                     "assignee": 7,
                     "assignee_email": "reviewer@example.com",

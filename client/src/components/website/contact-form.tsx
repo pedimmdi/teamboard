@@ -2,6 +2,7 @@
 
 import { useRef, useState, type FormEvent } from "react";
 import { WebsiteIcon } from "./website-icons";
+import EmojiField from "@/components/ui/EmojiField";
 import Link from "next/link";
 import styles from "@/app/(public)/website.module.css";
 import { websitePath, type WebsiteLocale } from "@/lib/website";
@@ -118,7 +119,7 @@ export default function ContactForm({ locale, retentionDays }: { locale: Website
         return (
           <div className={name === "name" || name === "email" ? styles.formSplit : undefined} key={name}>
             <label htmlFor={field.id}>{copy.form[name]}</label>
-            {name === "message" ? <textarea {...field} dir="auto" rows={4} /> : (
+            {name === "message" ? <EmojiField><textarea {...field} dir="auto" rows={4} /></EmojiField> : (
               <input {...field} dir={name === "email" ? "ltr" : "auto"} type={name === "email" ? "email" : "text"}
                 autoComplete={"autoComplete" in options ? options.autoComplete : undefined} />
             )}

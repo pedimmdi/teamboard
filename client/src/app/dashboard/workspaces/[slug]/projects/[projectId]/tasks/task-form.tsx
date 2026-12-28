@@ -2,6 +2,9 @@
 
 import { useWorkspaceLocale } from "@/lib/workspace-locale";
 import AccountDateInput from "@/components/ui/AccountDateInput";
+import { today } from "@/components/calendar/calendar-dates";
+import { IRAN_TIME_ZONE } from "@/lib/iran-time";
+import EmojiField from "@/components/ui/EmojiField";
 import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { ApiError, type BoardList, type ProjectMember, type TaskInput } from "@/lib/api";
 import AssigneePicker from "./assignee-picker";
@@ -20,7 +23,10 @@ export default function TaskForm({
   onBusyChange,
   editing = false,
   metadata,
+  attachments,
+  fileBusy = false,
   deleteAction,
+  followers = [],
 }: {
   initial: TaskInput;
   lists: BoardList[];
@@ -33,15 +39,19 @@ export default function TaskForm({
   onBusyChange: (busy: boolean) => void;
   editing?: boolean;
   metadata?: ReactNode;
+  attachments?: ReactNode;
+  fileBusy?: boolean;
   deleteAction?: ReactNode;
+  followers?: number[];
 }) {
-  const { ui, formatNumber } = useWorkspaceLocale();
+  const { ui, formatNumber, timeZone } = useWorkspaceLocale();
   const [input, setInput] = useState(initial);
+  const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [fields, setFields] = useState<Record<string, string>>({});
   const id = useId();
-  const days = overdueDays(input.due_date, input.status);
+  const days = overdueDays(input.due_date, input.status, today(timeZone === IRAN_TIME_ZONE));
   const changed =
     JSON.stringify({ ...input, title: input.title.trim() }) !==
     JSON.stringify(initial);
@@ -51,7 +61,7 @@ export default function TaskForm({
   }
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (busy) return;
+    if (busy || fileBusy) return;
     if (!input.title.trim()) {
       setFields({ title: "Task title cannot be empty." });
       return;
@@ -65,7 +75,8 @@ export default function TaskForm({
     setError("");
     setFields({});
     try {
-      await onSubmit({ ...input, title: input.title.trim() });
+      const checklist = [...(input.checklist ?? []), ...(draft.trim() ? [draft.trim()] : [])];
+      await onSubmit({ ...input, title: input.title.trim(), ...(!editing && checklist.length ? { checklist } : {}) });
     } catch (err) {
       const next: Record<string, string> = {};
       if (err instanceof ApiError && err.errors)
@@ -109,8 +120,10 @@ export default function TaskForm({
       <label htmlFor={`${id}-description`}>
         {ui("Description")}{!editing && " " + ui("(optional)")}
       </label>
+      <EmojiField onValueChange={value => update("description", value)}>
       <textarea
         id={`${id}-description`}
+        rows={5}
         value={input.description}
         maxLength={10000}
         disabled={busy}
@@ -119,6 +132,7 @@ export default function TaskForm({
         aria-invalid={Boolean(fields.description)}
         aria-describedby={`${id}-count${fields.description ? ` ${id}-description-error` : ""}`}
       />
+      </EmojiField>
       <span className={styles.counter} id={`${id}-count`}>
         {formatNumber(input.description.length)} / {formatNumber(10000)}
       </span>
@@ -146,7 +160,7 @@ export default function TaskForm({
               const list = lists.find((item) => item.id === event.target.value);
               if (!list) return;
               update("board_list", list.id);
-              update("status", list.status);
+
             }}
           >
             {lists.map((list) => (
@@ -181,15 +195,46 @@ export default function TaskForm({
           <AssigneePicker
             members={members}
             value={input.assignee === null ? "" : String(input.assignee)}
-            onChange={(value) =>
-              update("assignee", value ? Number(value) : null)
-            }
+            onChange={(value) => {
+              update("assignee", value ? Number(value) : null);
+              update("collaborators", input.collaborators.filter(id => id !== Number(value)));
+            }}
             disabled={busy}
             loading={membersLoading}
             error={membersError}
             onRetry={onRetryMembers}
           />
           {fieldError("assignee")}
+        </div>
+        <div className={styles.participants}>
+          <details>
+            <summary>{ui("Collaborators")} · {formatNumber(input.collaborators.length)}</summary>
+            {members.filter(member => member.user_id !== input.assignee).map(member => (
+              <label key={member.user_id}>
+                <input type="checkbox" disabled={busy} checked={input.collaborators.includes(member.user_id)}
+                  onChange={event => update("collaborators", event.target.checked
+                    ? [...input.collaborators, member.user_id]
+                    : input.collaborators.filter(id => id !== member.user_id))} />
+                <bdi>{member.user_email}</bdi>
+              </label>
+            ))}
+            {fieldError("collaborators")}
+          </details>
+          {editing && <details>
+            <summary>{ui("Followers")} · {formatNumber(followers.length)}</summary>
+            {followers.map(id => <bdi key={id}>{members.find(member => member.user_id === id)?.user_email ?? id}</bdi>)}
+          </details>}
+        </div>
+        <div className={styles.field}>
+          <label htmlFor={`${id}-start`}>{ui("Start date")}</label>
+          <AccountDateInput
+            id={`${id}-start`}
+            value={input.start_date || ""}
+            disabled={busy}
+            onValueChange={(value) => update("start_date", value || null)}
+            aria-invalid={Boolean(fields.start_date)}
+          />
+          {fieldError("start_date")}
         </div>
         <div className={styles.field}>
           <label htmlFor={`${id}-due`}>{ui("Due date")}</label>
@@ -211,6 +256,31 @@ export default function TaskForm({
         </p>
       )}
       {editing && description}
+      {attachments}
+      {!editing && <details className={styles.participants}>
+        <summary>{ui("Checklist")} · {formatNumber(input.checklist?.length ?? 0)}</summary>
+        {input.checklist?.map((item, index) => (
+          <div key={index} className={styles.checkAdd}>
+            <span>{item}</span>
+            <button type="button" className={styles.iconButton} aria-label={ui("Delete item") + " · " + item}
+              onClick={() => update("checklist", input.checklist?.filter((_, i) => i !== index))}>×</button>
+          </div>
+        ))}
+        <div className={styles.checkAdd}>
+          <input value={draft} maxLength={200} aria-label={ui("Add an item")} placeholder={ui("Add an item")}
+            onChange={event => setDraft(event.target.value)} onKeyDown={event => {
+              if (event.key === "Enter") { event.preventDefault(); if (draft.trim()) {
+                update("checklist", [...(input.checklist ?? []), draft.trim()]);
+                setDraft("");
+              } }
+            }} />
+          <button type="button" className={styles.primaryButton} disabled={!draft.trim() || busy}
+            onClick={() => { update("checklist", [...(input.checklist ?? []), draft.trim()]); setDraft(""); }}>
+            {ui("Add")}
+          </button>
+        </div>
+        {fieldError("checklist")}
+      </details>}
       {metadata}
       <div className={styles.formFooter}>
         {deleteAction}
@@ -218,12 +288,12 @@ export default function TaskForm({
           <button
             className={styles.secondaryButton}
             type="button"
-            disabled={busy}
+            disabled={busy || fileBusy}
             onClick={onCancel}
           >{ui("Cancel")}</button>
           <button
             className={styles.primaryButton}
-            disabled={busy || (editing && !changed)}
+            disabled={busy || fileBusy || (editing && !changed)}
           >
             {busy ? ui("Saving…") : editing ? ui("Save changes") : ui("Create task")}
           </button>

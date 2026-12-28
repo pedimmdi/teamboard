@@ -8,10 +8,13 @@ test("the English alternate URL in the sitemap remains indexable", async ({ requ
   expect(await response.text()).toMatch(/<html[^>]+lang="en"/);
 });
 
-test("first visit uses Persian, preserves the URL query and remembers explicit language choices", async ({ page }) => {
+test("the English root preserves the query and explicit language choices persist in the app", async ({ page }) => {
   await page.goto("/?from=welcome");
-  await expect(page).toHaveURL("/fa?from=welcome");
+  await expect(page).toHaveURL("/?from=welcome");
   const root = page.locator("html");
+  await expect(root).toHaveAttribute("lang", "en");
+  await page.getByRole("link", { name: "Switch to Persian" }).first().click();
+  await expect(page).toHaveURL(/\/fa(?:\?.*)?$/);
   await expect(root).toHaveAttribute("lang", "fa");
   await expect(root).toHaveAttribute("dir", "rtl");
   const footer = page.getByRole("contentinfo");
@@ -26,8 +29,13 @@ test("first visit uses Persian, preserves the URL query and remembers explicit l
   await expect(root).toHaveAttribute("dir", "ltr");
   await page.getByRole("link", { name: "Switch to Persian" }).first().click();
   await expect(page).toHaveURL("/fa/about");
+  await expect(page.getByRole("link").filter({ has: page.getByRole("img", { name: "تیم بورد" }) }).first()).toHaveAttribute("href", "/fa");
   await page.goto("/contact");
-  await expect(page).toHaveURL("/fa/contact");
+  await expect(page).toHaveURL("/contact");
+  await page.goto("/");
+  await expect(page).toHaveURL("/");
+  await expect(root).toHaveAttribute("lang", "en");
+  await page.goto("/fa/contact");
   await page.getByRole("link", { name: "تغییر زبان به انگلیسی" }).first().click();
   await expect(page).toHaveURL("/contact");
   await page.reload();

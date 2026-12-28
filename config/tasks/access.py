@@ -51,7 +51,7 @@ def get_task_or_404(
     )
 
     return get_object_or_404(
-        Task.objects.select_related(
+        Task.objects.prefetch_related("collaborators", "followers", "checklist").select_related(
             "project",
             "assignee",
             "assignee__profile",
@@ -82,9 +82,10 @@ def get_accessible_project_tasks(
 
     return with_comment_count(
         Task.objects.filter(project_id=project_id)
+        .prefetch_related("collaborators", "followers", "checklist")
         .select_related("assignee__profile", "created_by__profile")
         .only(
-            "project_id", "board_list_id", "title", "description", "status", "priority", "due_date", "position",
+            "project_id", "board_list_id", "title", "description", "status", "priority", "start_date", "due_date", "position",
             "created_at", "updated_at", "completed_at", "assignee__email", "assignee__profile__avatar",
             "created_by__email", "created_by__profile__avatar",
         )

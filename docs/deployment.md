@@ -1,6 +1,6 @@
 # Deploy TeamBoard on one server
 
-Use Docker Compose 2.24.4 or newer. Point a DNS name to this host, allow inbound TCP 80/443, and choose a private backup destination. Only Caddy publishes ports. It obtains and renews the public TLS certificate. PostgreSQL, Redis and the API use private Docker networks. Docker service names are stable across container recreation. The only configured subnet is the dedicated gateway/API network that Uvicorn trusts for peer addresses. Pick a different `TEAMBOARD_PROXY_CIDR` if it overlaps a local network.
+Use Docker Compose 2.24.4 or newer. Point a DNS name to this host, allow inbound TCP 80/443 and UDP 443 for HTTP/3, and choose a private backup destination. Only Caddy publishes ports. It obtains and renews the public TLS certificate. PostgreSQL, Redis and the API use private Docker networks. Docker service names are stable across container recreation. The only configured subnet is the dedicated gateway/API network that Uvicorn trusts for peer addresses. Pick a different `TEAMBOARD_PROXY_CIDR` if it overlaps a local network.
 
 ## Configure and start
 

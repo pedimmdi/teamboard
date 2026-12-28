@@ -5,7 +5,7 @@ from uuid import UUID
 from channels.db import database_sync_to_async
 from dashboard.services import get_workspace_dashboard
 from django.http import Http404
-from django.utils import timezone
+from accounts.dates import account_day
 from mcp.server.mcpserver.exceptions import ToolError
 from projects.access import (
     get_accessible_workspace_project_ids,
@@ -112,8 +112,9 @@ def _filters(status, priority, assignee):
 def register_report_reads(server, read_only, user_id, actor):
     @database_sync_to_async
     def overview(account_id, slug, project_id):
-        projects = _projects(slug, project_id, actor(account_id))
-        today = timezone.localdate()
+        user = actor(account_id)
+        projects = _projects(slug, project_id, user)
+        today = account_day(user)
         totals, status, priority = get_task_overview(Task.objects.filter(project__in=projects), today)
         return TaskReportOverview(
             as_of=today, summary=ReportTaskTotals(**totals),
@@ -124,7 +125,7 @@ def register_report_reads(server, read_only, user_id, actor):
     def history(account_id, slug, project_id, filters):
         user = actor(account_id)
         projects = _projects(slug, project_id, user)
-        return ReportHistory(**history_report(projects, filters, user, timezone.localdate()))
+        return ReportHistory(**history_report(projects, filters, user, account_day(user)))
 
     @database_sync_to_async
     def workload(account_id, slug, project_id, filters, page, page_size):
@@ -132,7 +133,7 @@ def register_report_reads(server, read_only, user_id, actor):
         projects = _projects(slug, project_id, user)
         tasks = filter_current_tasks(Task.objects.filter(project__in=projects), filters, user)
         rows = list(workload_rows(
-            tasks, timezone.localdate(), start=(page - 1) * page_size, limit=page_size + 1
+            tasks, account_day(user), start=(page - 1) * page_size, limit=page_size + 1
         ))
         return WorkloadPage(
             results=[WorkloadItem(**row) for row in rows[:page_size]],

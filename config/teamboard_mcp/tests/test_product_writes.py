@@ -109,7 +109,8 @@ def test_write_scope_idempotency_live_permissions_and_core_services(records):
 
             task = {**args, "task_id": created["task_id"]}
             assert (await perform("update_task", {**task, "changes": {"title": "Login ورود", "due_date": None}}))["status"] == "todo"
-            assert (await perform("move_task", {**task, "status": "in_review", "placement": "last"}))["status"] == "in_review"
+            column = await database_sync_to_async(project.board_lists.get)()
+            assert (await perform("move_task", {**task, "board_list": str(column.pk), "placement": "last"}))["status"] == "todo"
             parent = await perform("create_task_comment", {**task, "body": "یک نظر"})
             reply = await perform("create_task_comment", {**task, "body": "A reply", "reply_to": parent["comment_id"]})
             assert await Comment.objects.filter(pk=reply["comment_id"], reply_to_id=parent["comment_id"]).aexists()

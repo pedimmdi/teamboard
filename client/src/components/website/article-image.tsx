@@ -22,6 +22,7 @@ export function ArticleCover({ item, preview = false, children }: {
       width={item.cover_width ?? 1200}
       height={item.cover_height ?? 630}
       loading={preview ? "lazy" : "eager"}
+      fetchPriority={preview ? "auto" : "high"}
       unoptimized
     />
   );

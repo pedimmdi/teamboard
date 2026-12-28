@@ -45,7 +45,7 @@ TeamBoard is a free, open-source workspace for planning projects, tracking tasks
 
 ![TeamBoard workspace dashboard with task summaries, upcoming deadlines and workspace navigation](docs/screenshots/workspace-dashboard.jpg)
 
-**Project task board in Persian, dark theme.** Follow tasks across status columns in the right-to-left interface.
+**Project task board in Persian, dark theme.** Organize tasks in custom lists in the right-to-left interface.
 
 ![برد تسک‌های تیم بورد در محیط راست‌چین فارسی با تم تیره و ستون‌های وضعیت](docs/screenshots/task-board-fa.jpg)
 
@@ -138,7 +138,9 @@ The frontend authenticates with bearer access tokens and an HTTP-only refresh co
 
 New projects start with an empty board. Project managers and workspace owners or admins can create, rename and reorder lists and remove empty ones. Drag a list handle or activate it to choose a position. To reorder through the API, POST a `before_list` UUID to the list’s `move/` endpoint, or send `null` to move it to the end. The response contains the updated order. Moving a list preserves its tasks, their order and their statuses.
 
-Use `board_list` to filter, create or move tasks by list ID. Multiple lists can share the same workflow status for reporting. Existing tasks keep their status and order when migrated.
+Use `board_list` to filter, create or move tasks by list ID. A task stays in its list when you complete or reopen it. The API accepts `todo` for Open and `done` for Completed. Migration 0011 maps both intermediate states to Open and preserves existing lists, positions and completion dates.
+
+Tasks have one assignee and optional collaborators. Use `collaborators` with project member IDs and `checklist` with initial item titles when creating a task. Add items at `checklist/` and edit or delete individual items at `checklist/<item_id>/` under the task URL. Use PUT or DELETE on `follow/` to follow or unfollow a task for your own account. The personal dashboard includes collaborations and followed tasks.
 
 The dashboard's Home link opens the public site in the selected language. Request `accounts/sessions/?page=1` for a paginated device inventory or `workspaces/<slug>/chats/direct/?page=1` for paginated direct conversations. On these routes, requests without pagination parameters return an array of up to 100 records. `X-Total-Count` gives the total and `Link` points to the next page when available.
 

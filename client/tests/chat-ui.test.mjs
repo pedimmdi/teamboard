@@ -99,6 +99,7 @@ test("reply navigation fetches an unloaded parent, scrolls and briefly highlight
     "@/lib/api": api, "@/lib/auth": {useAuth: () => ({accessToken: "token", user: {id: 1}})},
     "./chat-unread": {useChatUnread: () => ({markRead, refresh})},
     "@/components/ui/Avatar": Stub, "@/app/dashboard/workspaces/[slug]/projects/project-dialog": Stub,
+    "@/components/ui/EmojiField": ({ children }) => children,
     "./chat-utils": utils,
     "./chat-icon": Stub,
   }, {document, window, Intl, Date, AbortController, WebSocket: class {close() {}}, setTimeout, clearTimeout,

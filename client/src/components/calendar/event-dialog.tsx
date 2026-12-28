@@ -10,6 +10,7 @@ import {
 } from "@/lib/api";
 import ProjectDialog from "@/app/dashboard/workspaces/[slug]/projects/project-dialog";
 import AccountDateInput from "@/components/ui/AccountDateInput";
+import EmojiField from "@/components/ui/EmojiField";
 import { iranInstant, iranWallClock, IRAN_TIME_ZONE } from "@/lib/iran-time";
 import { useLocale } from "@/lib/preferences";
 import { shiftDay, toggleEventDates } from "./calendar-dates";
@@ -205,7 +206,11 @@ export default function EventDialog(props: Props) {
                 value={endInput} onValueChange={(value) => setDates([startInput, value])} />
             </label>
           </div>
-          <label>{ui("Description")}<textarea name="description" rows={3} maxLength={10000} defaultValue={event?.description} /></label>
+          <label htmlFor="event-description">{ui("Description")}</label>
+          <EmojiField>
+            <textarea id="event-description" name="description" rows={3} maxLength={10000}
+              disabled={busy} defaultValue={event?.description} />
+          </EmojiField>
           <div className={styles.actions}>
             {id && canDeleteEvent && <button type="button" className={styles.danger} disabled={busy}
               onClick={() => { setError(""); setConfirmDelete(true); }}>{ui("Delete event")}</button>}

@@ -7,10 +7,8 @@ from django.db.models import Q
 
 class Task(models.Model):
     class Status(models.TextChoices):
-        TODO = "todo", "To Do"
-        IN_PROGRESS = "in_progress", "In Progress"
-        IN_REVIEW = "in_review", "In Review"
-        DONE = "done", "Done"
+        TODO = "todo", "Open"
+        DONE = "done", "Completed"
 
     class Priority(models.TextChoices):
         LOW = "low", "Low"
@@ -30,7 +28,7 @@ class Task(models.Model):
         related_name="tasks",
     )
 
-    # The database FK also includes project and status (migration 0010).
+    # The database FK also includes project (migration 0011).
     board_list = models.ForeignKey(
         "BoardList", on_delete=models.RESTRICT, related_name="tasks",
         db_constraint=False, db_index=False,
@@ -63,6 +61,13 @@ class Task(models.Model):
         related_name="assigned_tasks",
     )
 
+    collaborators = models.ManyToManyField(
+        settings.AUTH_USER_MODEL, related_name="collaborating_tasks", blank=True,
+    )
+    followers = models.ManyToManyField(
+        settings.AUTH_USER_MODEL, related_name="followed_tasks", blank=True,
+    )
+
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
@@ -70,6 +75,8 @@ class Task(models.Model):
         blank=True,
         related_name="created_tasks",
     )
+
+    start_date = models.DateField(null=True, blank=True)
 
     due_date = models.DateField(
         null=True,
@@ -97,13 +104,12 @@ class Task(models.Model):
         constraints = [
             models.CheckConstraint(condition=Q(assignee__isnull=False), name="task_assignee_required"),
             models.CheckConstraint(
+                condition=Q(start_date__isnull=True) | Q(due_date__isnull=True) | Q(start_date__lte=models.F("due_date")),
+                name="task_start_before_due",
+            ),
+            models.CheckConstraint(
                 condition=Q(
-                    status__in=[
-                        "todo",
-                        "in_progress",
-                        "in_review",
-                        "done",
-                    ]
+                    status__in=["todo", "done"],
                 ),
                 name="valid_task_status",
             ),
@@ -145,27 +151,52 @@ class Task(models.Model):
         return self.title
 
 
+class TaskAttachment(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    task = models.ForeignKey(Task, on_delete=models.CASCADE, related_name="attachments")
+    uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True)
+    filename = models.CharField(max_length=255)
+    size = models.PositiveIntegerField()
+    storage_key = models.CharField(max_length=255, unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "id"]
+
+
 class BoardList(models.Model):
-    """A project-specific column. Its workflow status drives reports and completion."""
+    """A project-specific column with independent task completion."""
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     project = models.ForeignKey("projects.Project", on_delete=models.CASCADE, related_name="board_lists")
     name = models.CharField(max_length=100)
-    status = models.CharField(max_length=20, choices=Task.Status.choices, default=Task.Status.TODO)
     position = models.PositiveIntegerField(editable=False)
     is_default = models.BooleanField(default=False, editable=False)
 
     class Meta:
         ordering = ["position", "id"]
         constraints = [
-            models.UniqueConstraint(fields=["id", "project", "status"], name="board_list_scope"),
+            models.UniqueConstraint(fields=["id", "project"], name="board_list_scope"),
             models.UniqueConstraint(fields=["project", "position"], name="board_list_project_position"),
-            models.CheckConstraint(condition=Q(status__in=Task.Status.values), name="board_list_valid_status"),
             models.CheckConstraint(condition=~Q(name=""), name="board_list_name_required"),
         ]
 
     def __str__(self):
         return self.name
+
+
+class ChecklistItem(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    task = models.ForeignKey(Task, on_delete=models.CASCADE, related_name="checklist")
+    title = models.CharField(max_length=200)
+    completed = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "id"]
+        constraints = [
+            models.CheckConstraint(condition=~Q(title=""), name="checklist_title_required"),
+        ]
 
 
 class TaskStatusHistory(models.Model):

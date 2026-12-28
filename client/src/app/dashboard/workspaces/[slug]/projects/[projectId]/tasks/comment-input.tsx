@@ -1,4 +1,5 @@
 import { useWorkspaceLocale } from "@/lib/workspace-locale";
+import EmojiField from "@/components/ui/EmojiField";
 import { useRef, useState, type TextareaHTMLAttributes } from "react";
 import type { ProjectMember } from "@/lib/api";
 import styles from "./task-comments.module.css";
@@ -24,6 +25,10 @@ export default function CommentInput({
 
   return (
     <div className={styles.commentInput}>
+      <EmojiField onValueChange={(next) => {
+        setDismissed(true);
+        onValueChange(next);
+      }}>
       <textarea
         {...props}
         ref={input}
@@ -41,6 +46,7 @@ export default function CommentInput({
           }
         }}
       />
+      </EmojiField>
       {match && suggestions.length > 0 && (
         <div className={styles.mentions} role="group" aria-label={ui("Mention a project member")}>
           {suggestions.map((member) => (

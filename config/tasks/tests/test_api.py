@@ -96,12 +96,14 @@ class TaskAPITests(APITestCase):
         )
 
     def create_task(self, **kwargs):
-        return Task.objects.create(
+        task = Task.objects.create(
             project=self.project,
             title=kwargs.pop("title", "Example Task"),
             created_by=self.owner,
             **kwargs,
         )
+        task.refresh_from_db()
+        return task
 
     def test_workspace_privileged_users_manage_tasks_without_project_membership(self):
         for actor in (self.owner, self.admin):
@@ -167,7 +169,7 @@ class TaskAPITests(APITestCase):
                 move_response = self.client.post(
                     move_url,
                     {
-                        "status": Task.Status.IN_PROGRESS,
+                        "board_list": str(project.board_lists.first().pk),
                         "position": 0,
                     },
                     format="json",
@@ -185,7 +187,7 @@ class TaskAPITests(APITestCase):
                 )
                 self.assertEqual(
                     task.status,
-                    Task.Status.IN_PROGRESS,
+                    Task.Status.TODO,
                 )
                 self.assertEqual(task.position, 0)
 
@@ -308,7 +310,7 @@ class TaskAPITests(APITestCase):
         move_response = self.client.post(
             move_url,
             {
-                "status": Task.Status.DONE,
+                "board_list": str(task.pk),
                 "position": 0,
             },
             format="json",
@@ -545,14 +547,14 @@ class TaskAPITests(APITestCase):
             [0, 1, 2],
         )
 
-    def test_positions_are_independent_per_status(self):
+    def test_positions_are_shared_across_statuses(self):
         self.client.force_authenticate(user=self.member)
 
         tasks = [
             ("Todo 1", Task.Status.TODO),
-            ("Progress 1", Task.Status.IN_PROGRESS),
+            ("Progress 1", Task.Status.DONE),
             ("Todo 2", Task.Status.TODO),
-            ("Progress 2", Task.Status.IN_PROGRESS),
+            ("Progress 2", Task.Status.DONE),
         ]
 
         positions = []
@@ -574,7 +576,7 @@ class TaskAPITests(APITestCase):
 
             positions.append(response.data["position"])
 
-        self.assertEqual(positions, [0, 0, 1, 1])
+        self.assertEqual(positions, [0, 1, 2, 3])
 
     def test_positions_are_independent_per_project(self):
         self.client.force_authenticate(user=self.member)
@@ -622,7 +624,7 @@ class TaskAPITests(APITestCase):
         self.assertEqual(first_response.data["position"], 0)
         self.assertEqual(second_response.data["position"], 0)
 
-    def test_status_change_moves_task_to_end_of_destination(self):
+    def test_status_change_preserves_list_and_position(self):
         self.client.force_authenticate(user=self.member)
 
         moving_task = self.create_task(
@@ -633,13 +635,13 @@ class TaskAPITests(APITestCase):
 
         existing_task = self.create_task(
             title="Existing Progress Task",
-            status=Task.Status.IN_PROGRESS,
+            status=Task.Status.DONE,
             position=0,
         )
 
         response = self.client.patch(
             self.get_detail_url(moving_task),
-            {"status": Task.Status.IN_PROGRESS},
+            {"status": Task.Status.DONE},
             format="json",
         )
 
@@ -653,10 +655,10 @@ class TaskAPITests(APITestCase):
 
         self.assertEqual(
             moving_task.status,
-            Task.Status.IN_PROGRESS,
+            Task.Status.DONE,
         )
-        self.assertEqual(moving_task.position, 1)
-        self.assertEqual(response.data["position"], 1)
+        self.assertEqual(moving_task.position, 0)
+        self.assertEqual(response.data["position"], 0)
         self.assertEqual(existing_task.position, 0)
 
     def test_status_update_to_same_status_preserves_position(self):
@@ -744,7 +746,7 @@ class TaskAPITests(APITestCase):
         response = self.client.post(
             move_url,
             {
-                "status": Task.Status.TODO,
+                "board_list": str(self.project.board_lists.first().pk),
                 "position": 0,
             },
             format="json",
@@ -779,7 +781,7 @@ class TaskAPITests(APITestCase):
             [0, 1, 2],
         )
 
-    def test_move_task_between_status_columns(self):
+    def test_move_task_between_lists(self):
         self.client.force_authenticate(user=self.member)
 
         source_first = self.create_task(
@@ -799,7 +801,7 @@ class TaskAPITests(APITestCase):
         )
         destination = self.create_task(
             title="Destination",
-            status=Task.Status.IN_PROGRESS,
+            board_list=self.project.board_lists.create(name="Destination", position=1),
             position=0,
         )
 
@@ -815,7 +817,7 @@ class TaskAPITests(APITestCase):
         response = self.client.post(
             move_url,
             {
-                "status": Task.Status.IN_PROGRESS,
+                "board_list": str(destination.board_list_id),
                 "position": 0,
             },
             format="json",
@@ -827,7 +829,7 @@ class TaskAPITests(APITestCase):
             list(
                 Task.objects.filter(
                     project=self.project,
-                    status=Task.Status.TODO,
+                    board_list_id=source_first.board_list_id,
                 )
                 .order_by("position")
                 .values_list("pk", "position")
@@ -842,7 +844,7 @@ class TaskAPITests(APITestCase):
             list(
                 Task.objects.filter(
                     project=self.project,
-                    status=Task.Status.IN_PROGRESS,
+                    board_list_id=destination.board_list_id,
                 )
                 .order_by("position")
                 .values_list("pk", "position")
@@ -873,7 +875,7 @@ class TaskAPITests(APITestCase):
         response = self.client.post(
             move_url,
             {
-                "status": Task.Status.TODO,
+                "board_list": str(self.project.board_lists.first().pk),
                 "position": 99,
             },
             format="json",
@@ -908,7 +910,7 @@ class TaskAPITests(APITestCase):
         response = self.client.post(
             move_url,
             {
-                "status": Task.Status.TODO,
+                "board_list": str(self.project.board_lists.first().pk),
                 "position": -1,
             },
             format="json",
@@ -947,7 +949,7 @@ class TaskAPITests(APITestCase):
             response = self.client.post(
                 move_url,
                 {
-                    "status": Task.Status.TODO,
+                    "board_list": str(self.project.board_lists.first().pk),
                     "position": 1,
                 },
                 format="json",
@@ -973,7 +975,7 @@ class TaskAPITests(APITestCase):
             ],
         )
 
-    def test_status_change_compacts_source_positions(self):
+    def test_status_change_keeps_source_positions(self):
         self.client.force_authenticate(user=self.member)
 
         first = self.create_task(
@@ -994,7 +996,7 @@ class TaskAPITests(APITestCase):
 
         response = self.client.patch(
             self.get_detail_url(moving),
-            {"status": Task.Status.IN_PROGRESS},
+            {"status": Task.Status.DONE},
             format="json",
         )
 
@@ -1007,19 +1009,20 @@ class TaskAPITests(APITestCase):
             list(
                 Task.objects.filter(
                     project=self.project,
-                    status=Task.Status.TODO,
+                    board_list_id=moving.board_list_id,
                 )
                 .order_by("position", "pk")
                 .values_list("pk", "position")
             ),
             [
                 (first.pk, 0),
-                (last.pk, 1),
+                (moving.pk, 1),
+                (last.pk, 2),
             ],
         )
 
         moving.refresh_from_db()
-        self.assertEqual(moving.position, 0)
+        self.assertEqual(moving.position, 1)
 
     def test_deleting_task_compacts_remaining_positions(self):
         self.client.force_authenticate(user=self.owner)
@@ -1135,7 +1138,7 @@ class TaskAPITests(APITestCase):
         response = self.client.post(
             move_url,
             {
-                "status": Task.Status.IN_PROGRESS,
+                "board_list": str(self.project.board_lists.first().pk),
                 "position": 0,
             },
             format="json",
@@ -1173,7 +1176,7 @@ class TaskAPITests(APITestCase):
         response = self.client.post(
             move_url,
             {
-                "status": Task.Status.IN_PROGRESS,
+                "board_list": str(self.project.board_lists.first().pk),
                 "position": 0,
             },
             format="json",
@@ -1210,7 +1213,7 @@ class TaskAPITests(APITestCase):
         response = self.client.post(
             move_url,
             {
-                "status": Task.Status.IN_PROGRESS,
+                "board_list": str(self.project.board_lists.first().pk),
                 "position": 0,
             },
             format="json",
@@ -1266,7 +1269,7 @@ class TaskAPITests(APITestCase):
         response = self.client.post(
             move_url,
             {
-                "status": Task.Status.IN_PROGRESS,
+                "board_list": str(task.pk),
                 "position": 0,
             },
             format="json",
@@ -1317,7 +1320,7 @@ class TaskAPITests(APITestCase):
         response = self.client.post(
             move_url,
             {
-                "status": Task.Status.TODO,
+                "board_list": str(self.project.board_lists.first().pk),
                 "position": 0,
             },
             format="json",
@@ -1344,7 +1347,7 @@ class TaskAPITests(APITestCase):
             old_timestamp,
         )
 
-    def test_move_task_requires_status(self):
+    def test_move_task_requires_list(self):
         self.client.force_authenticate(user=self.member)
 
         task = self.create_task(
@@ -1371,7 +1374,7 @@ class TaskAPITests(APITestCase):
             response.status_code,
             status.HTTP_400_BAD_REQUEST,
         )
-        self.assertIn("status", response.data)
+        self.assertIn("board_list", response.data)
 
     def test_move_task_requires_a_target_selector(self):
         self.client.force_authenticate(user=self.member)
@@ -1392,7 +1395,7 @@ class TaskAPITests(APITestCase):
 
         response = self.client.post(
             move_url,
-            {"status": Task.Status.TODO},
+            {"board_list": str(self.project.board_lists.first().pk)},
             format="json",
         )
 
@@ -1402,7 +1405,7 @@ class TaskAPITests(APITestCase):
         )
         self.assertIn("non_field_errors", response.data)
 
-    def test_move_task_rejects_invalid_status(self):
+    def test_move_task_rejects_invalid_list(self):
         self.client.force_authenticate(user=self.member)
 
         task = self.create_task(
@@ -1422,7 +1425,7 @@ class TaskAPITests(APITestCase):
         response = self.client.post(
             move_url,
             {
-                "status": "invalid_status",
+                "board_list": "invalid_list",
                 "position": 0,
             },
             format="json",
@@ -1432,7 +1435,7 @@ class TaskAPITests(APITestCase):
             response.status_code,
             status.HTTP_400_BAD_REQUEST,
         )
-        self.assertIn("status", response.data)
+        self.assertIn("board_list", response.data)
 
     def test_invalid_move_does_not_change_any_task(self):
         self.client.force_authenticate(user=self.member)
@@ -1449,7 +1452,7 @@ class TaskAPITests(APITestCase):
         )
         destination = self.create_task(
             title="Destination",
-            status=Task.Status.IN_PROGRESS,
+            status=Task.Status.DONE,
             position=0,
         )
 
@@ -1473,7 +1476,7 @@ class TaskAPITests(APITestCase):
         response = self.client.post(
             move_url,
             {
-                "status": Task.Status.IN_PROGRESS,
+                "board_list": str(self.project.board_lists.first().pk),
                 "position": 99,
             },
             format="json",
@@ -1525,7 +1528,7 @@ class TaskAPITests(APITestCase):
         response = self.client.post(
             move_url,
             {
-                "status": Task.Status.TODO,
+                "board_list": str(self.project.board_lists.first().pk),
                 "position": 0,
             },
             format="json",
@@ -1541,7 +1544,7 @@ class TaskAPITests(APITestCase):
 
         response = self.client.patch(
             self.get_detail_url(second_task),
-            {"status": Task.Status.IN_PROGRESS},
+            {"status": Task.Status.DONE},
             format="json",
         )
 
@@ -1550,7 +1553,7 @@ class TaskAPITests(APITestCase):
             status.HTTP_200_OK,
         )
 
-        # Move the fourth task into the progress column.
+        progress = self.project.board_lists.create(name="Second", position=1)
         move_url = reverse(
             "workspaces_api_v1:tasks_api_v1:task-move",
             kwargs={
@@ -1563,7 +1566,7 @@ class TaskAPITests(APITestCase):
         response = self.client.post(
             move_url,
             {
-                "status": Task.Status.IN_PROGRESS,
+                "board_list": str(progress.pk),
                 "position": 0,
             },
             format="json",
@@ -1587,11 +1590,11 @@ class TaskAPITests(APITestCase):
         )
 
         # Verify all remaining columns have contiguous positions.
-        for task_status in Task.Status.values:
+        for task_status in self.project.board_lists.all():
             positions = list(
                 Task.objects.filter(
                     project=self.project,
-                    status=task_status,
+                    board_list=task_status,
                 )
                 .order_by("position", "pk")
                 .values_list("position", flat=True)
@@ -1807,7 +1810,7 @@ class TaskAPITests(APITestCase):
             self.get_detail_url(task),
             {
                 "title": "Updated Task",
-                "status": "in_progress",
+                "status": "done",
             },
             format="json",
         )
@@ -1816,7 +1819,7 @@ class TaskAPITests(APITestCase):
 
         task.refresh_from_db()
         self.assertEqual(task.title, "Updated Task")
-        self.assertEqual(task.status, "in_progress")
+        self.assertEqual(task.status, "done")
 
     def test_patch_omitted_assignee_does_not_clear_it(self):
         task = self.create_task(assignee=self.member)
@@ -2143,7 +2146,7 @@ class TaskAPITests(APITestCase):
         )
         self.create_task(
             title="Review task",
-            status=Task.Status.IN_REVIEW,
+            status=Task.Status.TODO,
         )
         self.create_task(
             title="Todo task",
@@ -2151,7 +2154,7 @@ class TaskAPITests(APITestCase):
         )
         self.create_task(
             title="Progress task",
-            status=Task.Status.IN_PROGRESS,
+            status=Task.Status.DONE,
         )
 
         self.client.force_authenticate(user=self.owner)
@@ -2172,8 +2175,8 @@ class TaskAPITests(APITestCase):
             actual_statuses,
             [
                 Task.Status.TODO,
-                Task.Status.IN_PROGRESS,
-                Task.Status.IN_REVIEW,
+                Task.Status.TODO,
+                Task.Status.DONE,
                 Task.Status.DONE,
             ],
         )
@@ -2185,7 +2188,7 @@ class TaskAPITests(APITestCase):
         )
         self.create_task(
             title="Review task",
-            status=Task.Status.IN_REVIEW,
+            status=Task.Status.TODO,
         )
         self.create_task(
             title="Done task",
@@ -2193,7 +2196,7 @@ class TaskAPITests(APITestCase):
         )
         self.create_task(
             title="Progress task",
-            status=Task.Status.IN_PROGRESS,
+            status=Task.Status.DONE,
         )
 
         self.client.force_authenticate(user=self.owner)
@@ -2214,8 +2217,8 @@ class TaskAPITests(APITestCase):
             actual_statuses,
             [
                 Task.Status.DONE,
-                Task.Status.IN_REVIEW,
-                Task.Status.IN_PROGRESS,
+                Task.Status.DONE,
+                Task.Status.TODO,
                 Task.Status.TODO,
             ],
         )
@@ -2301,7 +2304,7 @@ class TaskAPITests(APITestCase):
         )
         self.create_task(
             title="Progress task",
-            status=Task.Status.IN_PROGRESS,
+            status=Task.Status.DONE,
         )
         self.create_task(
             title="Done task",
@@ -2329,7 +2332,7 @@ class TaskAPITests(APITestCase):
                 Task.Status.DONE,
             },
         )
-        self.assertEqual(response.data["count"], 2)
+        self.assertEqual(response.data["count"], 3)
 
     def test_task_list_multi_status_edge_cases(self):
         self.create_task(
@@ -2460,13 +2463,13 @@ class TaskAPITests(APITestCase):
             due_date=date(2027, 1, 10),
         )
         self.create_task(
-            title="Matching done",
-            status=Task.Status.DONE,
+            title="Matching open",
+            status=Task.Status.TODO,
             due_date=date(2027, 2, 15),
         )
         self.create_task(
             title="Wrong status",
-            status=Task.Status.IN_PROGRESS,
+            status=Task.Status.DONE,
             due_date=date(2027, 1, 10),
         )
         self.create_task(
@@ -2485,7 +2488,7 @@ class TaskAPITests(APITestCase):
         response = self.client.get(
             self.list_url,
             {
-                "status": "todo,done",
+                "status": "todo",
                 "due_before": "2027-03-20",
             },
         )
@@ -2502,7 +2505,7 @@ class TaskAPITests(APITestCase):
             actual_titles,
             {
                 "Matching todo",
-                "Matching done",
+                "Matching open",
             },
         )
 
@@ -2516,7 +2519,7 @@ class TaskAPITests(APITestCase):
         )
         self.create_task(
             title="Overdue progress",
-            status=Task.Status.IN_PROGRESS,
+            status=Task.Status.TODO,
             due_date=date(2026, 11, 2),
         )
         self.create_task(
@@ -2538,7 +2541,7 @@ class TaskAPITests(APITestCase):
         self.client.force_authenticate(user=self.owner)
 
         with patch(
-            "tasks.api.v1.views.timezone.localdate",
+            "tasks.api.v1.views.account_day",
             return_value=date(2026, 11, 3),
         ):
             response = self.client.get(
@@ -2600,7 +2603,7 @@ class TaskAPITests(APITestCase):
         ]
 
         with patch(
-            "tasks.api.v1.views.timezone.localdate",
+            "tasks.api.v1.views.account_day",
             return_value=date(2026, 11, 3),
         ):
             for value, expected_count in valid_cases:
@@ -2636,12 +2639,12 @@ class TaskAPITests(APITestCase):
         )
         self.create_task(
             title="Overdue progress",
-            status=Task.Status.IN_PROGRESS,
+            status=Task.Status.TODO,
             due_date=date(2026, 11, 2),
         )
         self.create_task(
             title="Overdue review",
-            status=Task.Status.IN_REVIEW,
+            status=Task.Status.DONE,
             due_date=date(2026, 11, 1),
         )
         self.create_task(
@@ -2658,14 +2661,14 @@ class TaskAPITests(APITestCase):
         self.client.force_authenticate(user=self.owner)
 
         with patch(
-            "tasks.api.v1.views.timezone.localdate",
+            "tasks.api.v1.views.account_day",
             return_value=date(2026, 11, 3),
         ):
             response = self.client.get(
                 self.list_url,
                 {
                     "overdue": "true",
-                    "status": "todo,in_progress",
+                    "status": "todo,done",
                 },
             )
 

@@ -88,6 +88,7 @@ def get_public_blog_projection(*, persian, detail=False):
         "public_cover_alt": localized("cover_alt"),
     }
     if detail:
+        projection["public_author_name"] = localized("author_name")
         projection["public_content"] = localized("content")
         projection["public_seo_title"] = localized("seo_title")
         projection["public_seo_description"] = localized("seo_description")

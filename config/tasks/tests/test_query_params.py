@@ -81,7 +81,7 @@ class TaskQueryParameterTests(APITestCase):
         self.progress = self.make_task(
             title="Write Backend Tests",
             description="Improve API coverage",
-            status=Task.Status.IN_PROGRESS,
+            status=Task.Status.TODO,
             priority=Task.Priority.URGENT,
             due_date=today + timedelta(days=1),
         )
@@ -113,13 +113,13 @@ class TaskQueryParameterTests(APITestCase):
     def test_filter_by_status(self):
         response = self.client.get(
             self.url,
-            {"status": "in_progress"},
+            {"status": "done"},
         )
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(
             self.titles(response),
-            ["Write Backend Tests"],
+            ["Update Documentation"],
         )
 
     def test_filter_by_priority(self):
@@ -334,7 +334,7 @@ class TaskQueryParameterTests(APITestCase):
         response = self.client.get(
             self.url,
             {
-                "search": "API",
+                "search": "Login",
                 "status": "todo",
                 "ordering": "title",
             },

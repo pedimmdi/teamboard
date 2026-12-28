@@ -2343,15 +2343,11 @@ paths:
         schema:
           enum:
           - todo
-          - in_progress
-          - in_review
           - done
           type: string
           minLength: 1
         description: |-
           * `todo` - todo
-          * `in_progress` - in_progress
-          * `in_review` - in_review
           * `done` - done
       tags:
       - Reports
@@ -2441,15 +2437,11 @@ paths:
         schema:
           enum:
           - todo
-          - in_progress
-          - in_review
           - done
           type: string
           minLength: 1
         description: |-
           * `todo` - todo
-          * `in_progress` - in_progress
-          * `in_review` - in_review
           * `done` - done
       tags:
       - Reports
@@ -2513,15 +2505,11 @@ paths:
         schema:
           enum:
           - todo
-          - in_progress
-          - in_review
           - done
           type: string
           minLength: 1
         description: |-
           * `todo` - todo
-          * `in_progress` - in_progress
-          * `in_review` - in_review
           * `done` - done
       tags:
       - Reports
@@ -2569,8 +2557,8 @@ paths:
         description: 'Order by created_at, updated_at, due_date, title, priority,
           status, or position. Prefix with ''-'' for descending order. Default: -created_at.
           Priority ordering follows low, medium, high, urgent. Status ordering follows
-          todo, in_progress, in_review, done. Tasks without a due_date always appear
-          last when ordering by due_date.'
+          todo, done. Tasks without a due_date always appear last when ordering by
+          due_date.'
       - in: query
         name: overdue
         schema:
@@ -2623,7 +2611,7 @@ paths:
         schema:
           type: string
         description: 'Filter tasks by one or more comma-separated statuses. Allowed
-          values: todo, in_progress, in_review, done. Example: status=todo,done.'
+          values: todo, done. Example: status=todo,done.'
       tags:
       - Tasks
       security:
@@ -2772,6 +2760,277 @@ paths:
         required: true
       tags:
       - Tasks
+      security:
+      - BearerAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/workspaces/{slug}/projects/{project_id}/tasks/{task_id}/attachments/:
+    get:
+      operationId: v1_workspaces_projects_tasks_attachments_list
+      parameters:
+      - in: path
+        name: project_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: task_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TaskAttachment'
+          description: ''
+    post:
+      operationId: v1_workspaces_projects_tasks_attachments_create
+      parameters:
+      - in: path
+        name: project_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: task_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TaskAttachmentUploadRequest'
+        required: true
+      security:
+      - BearerAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TaskAttachment'
+          description: ''
+  /api/v1/workspaces/{slug}/projects/{project_id}/tasks/{task_id}/attachments/{attachment_id}/:
+    get:
+      operationId: v1_workspaces_projects_tasks_attachments_retrieve
+      parameters:
+      - in: path
+        name: attachment_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: project_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: task_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: string
+                format: binary
+          description: ''
+    delete:
+      operationId: v1_workspaces_projects_tasks_attachments_destroy
+      parameters:
+      - in: path
+        name: attachment_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: project_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: task_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      security:
+      - BearerAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/workspaces/{slug}/projects/{project_id}/tasks/{task_id}/checklist/:
+    post:
+      operationId: v1_workspaces_projects_tasks_checklist_create
+      parameters:
+      - in: path
+        name: project_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: task_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChecklistItemRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ChecklistItemRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ChecklistItemRequest'
+        required: true
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+          description: ''
+  /api/v1/workspaces/{slug}/projects/{project_id}/tasks/{task_id}/checklist/{item_id}/:
+    patch:
+      operationId: v1_workspaces_projects_tasks_checklist_partial_update
+      parameters:
+      - in: path
+        name: item_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: project_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: task_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedChecklistItemRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedChecklistItemRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedChecklistItemRequest'
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+          description: ''
+    delete:
+      operationId: v1_workspaces_projects_tasks_checklist_destroy
+      parameters:
+      - in: path
+        name: item_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: project_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: task_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
       security:
       - BearerAuth: []
       responses:
@@ -3026,15 +3285,74 @@ paths:
                 type: string
                 format: binary
           description: ''
+  /api/v1/workspaces/{slug}/projects/{project_id}/tasks/{task_id}/follow/:
+    put:
+      operationId: v1_workspaces_projects_tasks_follow_update
+      parameters:
+      - in: path
+        name: project_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: task_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+          description: ''
+    delete:
+      operationId: v1_workspaces_projects_tasks_follow_destroy
+      parameters:
+      - in: path
+        name: project_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: task_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      security:
+      - BearerAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/v1/workspaces/{slug}/projects/{project_id}/tasks/{task_id}/move/:
     post:
       operationId: tasks_move
       description: 'Move the task identified by the workspace slug, project ID, and
-        task ID. Set board_list to the destination list UUID, or use status for legacy
-        clients. Send exactly one selector: position (a zero-based index, excluding
-        the moving task), before_task (the ID of a task in the destination column),
-        or placement (first or last). Use the current board_list to reorder within
-        the same column. The response is the updated task, not the whole column.'
+        task ID. Set board_list to the destination list UUID. Completion is independent.
+        Send exactly one selector: position (a zero-based index, excluding the moving
+        task), before_task (the ID of a task in the destination column), or placement
+        (first or last). Use the current board_list to reorder within the same column.
+        The response is the updated task, not the whole column.'
       summary: Move a task within or between board lists
       parameters:
       - in: path
@@ -3064,17 +3382,17 @@ paths:
             examples:
               MoveByIndex:
                 value:
-                  status: in_review
+                  board_list: 00000000-0000-4000-8000-000000000004
                   position: 0
                 summary: Move by index
               MoveBeforeATask:
                 value:
-                  status: in_review
+                  board_list: 00000000-0000-4000-8000-000000000004
                   before_task: 00000000-0000-4000-8000-000000000003
                 summary: Move before a task
               MoveToTheEnd:
                 value:
-                  status: in_review
+                  board_list: 00000000-0000-4000-8000-000000000004
                   placement: last
                 summary: Move to the end
           application/x-www-form-urlencoded:
@@ -3083,6 +3401,7 @@ paths:
           multipart/form-data:
             schema:
               $ref: '#/components/schemas/TaskMoveRequest'
+        required: true
       security:
       - BearerAuth: []
       responses:
@@ -3099,7 +3418,10 @@ paths:
                     board_list: 00000000-0000-4000-8000-000000000004
                     title: Review the draft
                     description: ''
-                    status: in_review
+                    status: todo
+                    checklist: []
+                    collaborators: []
+                    followers: []
                     priority: medium
                     assignee: 7
                     assignee_email: reviewer@example.com
@@ -3116,8 +3438,8 @@ paths:
                   summary: Updated task
           description: ''
         '400':
-          description: 'Invalid status or selector: missing or multiple selectors,
-            an out-of-range position, an invalid placement, or an anchor that is the
+          description: 'Invalid list or selector: missing or multiple selectors, an
+            out-of-range position, an invalid placement, or an anchor that is the
             moving task itself or in a different column.'
         '404':
           description: The task or destination anchor was not found.
@@ -3288,6 +3610,120 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/workspaces/{slug}/projects/{project_id}/tasks/board/:
+    get:
+      operationId: v1_workspaces_projects_tasks_board_list
+      summary: Load the first page of every board list in a single request
+      parameters:
+      - in: query
+        name: assignee
+        schema:
+          type: string
+      - in: query
+        name: due_before
+        schema:
+          type: string
+      - in: query
+        name: overdue
+        schema:
+          type: string
+      - in: query
+        name: priority
+        schema:
+          type: string
+      - in: path
+        name: project_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: query
+        name: search
+        schema:
+          type: string
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      - in: query
+        name: status
+        schema:
+          type: string
+      tags:
+      - Tasks
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/BoardColumn'
+          description: ''
+  /api/v1/workspaces/{slug}/projects/{project_id}/tasks/gantt/:
+    get:
+      operationId: v1_workspaces_projects_tasks_gantt_retrieve
+      parameters:
+      - in: query
+        name: end
+        schema:
+          type: string
+          format: date
+        required: true
+      - in: query
+        name: page
+        schema:
+          type: integer
+          maximum: 100000
+          minimum: 1
+          default: 1
+      - in: path
+        name: project_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: query
+        name: search
+        schema:
+          type: string
+          maxLength: 200
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      - in: query
+        name: start
+        schema:
+          type: string
+          format: date
+        required: true
+      - in: query
+        name: status
+        schema:
+          enum:
+          - todo
+          - done
+          type: string
+          minLength: 1
+        description: |-
+          * `todo` - Open
+          * `done` - Completed
+      tags:
+      - Tasks
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GanttResult'
+          description: ''
   /api/v1/workspaces/{slug}/projects/{project_id}/tasks/lists/:
     get:
       operationId: board_lists_list
@@ -3474,6 +3910,47 @@ paths:
                 items:
                   $ref: '#/components/schemas/BoardList'
           description: ''
+  /api/v1/workspaces/{slug}/projects/{project_id}/tasks/lists/batch/:
+    post:
+      operationId: v1_workspaces_projects_tasks_lists_batch_create
+      summary: Create a group of board lists in the supplied order
+      parameters:
+      - in: path
+        name: project_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BoardListBatchRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/BoardListBatchRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/BoardListBatchRequest'
+        required: true
+      security:
+      - BearerAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/BoardList'
+          description: ''
   /api/v1/workspaces/{slug}/reports/:
     get:
       operationId: reports_workspace_overview
@@ -3542,15 +4019,11 @@ paths:
         schema:
           enum:
           - todo
-          - in_progress
-          - in_review
           - done
           type: string
           minLength: 1
         description: |-
           * `todo` - todo
-          * `in_progress` - in_progress
-          * `in_review` - in_review
           * `done` - done
       tags:
       - Reports
@@ -3634,15 +4107,11 @@ paths:
         schema:
           enum:
           - todo
-          - in_progress
-          - in_review
           - done
           type: string
           minLength: 1
         description: |-
           * `todo` - todo
-          * `in_progress` - in_progress
-          * `in_review` - in_review
           * `done` - done
       tags:
       - Reports
@@ -3736,15 +4205,11 @@ paths:
         schema:
           enum:
           - todo
-          - in_progress
-          - in_review
           - done
           type: string
           minLength: 1
         description: |-
           * `todo` - todo
-          * `in_progress` - in_progress
-          * `in_review` - in_review
           * `done` - done
       tags:
       - Reports
@@ -3802,15 +4267,11 @@ paths:
         schema:
           enum:
           - todo
-          - in_progress
-          - in_review
           - done
           type: string
           minLength: 1
         description: |-
           * `todo` - todo
-          * `in_progress` - in_progress
-          * `in_review` - in_review
           * `done` - done
       tags:
       - Reports
@@ -4025,6 +4486,21 @@ components:
       - author_name
       - content
       - id
+    BoardColumn:
+      type: object
+      properties:
+        board_list:
+          $ref: '#/components/schemas/BoardList'
+        count:
+          type: integer
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/TaskCard'
+      required:
+      - board_list
+      - count
+      - results
     BoardList:
       type: object
       properties:
@@ -4034,10 +4510,6 @@ components:
           readOnly: true
         name:
           type: string
-          readOnly: true
-        status:
-          allOf:
-          - $ref: '#/components/schemas/TaskStatusEnum'
           readOnly: true
         position:
           type: integer
@@ -4050,7 +4522,19 @@ components:
       - is_default
       - name
       - position
-      - status
+    BoardListBatchRequest:
+      type: object
+      properties:
+        names:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 100
+          maxItems: 7
+          minItems: 2
+      required:
+      - names
     BoardListCreateRequest:
       type: object
       properties:
@@ -4058,8 +4542,6 @@ components:
           type: string
           minLength: 1
           maxLength: 100
-        status:
-          $ref: '#/components/schemas/TaskStatusEnum'
       required:
       - name
     BoardListMoveRequest:
@@ -4387,6 +4869,32 @@ components:
       - project
       - recipient_id
       - unread_count
+    ChecklistItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        title:
+          type: string
+          maxLength: 200
+        completed:
+          type: boolean
+      required:
+      - id
+      - title
+    ChecklistItemRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        completed:
+          type: boolean
+      required:
+      - title
     Comment:
       type: object
       properties:
@@ -4830,6 +5338,72 @@ components:
           type: string
       required:
       - detail
+    GanttResult:
+      type: object
+      properties:
+        total:
+          type: integer
+        completed:
+          type: integer
+        count:
+          type: integer
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/GanttTask'
+      required:
+      - completed
+      - count
+      - results
+      - total
+    GanttTask:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        title:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/TaskStatusEnum'
+          readOnly: true
+        priority:
+          allOf:
+          - $ref: '#/components/schemas/TaskPriorityEnum'
+          readOnly: true
+        start_date:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        due_date:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        assignee_email:
+          type: string
+          format: email
+          readOnly: true
+        list_name:
+          type: string
+          readOnly: true
+        is_default:
+          type: boolean
+          readOnly: true
+      required:
+      - assignee_email
+      - due_date
+      - id
+      - is_default
+      - list_name
+      - priority
+      - start_date
+      - status
+      - title
     HistoryBucket:
       type: object
       properties:
@@ -4871,6 +5445,30 @@ components:
       description: |-
         * `absolute` - Absolute
         * `relative` - Relative to due date
+    ListProgress:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        project_id:
+          type: string
+          format: uuid
+        project_name:
+          type: string
+        name:
+          type: string
+        total_tasks:
+          type: integer
+        completed_tasks:
+          type: integer
+      required:
+      - completed_tasks
+      - id
+      - name
+      - project_id
+      - project_name
+      - total_tasks
     LoginRequest:
       type: object
       properties:
@@ -5492,6 +6090,15 @@ components:
         content:
           type: string
           maxLength: 5000
+    PatchedChecklistItemRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        completed:
+          type: boolean
     PatchedCommentUpdateRequest:
       type: object
       properties:
@@ -5557,6 +6164,11 @@ components:
     PatchedTaskUpdateRequest:
       type: object
       properties:
+        collaborators:
+          type: array
+          items:
+            type: integer
+          maxItems: 50
         board_list:
           type: string
           format: uuid
@@ -5573,6 +6185,10 @@ components:
           $ref: '#/components/schemas/TaskPriorityEnum'
         assignee:
           type: integer
+        start_date:
+          type: string
+          format: date
+          nullable: true
         due_date:
           type: string
           format: date
@@ -5716,6 +6332,10 @@ components:
           format: date
         summary:
           $ref: '#/components/schemas/ProjectReportSummary'
+        lists:
+          type: array
+          items:
+            $ref: '#/components/schemas/ListProgress'
         status_distribution:
           $ref: '#/components/schemas/TaskStatusDistribution'
         priority_distribution:
@@ -5726,6 +6346,7 @@ components:
             $ref: '#/components/schemas/MemberWorkload'
       required:
       - as_of
+      - lists
       - member_workload
       - priority_distribution
       - project_id
@@ -5784,6 +6405,9 @@ components:
         content:
           type: string
           readOnly: true
+        author_name:
+          type: string
+          readOnly: true
         cover_image:
           type: string
           nullable: true
@@ -5818,6 +6442,7 @@ components:
           type: boolean
           readOnly: true
       required:
+      - author_name
       - content
       - cover_alt
       - cover_height
@@ -6193,6 +6818,21 @@ components:
           type: integer
           readOnly: true
           nullable: true
+        collaborators:
+          type: array
+          items:
+            type: integer
+          readOnly: true
+        followers:
+          type: array
+          items:
+            type: integer
+          readOnly: true
+        checklist:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChecklistItem'
+          readOnly: true
         assignee_email:
           type: string
           format: email
@@ -6217,6 +6857,11 @@ components:
           format: uri
           nullable: true
           readOnly: true
+        start_date:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
         due_date:
           type: string
           format: date
@@ -6247,6 +6892,8 @@ components:
       - assignee_avatar
       - assignee_email
       - board_list
+      - checklist
+      - collaborators
       - comment_count
       - completed_at
       - created_at
@@ -6255,16 +6902,128 @@ components:
       - created_by_email
       - description
       - due_date
+      - followers
       - id
       - position
       - priority
       - project
+      - start_date
       - status
       - title
       - updated_at
+    TaskAttachment:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        filename:
+          type: string
+          readOnly: true
+        size:
+          type: integer
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        can_delete:
+          type: boolean
+          readOnly: true
+      required:
+      - can_delete
+      - created_at
+      - filename
+      - id
+      - size
+    TaskAttachmentUploadRequest:
+      type: object
+      properties:
+        files:
+          type: array
+          items:
+            type: string
+            format: binary
+          maxItems: 5
+          minItems: 1
+      required:
+      - files
+    TaskCard:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        board_list:
+          type: string
+          format: uuid
+          readOnly: true
+        title:
+          type: string
+          readOnly: true
+        priority:
+          allOf:
+          - $ref: '#/components/schemas/TaskPriorityEnum'
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/TaskStatusEnum'
+          readOnly: true
+        assignee:
+          type: integer
+          readOnly: true
+          nullable: true
+        assignee_email:
+          type: string
+          format: email
+          readOnly: true
+          nullable: true
+        assignee_avatar:
+          type: string
+          format: uri
+          nullable: true
+          readOnly: true
+        due_date:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        position:
+          type: integer
+          readOnly: true
+        comment_count:
+          type: integer
+          minimum: 0
+          readOnly: true
+      required:
+      - assignee
+      - assignee_avatar
+      - assignee_email
+      - board_list
+      - comment_count
+      - due_date
+      - id
+      - position
+      - priority
+      - status
+      - title
     TaskCreateRequest:
       type: object
       properties:
+        checklist:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 200
+          maxItems: 100
+        collaborators:
+          type: array
+          items:
+            type: integer
+          maxItems: 50
         board_list:
           type: string
           format: uuid
@@ -6283,6 +7042,10 @@ components:
           default: medium
         assignee:
           type: integer
+        start_date:
+          type: string
+          format: date
+          nullable: true
         due_date:
           type: string
           format: date
@@ -6296,8 +7059,6 @@ components:
         board_list:
           type: string
           format: uuid
-        status:
-          $ref: '#/components/schemas/TaskStatusEnum'
         position:
           type: integer
           minimum: 0
@@ -6316,6 +7077,8 @@ components:
 
             * `first` - first
             * `last` - last
+      required:
+      - board_list
     TaskPriorityDistribution:
       type: object
       properties:
@@ -6349,29 +7112,19 @@ components:
       properties:
         todo:
           type: integer
-        in_progress:
-          type: integer
-        in_review:
-          type: integer
         done:
           type: integer
       required:
       - done
-      - in_progress
-      - in_review
       - todo
     TaskStatusEnum:
       enum:
       - todo
-      - in_progress
-      - in_review
       - done
       type: string
       description: |-
-        * `todo` - To Do
-        * `in_progress` - In Progress
-        * `in_review` - In Review
-        * `done` - Done
+        * `todo` - Open
+        * `done` - Completed
     TimeZoneEnum:
       enum:
       - UTC
@@ -6693,6 +7446,10 @@ components:
           type: integer
         summary:
           $ref: '#/components/schemas/ProjectReportSummary'
+        lists:
+          type: array
+          items:
+            $ref: '#/components/schemas/ListProgress'
         status_distribution:
           $ref: '#/components/schemas/TaskStatusDistribution'
         priority_distribution:
@@ -6703,6 +7460,7 @@ components:
             $ref: '#/components/schemas/WorkspaceProjectSummary'
       required:
       - as_of
+      - lists
       - priority_distribution
       - projects
       - status_distribution

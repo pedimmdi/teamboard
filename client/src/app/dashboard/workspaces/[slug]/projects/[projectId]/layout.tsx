@@ -4,13 +4,14 @@ import { useWorkspaceLocale } from "@/lib/workspace-locale";
 import Avatar from "@/components/ui/Avatar";
 import Link from "next/link";
 import { useParams, usePathname } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import ProjectSummary from "./project-summary";
-import { ApiError, getProject, getProjectMembers, type PaginatedProjectMembers, type Project } from "@/lib/api";
+import { ApiError, getBoardSnapshot, getProject, getProjectMembers, type PaginatedProjectMembers, type Project } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useWorkspace } from "../../workspace-context";
 import { projectPermissions, projectRoleLabel } from "../project-utils";
-import { ProjectProvider } from "./project-context";
+import { ProjectProvider, type InitialBoard } from "./project-context";
+import { readTaskFilters, taskFilterQuery } from "./tasks/task-utils";
 import styles from "../projects.module.css";
 
 export default function ProjectLayout({ children }: { children: ReactNode }) {
@@ -24,9 +25,37 @@ export default function ProjectLayout({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [reload, setReload] = useState(0);
+  const initialBoard = useRef<InitialBoard | null>(null);
+  const tabs = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const nav = tabs.current;
+    const active = nav?.querySelector('[aria-current="page"]');
+    if (!nav || !active) return;
+    const reveal = () => {
+      const bounds = nav.getBoundingClientRect();
+      const tab = active.getBoundingClientRect();
+      if (tab.left >= bounds.left && tab.right <= bounds.right) return;
+      // Align to the same edge as scroll-snap so the active link stays fully visible.
+      nav.scrollLeft += getComputedStyle(nav).direction === "rtl"
+        ? tab.right - bounds.right
+        : tab.left - bounds.left;
+    };
+    const observer = new ResizeObserver(reveal);
+    observer.observe(nav);
+    return () => observer.disconnect();
+  }, [pathname, project?.id, loading]);
   useEffect(() => {
     if (!accessToken) return;
     let cancelled = false;
+    const controller = new AbortController();
+    const params = new URLSearchParams(window.location.search);
+    if (window.location.pathname.endsWith("/tasks") && params.get("view") !== "list") {
+      const query = taskFilterQuery(readTaskFilters(params));
+      const data = getBoardSnapshot(accessToken, workspace.slug, projectId, query, controller.signal);
+      // The project request can finish after the board or fail before it is mounted.
+      void data.catch(() => {});
+      initialBoard.current = { key: JSON.stringify(query), data };
+    }
     async function load() {
       setLoading(true);
       setTeam(null);
@@ -54,6 +83,8 @@ export default function ProjectLayout({ children }: { children: ReactNode }) {
     void load();
     return () => {
       cancelled = true;
+      controller.abort();
+      initialBoard.current = null;
     };
   }, [accessToken, workspace.slug, projectId, reload]);
   const projectsPath = `/dashboard/workspaces/${encodeURIComponent(workspace.slug)}/projects`;
@@ -98,11 +129,12 @@ export default function ProjectLayout({ children }: { children: ReactNode }) {
               </div>
               <ProjectSummary team={team} membersHref={base + "/members"} />
             </header>
-            <nav className={styles.tabs} aria-label={ui("Project navigation")}>
+            <nav ref={tabs} className={styles.tabs} aria-label={ui("Project navigation")}>
               {[
                 { title: ui("Tasks"), href: `${base}/tasks` },
                 { title: ui("Calendar"), href: `${base}/calendar` },
                 { title: ui("Chat"), href: `${base}/chat` },
+                { title: ui("Gantt"), href: `${base}/gantt` },
                 { title: ui("Reports"), href: `${base}/reports` },
                 { title: ui("Members"), href: `${base}/members` },
                 ...(permissions.canManage || permissions.canLeave
@@ -119,7 +151,7 @@ export default function ProjectLayout({ children }: { children: ReactNode }) {
                 </Link>
               ))}
             </nav>
-            <ProjectProvider project={project} updateProject={setProject} setTeam={setTeam}>
+            <ProjectProvider project={project} updateProject={setProject} setTeam={setTeam} initialBoard={initialBoard}>
               <div key={project.id}>{children}</div>
             </ProjectProvider>
           </>

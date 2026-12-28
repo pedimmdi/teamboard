@@ -164,9 +164,9 @@ class BlogPostAdmin(admin.ModelAdmin):
     )
 
     fieldsets = (
-        (None, {"fields": ("id", "title", "slug", "excerpt", "content")}),
+        (None, {"fields": ("id", "title", "slug", "author_name", "excerpt", "content")}),
         ("ترجمهٔ فارسی", {
-            "fields": ("title_fa", "excerpt_fa", "content_fa"),
+            "fields": ("title_fa", "author_name_fa", "excerpt_fa", "content_fa"),
             "description": "برای انتشار نسخهٔ فارسی، عنوان و متن را کامل کنید؛ نوشتن خلاصه اختیاری است",
         }),
         ("Cover image", {"fields": ("cover_preview", "cover_upload", "remove_cover", "cover_alt", "cover_alt_fa")}),

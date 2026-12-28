@@ -12,6 +12,7 @@ export const metadata: Metadata = {
   title: { default: "TeamBoard", template: "%s | TeamBoard" },
   description: "Plan projects, coordinate tasks, and keep your team in sync with TeamBoard.",
   applicationName: "TeamBoard",
+  robots: { index: false, follow: false },
 };
 
 export default async function RootLayout({
@@ -23,7 +24,7 @@ export default async function RootLayout({
   const font = persianFontAssets();
   // This licensed stylesheet is installed into the deployment's runtime static assets.
   // eslint-disable-next-line @next/next/no-css-tags
-  const fontStylesheet = font.stylesheet ? <link rel="stylesheet" href="/fonts/iransansx/faces.css" precedence="default" /> : null;
+  const fontStylesheet = locale === "fa" && font.stylesheet ? <link rel="stylesheet" href="/fonts/iransansx/faces.css" precedence="default" /> : null;
   return (
     <html lang={locale} dir={direction(locale)} data-theme={theme} className={inter.variable}
       data-iran-sans={font.enabled ? "" : undefined}>

@@ -21,15 +21,79 @@ function moveClient() {
 
 test("drop targets are sent by ID without a client-side position snapshot", async () => {
   const { move, calls } = moveClient();
-  await move("token", "team", "project", "task", "todo", "target");
-  assert.deepEqual(calls[0].slice(0,5), ["token", "team", "project", "task", "todo"]);
+  await move("token", "team", "project", "task", { board_list: "first" }, "target");
+  assert.deepEqual(calls[0].slice(0,5), ["token", "team", "project", "task", { board_list: "first" }]);
   assert.equal(JSON.stringify(calls[0][5]), JSON.stringify({ before_task: "target" }));
 });
 
+test("board moves preserve the loaded pages and update only the affected lists", () => {
+  const { applyBoardMove } = loadSource(
+    "../src/app/dashboard/workspaces/[slug]/projects/[projectId]/tasks/task-moves.ts",
+    { require: () => ({}) },
+  );
+  const task = { id: "moving", board_list: "a", status: "done" };
+  const other = { id: "other", board_list: "a" };
+  const board = {
+    a: { page: 1, count: 2, results: [task, other] },
+    b: { page: 1, count: 5, next: "page2", results: ["1", "2", "3", "4"].map(id => ({ id })) },
+    c: { page: 1, count: 0, results: [] },
+  };
+  const updated = applyBoardMove(board, "a", { ...task, board_list: "b" }, "2", false);
+  assert.equal(updated.c, board.c);
+  assert.equal(updated.a.count, 1);
+  assert.equal(updated.b.count, 6);
+  assert.deepEqual(Array.from(updated.b.results, row => row.id), ["1", "moving", "2", "3"]);
+  assert.equal(updated.b.results[1].status, "done");
+  assert.equal(board.a.results.length, 2);
+  const reOrdered = applyBoardMove(updated, "b", updated.b.results[1], null, true);
+  assert.equal(reOrdered.b.count, 6);
+  assert.equal(reOrdered.b.results[0].id, "moving");
+});
+
+test("a paginated column stops reading when the last page disappears after a move", async () => {
+  const calls = [];
+  const { readBoardColumn } = loadSource(
+    "../src/app/dashboard/workspaces/[slug]/projects/[projectId]/tasks/task-moves.ts",
+    { require: () => ({ getTasks: async (_, __, ___, query) => {
+      calls.push(query);
+      return { next: query.page === 1 ? "more" : null, results: [{ id: query.page }], count: 5 };
+    } }) },
+  );
+  const column = await readBoardColumn("token", "team", "project", { status: ["todo"] }, "a", 3);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].board_list, "a");
+  assert.equal(calls[0].status[0], "todo");
+  assert.equal(column.page, 2);
+  assert.equal(column.results.length, 2);
+});
+
+test("a list group is sent to the project in one ordered request", async () => {
+  const { api, calls } = client();
+  const names = ["شنبه", "یکشنبه", "دوشنبه"];
+  await api.createBoardLists("access", "team", "project", names);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].method, "POST");
+  assert.match(calls[0].url, /team\/projects\/project\/tasks\/lists\/batch\/$/);
+  assert.deepEqual(JSON.parse(calls[0].body), { names });
+});
+
+test("checklist edits and self-follow are scoped to one task", async () => {
+  const { api, calls } = client();
+  const scope = ["access", "team", "project", "task"];
+  await api.changeChecklist(...scope, null, { title: "Test" });
+  await api.changeChecklist(...scope, "item", { completed: true });
+  await api.changeChecklist(...scope, "item", null);
+  await api.followTask(...scope, true);
+  await api.followTask(...scope, false);
+  assert.deepEqual(calls.map(call => call.method), ["POST", "PATCH", "DELETE", "PUT", "DELETE"]);
+  assert.deepEqual(JSON.parse(calls[1].body), { completed: true });
+  assert.match(calls[2].url, /tasks\/task\/checklist\/item\/$/);
+  assert.match(calls[4].url, /tasks\/task\/follow\/$/);
+});
 test("column endpoints are resolved by the server for first and last placement", async () => {
   const { move, calls } = moveClient();
-  await move("token", "team", "project", "task", "done");
-  await move("token", "team", "project", "task", "done", null, true);
+  await move("token", "team", "project", "task", { board_list: "second" });
+  await move("token", "team", "project", "task", { board_list: "second" }, null, true);
   assert.equal(JSON.stringify(calls[0][5]), JSON.stringify({ placement: "last" }));
   assert.equal(JSON.stringify(calls[1][5]), JSON.stringify({ placement: "first" }));
 });
@@ -53,9 +117,27 @@ function client(
   return { api, calls };
 }
 
-test("lists use project-scoped paths and renames preserve workflow status", async () => {
+test("board snapshots and task attachments keep the project scope and multipart boundaries", async () => {
   const { api, calls } = client();
-  const list = { name: "تحویل به مشتری", status: "done" };
+  const scope = ["access", "team", "project"];
+  await api.getBoardSnapshot(...scope, { search: "a & b", status: ["todo", "done"] });
+  assert.match(calls[0].url, /tasks\/board\/\?/);
+  assert.equal(new URL(calls[0].url).searchParams.get("search"), "a & b");
+  assert.equal(new URL(calls[0].url).searchParams.get("status"), "todo,done");
+  const files = [new File(["a"], "a.txt"), new File(["b"], "b.txt")];
+  await api.uploadTaskAttachments(...scope, "task", files);
+  assert.deepEqual(calls[1].body.getAll("files"), files);
+  assert.equal(calls[1].headers["Content-Type"], undefined);
+  await api.downloadTaskAttachment(...scope, "task", "file/id");
+  await api.deleteTaskAttachment(...scope, "task", "file/id");
+  assert.match(calls[2].url, /tasks\/task\/attachments\/file%2Fid\/$/);
+  assert.equal(calls[2].cache, "no-store");
+  assert.equal(calls[3].method, "DELETE");
+});
+
+test("lists use project-scoped paths and renames only change the list name", async () => {
+  const { api, calls } = client();
+  const list = { name: "تحویل به مشتری" };
   await api.getBoardLists("access", "team", "project/2");
   await api.createBoardList("access", "team", "project/2", list);
   await api.renameBoardList("access", "team", "project/2", "list/1", "Delivered");
@@ -94,7 +176,7 @@ test("list moves use neighboring IDs, including hidden columns and the end of th
 });
 
 test("only default list names follow the interface language", () => {
-  const list = { name: "Done", status: "done", is_default: true };
+  const list = { name: "Done", is_default: true };
   const ui = (label) => label === "Done" ? "انجام‌شده" : label;
   assert.equal(utils.boardListName(list, ui), "انجام‌شده");
   assert.equal(utils.boardListName({ ...list, is_default: false }, ui), "Done");
@@ -105,7 +187,7 @@ test("task filtering sends encoded project scope, multiple statuses, assignee, d
   await api.getTasks("access", "team / 1", "project/2", {
     page: 2,
     page_size: 4,
-    status: ["todo", "in_review"],
+    status: ["todo", "done"],
     assignee: "me",
     search: "token & refresh",
     ordering: "-priority",
@@ -120,7 +202,7 @@ test("task filtering sends encoded project scope, multiple statuses, assignee, d
   for (const [key, value] of Object.entries({
     page: "2",
     page_size: "4",
-    status: "todo,in_review",
+    status: "todo,done",
     assignee: "me",
     search: "token & refresh",
     ordering: "-priority",
@@ -168,12 +250,12 @@ test("task create and partial updates preserve explicit removal of assignee and 
 test("task retrieval, atomic moves, and deletion use the task-scoped endpoints", async () => {
   const { api, calls } = client();
   await api.getTask("access", "team", "project", "task/1");
-  await api.moveTask("access", "team", "project", "task/1", "in_review", 3);
+  await api.moveTask("access", "team", "project", "task/1", { board_list: "second" }, 3);
   assert.match(calls[0].url, /tasks\/task%2F1\/$/);
   assert.match(calls[1].url, /tasks\/task%2F1\/move\/$/);
   assert.equal(calls[1].method, "POST");
   assert.deepEqual(JSON.parse(calls[1].body), {
-    status: "in_review",
+    board_list: "second",
     position: 3,
   });
   const deletion = client(() => new Response(null, { status: 204 }));
@@ -241,7 +323,7 @@ test("changing filters resets the page while retaining the open task and view", 
   const filters = {
     ...utils.emptyTaskFilters,
     assignee: "me",
-    statuses: ["in_progress"],
+    statuses: ["todo"],
     search: "refresh",
     overdue: true,
   };
@@ -293,10 +375,10 @@ test("overdue uses the UTC day when local calendars disagree around midnight", (
 });
 test("move API serializes anchor and boundary targets without numeric positions", async () => {
   const { api, calls } = client();
-  await api.moveTask("access", "team", "project", "task", "todo", { before_task: "target" });
-  await api.moveTask("access", "team", "project", "task", "done", { placement: "last" });
-  assert.deepEqual(JSON.parse(calls[0].body), { status: "todo", before_task: "target" });
-  assert.deepEqual(JSON.parse(calls[1].body), { status: "done", placement: "last" });
+  await api.moveTask("access", "team", "project", "task", { board_list: "first" }, { before_task: "target" });
+  await api.moveTask("access", "team", "project", "task", { board_list: "second" }, { placement: "last" });
+  assert.deepEqual(JSON.parse(calls[0].body), { board_list: "first", before_task: "target" });
+  assert.deepEqual(JSON.parse(calls[1].body), { board_list: "second", placement: "last" });
 });
 
 test("comment requests are scoped to the task and preserve the requested page and text", async () => {

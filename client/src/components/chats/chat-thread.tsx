@@ -1,6 +1,7 @@
 "use client";
 
 import { useWorkspaceLocale } from "@/lib/workspace-locale";
+import { downloadFile } from "@/lib/download-file";
 import { Fragment, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
   ApiError, chatWebSocketUrl, deleteChatMessage, downloadChatAttachment, editChatMessage,
@@ -9,6 +10,7 @@ import {
 import { useAuth } from "@/lib/auth";
 import { useChatUnread } from "./chat-unread";
 import Avatar from "@/components/ui/Avatar";
+import EmojiField from "@/components/ui/EmojiField";
 import ProjectDialog from "@/app/dashboard/workspaces/[slug]/projects/project-dialog";
 import { mergeChatMessages, validateChatFiles } from "./chat-utils";
 import ChatIcon from "./chat-icon";
@@ -201,10 +203,7 @@ export default function ChatThread({ slug, conversation, title, subtitle, avatar
     setActionError("");
     try {
       const blob = await downloadChatAttachment(accessToken, slug, conversation, message.id, attachment.id);
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement("a");
-      anchor.href = url; anchor.download = attachment.filename; anchor.click();
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      downloadFile(blob, attachment.filename);
     } catch (error) { setActionError(messageError(error)); }
   }
 
@@ -317,8 +316,10 @@ export default function ChatThread({ slug, conversation, title, subtitle, avatar
           <button type="button" onClick={() => setReply(null)}>{ui("Cancel reply")}</button></div>}
         {actionError && !editing && !deleting && <p role="alert" className={styles.error}>{ui(actionError)}</p>}
         <label className={styles.srOnly} htmlFor={"message-" + conversation}>{ui("Write a message")}</label>
-        <textarea id={"message-" + conversation} dir={content ? "auto" : undefined} placeholder={ui("Write a message…")} maxLength={5000} rows={2}
-          value={content} disabled={busy || loading || Boolean(error)} onChange={(event) => setContent(event.target.value)} />
+        <EmojiField onValueChange={setContent}>
+          <textarea id={"message-" + conversation} dir={content ? "auto" : undefined} placeholder={ui("Write a message…")} maxLength={5000} rows={2}
+            value={content} disabled={busy || loading || Boolean(error)} onChange={(event) => setContent(event.target.value)} />
+        </EmojiField>
         {files.map((file, index) => <div className={styles.file} key={index}>{file.name}
           <button type="button" disabled={busy} aria-label={ui("Remove {0}", file.name)} onClick={() => setFiles((current) => current.filter((_, position) => position !== index))}>×</button></div>)}
         <div className={styles.composerActions}>
@@ -349,7 +350,11 @@ export default function ChatThread({ slug, conversation, title, subtitle, avatar
       {editing && <ProjectDialog title={ui("Edit message")} onClose={() => setEditing(null)} busy={busy}>
         <form className={styles.dialogForm} onSubmit={saveEdit}>
           {actionError && <p role="alert">{ui(actionError)}</p>}
-          <label>{ui("Message")}<textarea dir={editText ? "auto" : undefined} required={!editing.attachments.length} maxLength={5000} rows={4} value={editText} onChange={(event) => setEditText(event.target.value)} /></label>
+          <label htmlFor="edit-message">{ui("Message")}</label>
+          <EmojiField onValueChange={setEditText}>
+            <textarea id="edit-message" dir={editText ? "auto" : undefined} required={!editing.attachments.length}
+              disabled={busy} maxLength={5000} rows={4} value={editText} onChange={event => setEditText(event.target.value)} />
+          </EmojiField>
           <button disabled={busy} className={styles.primary}>{ui("Save message")}</button>
         </form>
       </ProjectDialog>}

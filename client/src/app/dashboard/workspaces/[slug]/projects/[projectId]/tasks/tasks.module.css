@@ -363,15 +363,6 @@
   background: var(--muted);
   flex-shrink: 0;
 }
-.dot.in_progress {
-  background: var(--primary);
-}
-.dot.in_review {
-  background: var(--info);
-}
-.dot.done {
-  background: var(--success);
-}
 .taskCard {
   display: flex;
   flex-direction: column;
@@ -428,9 +419,8 @@
 .priority.high { background: var(--warning-background); color: var(--warning); }
 .priority.urgent { background: var(--danger-background); color: var(--danger); }
 .priority.medium { background: var(--info-background); color: var(--info); }
-.cardFooter {
+.cardFooter, .mobileTaskFooter {
   display: flex;
-  justify-content: space-between;
   align-items: center;
   gap: 8px;
   margin-top: auto;
@@ -479,7 +469,7 @@
   background: var(--primary-soft);
   font-size: 10px;
 }
-.cardFooter > .assignee {
+.cardFooter > .taskActions, .mobileTaskFooter > .taskActions {
   margin-inline-start: auto;
 }
 .badge {
@@ -492,14 +482,6 @@
   font-size: 12px;
   line-height: 16px;
   white-space: nowrap;
-}
-.badge.in_progress {
-  background: var(--primary-soft);
-  color: var(--primary);
-}
-.badge.in_review {
-  background: var(--info-background);
-  color: var(--info);
 }
 .badge.done {
   background: var(--success-background);
@@ -716,6 +698,60 @@
   gap: 14px;
   margin-top: 16px;
 }
+.listGroups {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.listGroups legend {
+  margin-block-end: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.listGroups label {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.listGroups input { margin: 0; accent-color: var(--primary); }
+.listGroups small { grid-column: 2; color: var(--muted); font-weight: 400; }
+.listGroups label:has(:checked) {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+}
+.listGroups label:has(:focus-visible) { outline: 2px solid var(--primary); outline-offset: 2px; }
+.groupPreview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.groupPreview li {
+  padding: 4px 10px;
+  font-size: 13px;
+  background: var(--surface-subtle);
+  border-radius: 8px;
+}
+@media (max-width: 420px) {
+  .listGroups { grid-template-columns: 1fr; }
+  .listGroups label { grid-template-columns: auto 1fr auto; padding: 10px; }
+  .listGroups small { grid-column: 3; }
+}
 .field {
   display: flex;
   flex-direction: column;
@@ -801,6 +837,7 @@
   top: 10px;
   margin: 0;
 }
+.drawer .dialogHeader { z-index: 1; }
 .drawer .dialogHeader h2 { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; }
 .dialogHeader .iconButton { border: 0; background: transparent; color: var(--foreground); }
 .sidePanel {
@@ -810,13 +847,42 @@
 }
 .detailPane { background: var(--background); padding: 12px 16px; border-radius: 12px; margin-bottom: 12px; }
 .detailPane h3 { font-size: 17px; }
+.attachments { display: grid; gap: 6px; min-width: 0; padding-block: 8px; border-block: 1px solid var(--border); }
+.attachmentHeader, .fileConfirm, .attachments li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.attachmentHeader { justify-content: space-between; }
+.attachmentHeader h4 { font-size: 13px; font-weight: 600; }
+.attachmentAction, .fileDownload {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.attachmentAction:disabled, .fileDownload:disabled { opacity: .65; cursor: default; }
+.attachments ul { padding: 0; margin: 0; list-style: none; }
+.attachments li { border-block-start: 1px solid var(--border); padding-block: 4px; }
+.fileDownload { flex: 1; min-width: 0; text-align: start; color: var(--foreground); background: transparent; }
+.fileDownload:hover { background: var(--surface-subtle); }
+.fileDownload svg { flex: none; color: var(--primary); }
+.fileDownload span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.fileDownload small { display: block; color: var(--muted); }
+.fileConfirm { width: 100%; font-size: 12px; }
+.fileConfirm span { flex: 1 1 100%; overflow-wrap: anywhere; }
+.attachments .hint { font-size: 11px; }
 .drawer .form { margin-top: 8px; gap: 6px; }
 .drawer .field { gap: 2px; }
 .drawer .field :is(input, select, .selectButton) { min-height: 32px; padding-block: 4px; font-size: 13px; }
-.drawer .field textarea { min-height: 80px; background: var(--background); font-size: 13px; }
+.drawer .field textarea { min-height: 116px; background: var(--background); font-size: 13px; }
 .drawer .counter { font-size: 10px; }
 .drawer .formGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px; }
-.drawer .formGrid .field:nth-child(n + 3) { grid-column: 1 / -1; }
+.drawer .formGrid .field:nth-child(3) { grid-column: 1 / -1; }
 .drawer .metadata { margin-top: 0; font-size: 11px; }
 .drawer .formFooter {
   position: absolute;
@@ -848,6 +914,7 @@
 }
 .pickerPanel {
   position: absolute;
+  outline: none;
   top: calc(100% + 6px);
   inset-inline-start: 0;
   width: 290px;
@@ -867,7 +934,7 @@
   margin: 12px 0 8px;
 }
 .pickerOptions {
-  max-height: 220px;
+  max-height: min(220px, 30dvh);
   overflow-y: auto;
 }
 .pickerOptions button {
@@ -1141,14 +1208,7 @@
     flex-wrap: wrap;
   }
   .mobileTaskFooter {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
     margin-top: 8px;
-  }
-  .mobileTaskFooter .assignee {
-    max-width: 70%;
   }
   .pagination {
     padding: 20px 0;
@@ -1182,7 +1242,7 @@
     border-radius: 4px;
     background: var(--border-strong);
   }
-  .formGrid .field:nth-child(n + 3) { grid-column: 1 / -1; }
+  .formGrid .field:nth-child(3) { grid-column: 1 / -1; }
 
   .actions {
     flex-direction: column-reverse;
@@ -1226,6 +1286,8 @@
   .pickerOptions {
     max-height: 45dvh;
   }
+  .pickerPanel { max-height: 90dvh; overflow-y: auto; }
+  .pickerPanel > input { font-size: 16px; }
   .pickerClose {
     display: inline-flex;
     width: 100%;
@@ -1284,7 +1346,6 @@
   .drawer .form { gap: 12px; flex: 1; }
   .drawer .formGrid { gap: 12px; }
   .drawer .field :is(input, select, .selectButton) { min-height: 38px; }
-  .drawer .field textarea { min-height: 100px; }
   .drawer .formFooter {
     margin-top: auto;
     position: static;
@@ -1296,4 +1357,89 @@
 @media (max-height: 540px) {
   .drawer { overflow-y: auto; }
   .drawer:has([data-comment-thread]:not([hidden])) [data-comment-thread] { min-height: 320px; }
+}
+
+.completion {
+  inline-size: 20px;
+  block-size: 20px;
+  accent-color: var(--primary);
+  cursor: pointer;
+  flex: none;
+  vertical-align: middle;
+}
+.completion:focus-visible, .participants summary:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
+.participants {
+  grid-column: 1 / -1;
+  min-width: 0;
+  font-size: .875rem;
+}
+.participants summary {
+  cursor: pointer;
+  padding-block: 6px;
+  color: var(--primary);
+  font-weight: 600;
+}
+.participants details[open] {
+  max-height: 160px;
+  overflow-y: auto;
+}
+.participants label, .participants bdi {
+  display: block;
+  overflow-wrap: anywhere;
+  padding-block: 4px;
+}
+.participants label { display: flex; align-items: center; gap: 8px; }
+.participants input[type="checkbox"] { accent-color: var(--primary); }
+.taskActivity:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-inline-end: 6px;
+}
+.taskActivity > div { flex-shrink: 0; }
+.checklist { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; min-width: 0; }
+.checklist h3 { font-size: 1.05rem; color: var(--foreground); }
+.checkProgress, .checkAdd, .checklist li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: .875rem;
+}
+.checkProgress { justify-content: space-between; color: var(--muted); flex-wrap: wrap; }
+.checklist progress { inline-size: 100%; block-size: 4px; accent-color: var(--primary); }
+.checklist progress { appearance: none; border: 0; border-radius: 6px; background: var(--surface-subtle); }
+.checklist progress::-webkit-progress-bar { background: var(--surface-subtle); border-radius: 6px; }
+.checklist progress::-webkit-progress-value { background: var(--primary); border-radius: 6px; }
+.checklist progress::-moz-progress-bar { background: var(--primary); border-radius: 6px; }
+.checklist ul {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.checklist ul:empty { display: none; }
+.checklist li {
+  padding-block: 3px;
+  border-bottom: 1px solid var(--border);
+}
+.checklist li span, .checkAdd span { flex: 1; overflow-wrap: anywhere; }
+.checklist .iconButton { flex: none; inline-size: 32px; min-height: 32px; }
+.checklist input:not([type="checkbox"]), .checkAdd input {
+  flex: 1;
+  min-width: 0;
+  width: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--foreground);
+  background: var(--surface);
+  padding: 8px;
+}
+@media (max-width: 899px) {
+  .taskActivity { flex: 1; }
+  .checklist .iconButton { inline-size: 36px; min-height: 36px; }
 }

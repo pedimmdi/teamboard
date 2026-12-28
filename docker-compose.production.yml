@@ -137,6 +137,7 @@ services:
     ports:
       - "${TEAMBOARD_HTTP_BIND:-80}:80"
       - "${TEAMBOARD_HTTPS_BIND:-443}:443"
+      - "${TEAMBOARD_HTTPS_BIND:-443}:443/udp"
     volumes: ["caddy_data:/data", "caddy_config:/config", "media_data:/srv/media:ro"]
     logging: *logging
     mem_limit: ${GATEWAY_MEMORY_LIMIT:-256m}

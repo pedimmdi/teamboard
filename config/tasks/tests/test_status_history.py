@@ -50,19 +50,20 @@ class TaskHistoryTests(TransactionTestCase):
         self.assertIsNone(response.data["results"][0]["completed_at"])
 
         task = update_task(task=task, actor=self.owner, status="todo")
-        task = move_task(task=task, actor=self.owner, status="done", placement="last")
+        task = update_task(task=task, actor=self.owner, status="done")
         self.assertIsNotNone(task.completed_at)
         self.assertEqual(TaskStatusHistory.objects.filter(task_id=task.pk, status="done").count(), 1)
 
     def test_concurrent_update_and_move_record_one_completion(self):
         task = Task.objects.create(project=self.project, title="Race")
+        destination = self.project.board_lists.create(name="Destination", position=1)
         start = Barrier(2)
 
         def finish(move):
             try:
                 start.wait(timeout=15)
                 if move:
-                    move_task(task=task, actor=self.owner, status="done", placement="last")
+                    move_task(task=task, actor=self.owner, board_list=destination.pk, placement="last")
                 else:
                     update_task(task=task, actor=self.owner, status="done")
             finally:
@@ -74,6 +75,7 @@ class TaskHistoryTests(TransactionTestCase):
                 future.result(timeout=30)
 
         task.refresh_from_db()
+        self.assertEqual(task.board_list_id, destination.pk)
         completion = TaskStatusHistory.objects.get(task_id=task.pk, status="done")
         self.assertEqual(task.completed_at, completion.changed_at)
 

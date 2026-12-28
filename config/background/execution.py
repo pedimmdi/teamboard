@@ -57,10 +57,9 @@ def perform(job):
         if message.send(fail_silently=False) != 1:
             raise OSError("Email backend did not accept the message")
     elif job.kind == BackgroundJob.Kind.COMMENT_FILE:
-        from comments.models import CommentAttachment
-        from comments.storage import attachment_storage
+        from comments.storage import attachment_is_referenced, attachment_storage
         key = job.payload["key"]
-        if not CommentAttachment.objects.filter(storage_key=key).exists():
+        if not attachment_is_referenced(key):
             attachment_storage().delete(key)
     elif job.kind == BackgroundJob.Kind.CHAT_ATTACHMENT:
         from chats.attachment_cleanup import cleanup_deleted_attachment

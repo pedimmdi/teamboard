@@ -88,8 +88,8 @@ button.primary:hover:not(:disabled) { background: var(--primary-hover); }
 }
 .distribution strong { text-align: end; font-weight: 600; }
 .distribution:is([data-category="todo"], [data-category="low"]) { --bar: var(--muted); }
-.distribution:is([data-category="in_progress"], [data-category="medium"]) { --bar: var(--info); }
-.distribution:is([data-category="in_review"], [data-category="high"]) { --bar: var(--warning); }
+.distribution[data-category="medium"] { --bar: var(--info); }
+.distribution[data-category="high"] { --bar: var(--warning); }
 .distribution[data-category="urgent"] { --bar: var(--danger); }
 .track { border-radius: 4px; background: var(--surface-subtle); overflow: hidden; height: 7px; }
 .track div { height: 100%; background: var(--bar, var(--primary)); border-radius: inherit; }

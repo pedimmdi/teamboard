@@ -1,5 +1,7 @@
 "use client";
 
+import { usePathname } from "next/navigation";
+import { publicLocale } from "./locale";
 import {
   createContext,
   useCallback,
@@ -9,20 +11,19 @@ import {
   useState,
 } from "react";
 
-import {
-  ApiError,
-  getCurrentUser,
-  logout as logoutApi,
-  type CurrentUser,
-  refreshToken,
-} from "@/lib/api";
+import type { CurrentUser, LoginResponse } from "@/lib/api";
 
-let restoration: Promise<{tokens: Awaited<ReturnType<typeof refreshToken>>; currentUser: CurrentUser}> | null = null;
+let restoration: Promise<{tokens: LoginResponse; currentUser: CurrentUser}> | null = null;
 function restoreAuthSession() {
   if (!restoration) {
-    const request = refreshToken().then(async tokens => ({tokens,currentUser:await getCurrentUser(tokens.access)}));
-    restoration=request;
-    void request.finally(()=>{if(restoration===request)restoration=null;}).catch(()=>{});
+    const request = import("@/lib/api").then(async ({ refreshToken, getCurrentUser }) => {
+      const tokens = await refreshToken();
+      return { tokens, currentUser: await getCurrentUser(tokens.access) };
+    });
+    restoration = request;
+    void request.finally(() => {
+      if (restoration === request) restoration = null;
+    }).catch(() => {});
   }
   return restoration;
 }
@@ -59,9 +60,32 @@ export function AuthProvider({
 
   const [isLoading, setIsLoading] =
     useState(true);
+  const [skippedPublicProbe, setSkippedPublicProbe] = useState(false);
   const [sessionUnavailable, setSessionUnavailable] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const pathname = usePathname();
+  const isPublic = Boolean(publicLocale(pathname));
   const sessionVersion = useRef(0);
+  const restored = useRef(false);
+  const datePreferences = useRef<BroadcastChannel | null>(null);
+  const accountId = user?.id;
+
+  useEffect(() => {
+    if (accountId === undefined || typeof window.BroadcastChannel !== "function") return;
+    const channel = new BroadcastChannel("teamboard:date-preferences");
+    datePreferences.current = channel;
+    channel.onmessage = ({ data }) => {
+      if (data?.id !== accountId || !["gregory", "persian"].includes(data.calendar_system)
+          || !["UTC", "Asia/Tehran"].includes(data.time_zone)) return;
+      setUser(current => current && current.id === accountId
+        ? { ...current, calendar_system: data.calendar_system, time_zone: data.time_zone }
+        : current);
+    };
+    return () => {
+      datePreferences.current = null;
+      channel.close();
+    };
+  }, [accountId]);
 
   const clearAuth = useCallback(() => {
     setAccessToken(null);
@@ -84,10 +108,13 @@ export function AuthProvider({
 
   const updateUser = useCallback((updatedUser: CurrentUser) => {
     setUser(updatedUser);
+    const { id, calendar_system, time_zone } = updatedUser;
+    datePreferences.current?.postMessage({ id, calendar_system, time_zone });
   }, []);
 
   const retrySession = useCallback(() => {
     sessionVersion.current++;
+    restored.current = false;
     setIsLoading(true);
     setSessionUnavailable(false);
     setAttempt((previous) => previous + 1);
@@ -99,6 +126,17 @@ export function AuthProvider({
     const isCurrent = () => !cancelled && version === sessionVersion.current;
 
     async function restoreSession() {
+      await Promise.resolve();
+      if (!isCurrent()) return;
+      const hasSession = document.cookie.split(";").some(cookie => cookie.trim() === "teamboard-session=1");
+      if (restored.current || (version !== 0 && !attempt)) return;
+      if (isPublic && !hasSession) {
+        setSkippedPublicProbe(true);
+        setIsLoading(false);
+        return;
+      }
+      setIsLoading(true);
+      setSkippedPublicProbe(false);
       try {
         /*
         * The refresh token lives in an HttpOnly cookie.
@@ -116,10 +154,18 @@ export function AuthProvider({
       } catch (error) {
         if (isCurrent()) {
           clearAuth();
-          setSessionUnavailable(!(error instanceof ApiError && error.status === 401));
+          const expired = error instanceof Error && error.name === "ApiError" &&
+            "status" in error && error.status === 401;
+          if (expired) {
+            document.cookie = "teamboard-session=; Max-Age=0; Path=/; SameSite=Lax";
+          }
+          setSessionUnavailable(!expired);
         }
       } finally {
-        if (isCurrent()) setIsLoading(false);
+        if (isCurrent()) {
+          restored.current = true;
+          setIsLoading(false);
+        }
       }
     }
 
@@ -153,7 +199,8 @@ export function AuthProvider({
       handleAuthLogout,
     );
 
-    restoreSession();
+    // The marker is only a hint. Protected routes always verify the HttpOnly session.
+    void restoreSession();
 
     return () => {
       cancelled = true;
@@ -167,11 +214,14 @@ export function AuthProvider({
         handleAuthLogout,
       );
     };
-  }, [attempt, clearAuth]);
+  }, [attempt, clearAuth, isPublic]);
 
   const logout = useCallback(async () => {
     sessionVersion.current++;
-    if (accessToken) await logoutApi(accessToken);
+    if (accessToken) {
+      const { logout: logoutApi } = await import("@/lib/api");
+      await logoutApi(accessToken);
+    }
     clearAuth();
     setIsLoading(false);
     setSessionUnavailable(false);
@@ -185,7 +235,7 @@ export function AuthProvider({
         isAuthenticated: Boolean(
           accessToken && user,
         ),
-        isLoading,
+        isLoading: isLoading || (!isPublic && skippedPublicProbe),
         sessionUnavailable,
         retrySession,
         setTokens,

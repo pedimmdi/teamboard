@@ -3,11 +3,13 @@ from datetime import timedelta
 
 from django.db.models import Count, F, Q
 from django.utils import timezone
+from accounts.dates import account_day
 
 from calendars.models import CalendarEvent
 from notifications.access import get_accessible_notifications, with_notification_display_fields
 from projects.access import get_accessible_workspace_project_ids
 from projects.models import Project
+from django.db.models import Exists, OuterRef
 from tasks.models import Task, TaskReminder
 
 
@@ -16,8 +18,6 @@ UPCOMING_DAYS = 7
 
 ACTIVE_STATUSES = (
     Task.Status.TODO,
-    Task.Status.IN_PROGRESS,
-    Task.Status.IN_REVIEW,
 )
 
 
@@ -152,7 +152,7 @@ def get_workspace_dashboard(*, workspace, user):
     """
 
     now = timezone.now()
-    today = timezone.localdate(now)
+    today = account_day(user, now)
 
     due_soon_until = today + timedelta(days=UPCOMING_DAYS)
     upcoming_until = now + timedelta(days=UPCOMING_DAYS)
@@ -170,19 +170,18 @@ def get_workspace_dashboard(*, workspace, user):
         project_id__in=accessible_project_ids,
     )
 
+    visible_tasks = visible_tasks.annotate(
+        collaborating=Exists(Task.collaborators.through.objects.filter(task_id=OuterRef("pk"), user_id=user.pk)),
+        following=Exists(Task.followers.through.objects.filter(task_id=OuterRef("pk"), user_id=user.pk)),
+    )
+    participating = Q(assignee_id=user.pk) | Q(collaborating=True)
+    tracking = (Q(created_by_id=user.pk) | Q(following=True)) & ~participating
     active_tasks = visible_tasks.filter(
         status__in=ACTIVE_STATUSES,
     )
 
-    my_tasks = active_tasks.filter(
-        assignee_id=user.pk,
-    )
-
-    follow_up = (
-        active_tasks
-        .filter(created_by_id=user.pk)
-        .exclude(assignee_id=user.pk)
-    )
+    my_tasks = active_tasks.filter(participating)
+    follow_up = active_tasks.filter(tracking)
 
     overdue_tasks = my_tasks.filter(
         due_date__lt=today,
@@ -194,42 +193,30 @@ def get_workspace_dashboard(*, workspace, user):
     )
 
     completed_tasks = visible_tasks.filter(
-        assignee_id=user.pk,
+        participating,
         status=Task.Status.DONE,
     )
 
     # Calculate task counters in one aggregation query.
     stats = visible_tasks.aggregate(
-        today_tasks=Count("pk", filter=Q(assignee_id=user.pk, status__in=ACTIVE_STATUSES, due_date=today)),
+        today_tasks=Count("pk", filter=participating & Q(status__in=ACTIVE_STATUSES, due_date=today)),
         my_tasks=Count(
             "pk",
-            filter=Q(
-                assignee_id=user.pk,
+            filter=participating & Q(
                 status__in=ACTIVE_STATUSES,
             ),
         ),
-        follow_up=Count(
-            "pk",
-            filter=(
-                Q(
-                    created_by_id=user.pk,
-                    status__in=ACTIVE_STATUSES,
-                )
-                & ~Q(assignee_id=user.pk)
-            ),
-        ),
+        follow_up=Count("pk", filter=tracking & Q(status__in=ACTIVE_STATUSES)),
         overdue_tasks=Count(
             "pk",
-            filter=Q(
-                assignee_id=user.pk,
+            filter=participating & Q(
                 status__in=ACTIVE_STATUSES,
                 due_date__lt=today,
             ),
         ),
         due_soon_tasks=Count(
             "pk",
-            filter=Q(
-                assignee_id=user.pk,
+            filter=participating & Q(
                 status__in=ACTIVE_STATUSES,
                 due_date__gte=today,
                 due_date__lte=due_soon_until,
@@ -237,8 +224,7 @@ def get_workspace_dashboard(*, workspace, user):
         ),
         completed_tasks=Count(
             "pk",
-            filter=Q(
-                assignee_id=user.pk,
+            filter=participating & Q(
                 status=Task.Status.DONE,
             ),
         ),

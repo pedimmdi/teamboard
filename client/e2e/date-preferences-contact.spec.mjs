@@ -22,10 +22,44 @@ test("date preferences follow the account and Contact uses authenticated identit
   const zone = page.getByLabel("Time zone", { exact: true });
   await expect(calendar).toHaveValue("gregory");
   await expect(zone).toHaveValue("UTC");
+  await expect(zone.locator("option")).toHaveText(["UTC", "Iran"]);
   await calendar.selectOption("persian");
   await zone.selectOption("Asia/Tehran");
   await page.getByRole("button", { name: "Save changes", exact: true }).click();
   await expect(page.getByText("Your profile has been updated")).toBeVisible();
+
+  const projectTab = await page.context().newPage();
+  try {
+    await page.context().addCookies([{ url: baseURL, name: "teamboard-locale", value: "fa" }]);
+    await projectTab.goto("/dashboard/workspaces/dateprefs/projects");
+    const link = projectTab.getByRole("link", { name: /Date preferences project/ }).filter({ visible: true }).first();
+    await link.click();
+    await projectTab.getByRole("link", { name: "گانت", exact: true }).click();
+    const period = projectTab.locator("h3[aria-live=polite]");
+    const month = calendar => new Intl.DateTimeFormat("fa-IR", {
+      calendar, timeZone: "Asia/Tehran", month: "long", year: "numeric",
+    }).format(new Date());
+    await expect(period).toHaveText(month("persian"));
+    await expect(projectTab.getByRole("button", { name: "بازهٔ قبلی" })).toHaveText("›");
+    await expect(projectTab.getByRole("button", { name: "بازهٔ بعدی" })).toHaveText("‹");
+    await calendar.selectOption("gregory");
+    await page.getByRole("button", { name: "Save changes", exact: true }).click();
+    await expect(period).toHaveText(month("gregory"));
+    await projectTab.getByRole("button", { name: "هفته", exact: true }).click();
+    const weekday = new Intl.DateTimeFormat("fa-IR", { calendar: "gregory", timeZone: "Asia/Tehran", month: "short" }).format(new Date());
+    await expect(period).toContainText(weekday);
+    await projectTab.getByRole("button", { name: "بازهٔ بعدی" }).click();
+    await expect(projectTab.getByRole("button", { name: "امروز", exact: true })).toBeVisible();
+    await projectTab.getByRole("button", { name: "ماه", exact: true }).click();
+    await projectTab.getByRole("navigation", { name: "ناوبری پروژه" }).getByRole("link", { name: "تقویم", exact: true }).click();
+    await expect(projectTab.locator("h3[aria-live=polite]")).toHaveText(month("gregory"));
+    await calendar.selectOption("persian");
+    await page.getByRole("button", { name: "Save changes", exact: true }).click();
+    await expect(projectTab.locator("h3[aria-live=polite]")).toHaveText(month("persian"));
+  } finally {
+    await projectTab.close();
+    await page.context().addCookies([{ url: baseURL, name: "teamboard-locale", value: "en" }]);
+  }
 
   const device = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 } });
   try {

@@ -65,9 +65,21 @@ export default function AssigneePicker({
     if (!open) return;
     const button = trigger.current;
     const previousOverflow = document.body.style.overflow;
-    if (window.matchMedia("(max-width: 767px)").matches)
+    const popup = panel.current!;
+    if (window.matchMedia("(max-width: 767px)").matches) {
       document.body.style.overflow = "hidden";
-    panel.current?.querySelector<HTMLInputElement>("input")?.focus();
+      popup.focus({ preventScroll: true });
+    } else {
+      const container = popup.closest<HTMLElement>(`.${styles.sidePanel}, .${styles.dialog}`);
+      if (container) {
+        const bounds = container.getBoundingClientRect();
+        const rect = popup.getBoundingClientRect();
+        const bottom = Math.min(bounds.bottom, window.innerHeight) - 12;
+        const offset = Math.min(rect.bottom - bottom, rect.top - bounds.top - 8);
+        if (offset > 0) container.scrollTop += offset;
+      }
+      popup.querySelector<HTMLInputElement>("input")?.focus({ preventScroll: true });
+    }
     function pointer(event: PointerEvent) {
       if (!ref.current?.contains(event.target as Node)) setOpen(false);
     }
@@ -88,14 +100,12 @@ export default function AssigneePicker({
       const index = items.findIndex((item) => item === document.activeElement);
       if (event.key === "ArrowDown" || event.key === "ArrowUp") {
         event.preventDefault();
-        items[
-          (index + (event.key === "ArrowDown" ? 1 : -1) + items.length) %
-            items.length
-        ]?.focus();
+        const next = event.key === "ArrowDown" ? index + 1 : index <= 0 ? items.length - 1 : index - 1;
+        items[next % items.length]?.focus();
       }
       if (
         event.key === "Tab" &&
-        ((event.shiftKey && index === 0) ||
+        ((event.shiftKey && index <= 0) ||
           (!event.shiftKey && index === items.length - 1))
       ) {
         event.preventDefault();
@@ -145,6 +155,7 @@ export default function AssigneePicker({
           <div
             className={styles.pickerPanel}
             ref={panel}
+            tabIndex={-1}
             role="dialog"
             aria-modal="true"
             aria-label={ui("Assignee")}

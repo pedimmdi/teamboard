@@ -76,9 +76,9 @@ export default async function Home() {
           __html: jsonLd({
             "@context": "https://schema.org",
             "@graph": [
-              { "@type": "Organization", "@id": siteUrl + "/#organization", name: "TeamBoard", url: siteUrl, logo: siteUrl + "/icon.svg" },
+              { "@type": "Organization", "@id": siteUrl + "/#organization", name: "TeamBoard", url: siteUrl, logo: siteUrl + "/brand/mark.png" },
               { "@type": "WebSite", name: "TeamBoard", url: homeUrl, inLanguage: locale, publisher: { "@id": siteUrl + "/#organization" } },
-              { "@type": "WebApplication", name: "TeamBoard", url: homeUrl, inLanguage: locale, applicationCategory: "BusinessApplication", operatingSystem: "Web", description: copy.homeDescription },
+              { "@type": "WebApplication", name: "TeamBoard", url: homeUrl, inLanguage: locale, applicationCategory: "BusinessApplication", operatingSystem: "Web", description: copy.homeDescription, isAccessibleForFree: true, offers: { "@type": "Offer", price: 0, priceCurrency: "USD" }, publisher: { "@id": siteUrl + "/#organization" } },
             ],
           }),
         }}

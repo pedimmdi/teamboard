@@ -25,7 +25,7 @@ test("drawer opens Comments first and a reply jumps to its parent", async () => 
   const parent = { id: "parent", body: "Original comment", author_id: 1, author_name: "Alex", created_at: timestamp, updated_at: timestamp, mentions: [] };
   const reply = { ...parent, id: "reply", body: "A reply", reply_to: parent.id };
   const api = {
-    getTask: async () => ({ id: "task", title: "Test task", priority: "medium", status: "todo", created_at: timestamp, updated_at: timestamp }),
+    getTask: async () => ({ id: "task", title: "Test task", priority: "medium", status: "todo", collaborators: [], followers: [], checklist: [], created_at: timestamp, updated_at: timestamp }),
     getTaskComments: async () => ({ results: [parent, reply], count: 2, next: null }),
   };
   const styles = new Proxy({}, { get: (_, name) => name === "__esModule" ? false : String(name) });
@@ -53,7 +53,7 @@ test("drawer opens Comments first and a reply jumps to its parent", async () => 
     react: React, "@/lib/api": api, "@/lib/auth": { useAuth: () => ({ user }) },
     "./task-dialog": ({ children }) => React.createElement("section", null, children),
     "./task-comments": Comments, "./task-reminders": () => React.createElement("p", null, "Private reminders"), "./task-form": () => React.createElement("p", null, "Task details"),
-    "./task-icons": Stub,
+    "./task-icons": Stub, "./checklist": Stub,
     "./task-utils": { taskInput: () => ({}), taskStatuses: [] },
   });
   try {

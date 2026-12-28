@@ -4,15 +4,22 @@ import { useState, type FormEvent } from "react";
 import {
   ApiError,
   createBoardList,
+  createBoardLists,
   deleteBoardList,
   renameBoardList,
   type BoardList,
-  type TaskStatus,
 } from "@/lib/api";
 import { useWorkspaceLocale } from "@/lib/workspace-locale";
 import TaskDialog from "./task-dialog";
-import { boardListName, taskStatuses } from "./task-utils";
+import { boardListName } from "./task-utils";
 import styles from "./tasks.module.css";
+
+const groups: Record<string, string[]> = {
+  Custom: [],
+  Workflow: ["To Do", "In Progress", "In Review", "Done"],
+  "Days of the week": ["Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
+  "Project phases": ["Planning", "Design", "Development", "Testing", "Release"],
+};
 
 export default function BoardListDialog({
   token, slug, projectId, list, onClose, onSaved,
@@ -24,17 +31,19 @@ export default function BoardListDialog({
   onClose: () => void;
   onSaved: (list: BoardList | null) => void;
 }) {
-  const { ui } = useWorkspaceLocale();
+  const { ui, formatNumber } = useWorkspaceLocale();
   const original = list ? boardListName(list, ui) : "";
   const [name, setName] = useState(original);
-  const [status, setStatus] = useState<TaskStatus>(list?.status ?? "todo");
+  const [group, setGroup] = useState("Custom");
+  const names = groups[group].map(label => ui(label));
+  const valid = names.length > 0 || (name.trim() !== "" && name.trim() !== original);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (busy || (!confirming && !name.trim())) return;
+    if (busy || (!confirming && !valid)) return;
     setError("");
     setBusy(true);
     try {
@@ -43,8 +52,11 @@ export default function BoardListDialog({
         onSaved(null);
       } else if (list) {
         onSaved(await renameBoardList(token, slug, projectId, list.id, name.trim()));
+      } else if (names.length) {
+        const created = await createBoardLists(token, slug, projectId, names);
+        onSaved(created[0]);
       } else {
-        onSaved(await createBoardList(token, slug, projectId, { name: name.trim(), status }));
+        onSaved(await createBoardList(token, slug, projectId, { name: name.trim() }));
       }
     } catch (err) {
       const field = err instanceof ApiError && err.errors ? Object.values(err.errors).flat()[0] : "";
@@ -67,57 +79,35 @@ export default function BoardListDialog({
         {error && <p className={styles.alert} role="alert">{ui(error)}</p>}
         {!confirming && (
           <>
-            <div className={styles.field}>
-              <label htmlFor="board-list-name">{ui("List name")}</label>
-              <input
-                id="board-list-name"
-                value={name}
-                maxLength={100}
-                required
-                disabled={busy}
-                onChange={(event) => setName(event.target.value)}
-              />
-            </div>
             {!list && (
-              <>
-                <div className={styles.field}>
-                  <span className={styles.fieldLabel}>{ui("Suggested names")}</span>
-                  <div className={styles.chips}>
-                    {taskStatuses.map((item) => (
-                      <button
-                        key={item.value}
-                        type="button"
-                        className={styles.chip}
-                        disabled={busy}
-                        onClick={() => {
-                          setName(ui(item.label));
-                          setStatus(item.value);
-                        }}
-                      >
-                        <span className={`${styles.dot} ${styles[item.value]}`} />
-                        {ui(item.label)}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <div className={styles.field}>
-                  <label htmlFor="board-list-status">{ui("Task status")}</label>
-                  <select
-                    id="board-list-status"
-                    disabled={busy}
-                    value={status}
-                    aria-describedby="board-status-hint"
-                    onChange={(event) => setStatus(event.target.value as TaskStatus)}
-                  >
-                    {taskStatuses.map((item) => (
-                      <option key={item.value} value={item.value}>{ui(item.label)}</option>
-                    ))}
-                  </select>
-                  <small id="board-status-hint" className={styles.hint}>
-                    {ui("Tasks in this list use this status in filters and reports")}
-                  </small>
-                </div>
-              </>
+              <fieldset className={styles.listGroups} disabled={busy}>
+                <legend>{ui("List group")}</legend>
+                {Object.entries(groups).map(([key, labels]) => (
+                  <label key={key}>
+                    <input type="radio" name="list-group" value={key} checked={group === key}
+                      aria-label={ui(key)} onChange={() => setGroup(key)} />
+                    <span>{ui(key)}</span>
+                    <small>{labels.length ? ui("{0} lists", formatNumber(labels.length)) : ui("One list")}</small>
+                  </label>
+                ))}
+              </fieldset>
+            )}
+            {names.length ? (
+              <ol className={styles.groupPreview} aria-label={ui(group)}>
+                {names.map(label => <li key={label}>{label}</li>)}
+              </ol>
+            ) : (
+              <div className={styles.field}>
+                <label htmlFor="board-list-name">{ui("List name")}</label>
+                <input
+                  id="board-list-name"
+                  value={name}
+                  maxLength={100}
+                  required
+                  disabled={busy}
+                  onChange={(event) => setName(event.target.value)}
+                />
+              </div>
             )}
           </>
         )}
@@ -133,9 +123,10 @@ export default function BoardListDialog({
           </button>
           <button type="submit"
             className={confirming ? styles.dangerButton : styles.primaryButton}
-            disabled={busy || (!confirming && (!name.trim() || name.trim() === original))}
+            disabled={busy || (!confirming && !valid)}
           >
-            {confirming ? ui("Delete list") : list ? ui("Save changes") : ui("Create list")}
+            {confirming ? ui("Delete list") : list ? ui("Save changes") :
+              names.length ? ui("Create {0} lists", formatNumber(names.length)) : ui("Create list")}
           </button>
         </div>
       </form>

@@ -52,6 +52,7 @@
 
 .headerInner { min-height: 75px; gap: clamp(16px, 5vw, 84px); }
 .brand { display: inline-flex; vertical-align: middle; font-size: 1.25rem; }
+.brand:focus-visible { outline: 2px solid var(--primary); outline-offset: 4px; }
 .nav { flex: 1; max-width: 452px; gap: 8px; }
 .nav a, .login {
   flex: 1;

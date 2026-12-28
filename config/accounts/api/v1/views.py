@@ -4,6 +4,7 @@ from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 from accounts.models import EmailCode, UserSession
 from accounts.email_codes import redeem_account_code
+from accounts.session_cookies import set_session_cookie
 from accounts.throttling import AccountRateThrottle, AvatarUploadThrottle
 from rest_framework import generics, permissions, status, serializers
 from rest_framework.response import Response
@@ -87,19 +88,7 @@ class LoginView(TokenObtainPairView):
         refresh_token = response.data.pop("refresh", None)
 
         if refresh_token:
-            response.set_cookie(
-                key=settings.REFRESH_TOKEN_COOKIE_NAME,
-                value=refresh_token,
-                max_age=int(
-                    settings.SIMPLE_JWT[
-                        "REFRESH_TOKEN_LIFETIME"
-                    ].total_seconds()
-                ),
-                path=settings.REFRESH_TOKEN_COOKIE_PATH,
-                secure=settings.REFRESH_TOKEN_COOKIE_SECURE,
-                httponly=True,
-                samesite=settings.REFRESH_TOKEN_COOKIE_SAMESITE,
-            )
+            set_session_cookie(response, refresh_token)
 
         return response
 
@@ -139,19 +128,7 @@ class RefreshTokenView(TokenRefreshView):
         )
 
         if new_refresh_token:
-            response.set_cookie(
-                key=settings.REFRESH_TOKEN_COOKIE_NAME,
-                value=new_refresh_token,
-                max_age=int(
-                    settings.SIMPLE_JWT[
-                        "REFRESH_TOKEN_LIFETIME"
-                    ].total_seconds()
-                ),
-                path=settings.REFRESH_TOKEN_COOKIE_PATH,
-                secure=settings.REFRESH_TOKEN_COOKIE_SECURE,
-                httponly=True,
-                samesite=settings.REFRESH_TOKEN_COOKIE_SAMESITE,
-            )
+            set_session_cookie(response, new_refresh_token)
 
         return response
 
@@ -265,6 +242,7 @@ class LogoutView(APIView):
             status=status.HTTP_200_OK,
         )
 
+        response.delete_cookie("teamboard-session", path="/", samesite="Lax")
         response.delete_cookie(
             key=settings.REFRESH_TOKEN_COOKIE_NAME,
             path=settings.REFRESH_TOKEN_COOKIE_PATH,

@@ -71,7 +71,7 @@ class Command(BaseCommand):
             today = timezone.now().date()
             Task.objects.bulk_create([
                 Task(project=projects[index % project_count], assignee=actor, title=f"Task {index}",
-                     status=Task.Status.values[index % 4], priority=Task.Priority.values[index % 4],
+                     status=Task.Status.values[index % len(Task.Status)], priority=Task.Priority.values[index % 4],
                      due_date=today + timedelta(days=index % 365))
                 for index in range(count)
             ], batch_size=500)

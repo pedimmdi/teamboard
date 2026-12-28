@@ -11,8 +11,8 @@ import {
 } from "@/lib/workspace-dashboard";
 import styles from "./overview.module.css";
 const sections = [
-  ["my_tasks", "My Tasks", "Your active tasks"],
-  ["follow_up", "Follow Up", "Tasks you created for teammates"],
+  ["my_tasks", "My Tasks", "Tasks assigned to you or shared with you"],
+  ["follow_up", "Follow Up", "Tasks you follow or created for teammates"],
 ] as const;
 export default function WorkspaceDashboardPage() {
   const { ui, t, formatNumber } = useWorkspaceLocale();

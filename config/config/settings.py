@@ -358,10 +358,8 @@ SPECTACULAR_SETTINGS = {
             ("member", "Member"),
         ],
         "TaskStatusEnum": [
-            ("todo", "To Do"),
-            ("in_progress", "In Progress"),
-            ("in_review", "In Review"),
-            ("done", "Done"),
+            ("todo", "Open"),
+            ("done", "Completed"),
         ],
         "TaskPriorityEnum": [
             ("low", "Low"),

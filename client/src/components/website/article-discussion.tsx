@@ -9,6 +9,7 @@ import { useLocale } from "@/lib/preferences";
 import { websitePath, type WebsiteLocale } from "@/lib/website";
 import { websiteCopy } from "@/lib/website-copy";
 import Avatar from "@/components/ui/Avatar";
+import EmojiField from "@/components/ui/EmojiField";
 import { AuthEntry } from "./public-auth";
 import { WebsiteIcon } from "./website-icons";
 import styles from "./article-discussion.module.css";
@@ -213,11 +214,13 @@ function DiscussionPanel({ slug, locale, token, authorId, retrySession }: Props 
           <small id="comment-visibility">{t("Your comment, profile name and photo will be public",
             "دیدگاه شما همراه با نام و عکس نمایه‌تان منتشر می‌شود")}</small>
           {replyTo && <ReplyPreview comment={replyTo} disabled={action === "post"} onCancel={() => chooseReply(null)} />}
+          <EmojiField onValueChange={setContent}>
           <textarea ref={editor} id="article-comment" rows={4} maxLength={maxLength} required
             dir={content ? "auto" : locale === "fa" ? "rtl" : "ltr"}
             aria-describedby={replyTo ? "reply-preview comment-visibility" : "comment-visibility"}
             placeholder={replyTo ? t("Write a reply", "پاسختان را بنویسید") : t("Share your thoughts about this article", "نظر یا تجربه‌تان را درباره این مقاله بنویسید")}
             value={content} onChange={(event) => setContent(event.target.value)} readOnly={action === "post"} />
+          </EmojiField>
           <div className={styles.toolbar}>
             <span dir="ltr">{numbers.format(content.length)} / {numbers.format(maxLength)}</span>
             <button type="submit" className={styles.primary} disabled={busy || !content.trim()}>

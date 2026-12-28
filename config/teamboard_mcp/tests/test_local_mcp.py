@@ -2,6 +2,7 @@ import asyncio
 import base64
 import hashlib
 from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
 from threading import Barrier
 from unittest.mock import AsyncMock, patch
 from urllib.parse import parse_qs, urlencode, urlsplit
@@ -17,6 +18,7 @@ from chats.models import Conversation
 from django.contrib.auth import get_user_model
 from django.db import connections
 from django.test import Client, TransactionTestCase
+from django.utils import timezone
 from oauth2_provider.models import (
     get_access_token_model,
     get_application_model,
@@ -217,6 +219,62 @@ class LocalMcpFlowTests(TransactionTestCase):
                 self.assertFalse(response.has_header("Location"))
                 self.assertNotIn(BROWSER_COOKIE, response.cookies)
                 self.assertNotIn("teamboard-locale", response.cookies)
+
+    def test_refresh_rotates_after_idle_periods_and_rejects_reuse(self):
+        self.authorize["scope"] = "teamboard.read offline_access"
+        web_access = self.login(self.actor)
+        issued = self.oauth_post(self.exchange_args(self.approve_code(web_access)))
+        self.assertEqual(issued.status_code, 200)
+        tokens = issued.json()
+        self.assertEqual(tokens["expires_in"], 300)
+        self.assertEqual(settings.OAUTH2_PROVIDER["REFRESH_TOKEN_EXPIRE_SECONDS"], 30 * 86400)
+        for days in (1, 29, 29):
+            with self.subTest(idle_days=days):
+                current = get_access_token_model().objects.get(user=self.actor)
+                get_access_token_model().objects.filter(pk=current.pk).update(
+                    expires=timezone.now() - timedelta(days=days),
+                )
+                verifier = mcp_local_asgi.LocalTokenVerifier()
+                self.assertIsNone(asyncio.run(verifier.verify_token(tokens["access_token"])))
+                connections = self.browser.get(
+                    "/api/v1/ai/connections/", headers={"Authorization": f"Bearer {web_access}"},
+                )
+                self.assertEqual(len(connections.json()["results"]), 1)
+                previous = tokens["refresh_token"]
+                response = self.oauth_post({
+                    "client_id": self.app.client_id, "grant_type": "refresh_token",
+                    "refresh_token": previous,
+                })
+                self.assertEqual(response.status_code, 200, response.json().get("error"))
+                tokens = response.json()
+                self.assertNotEqual(tokens["refresh_token"], previous)
+                self.assertEqual(tokens["expires_in"], 300)
+                self.assertIsNotNone(asyncio.run(verifier.verify_token(tokens["access_token"])))
+
+        for token in (previous, tokens["refresh_token"]):
+            response = self.oauth_post({
+                "client_id": self.app.client_id, "grant_type": "refresh_token", "refresh_token": token,
+            })
+            self.assertEqual(response.json(), {"error": "invalid_grant"})
+        self.assertIsNone(asyncio.run(verifier.verify_token(tokens["access_token"])))
+
+    def test_refresh_and_connection_expire_at_thirty_days(self):
+        self.authorize["scope"] = "teamboard.read offline_access"
+        web_access = self.login(self.actor)
+        tokens = self.oauth_post(self.exchange_args(self.approve_code(web_access))).json()
+        get_access_token_model().objects.filter(user=self.actor).update(
+            expires=timezone.now() - timedelta(days=30),
+        )
+        response = self.oauth_post({
+            "client_id": self.app.client_id, "grant_type": "refresh_token",
+            "refresh_token": tokens["refresh_token"],
+        })
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json(), {"error": "invalid_grant"})
+        connections = self.browser.get(
+            "/api/v1/ai/connections/", headers={"Authorization": f"Bearer {web_access}"},
+        )
+        self.assertEqual(connections.json()["results"], [])
 
     def test_real_login_oauth_mcp_tenant_isolation_refresh_and_revocation(self):
         self.authorize["scope"] = "teamboard.read offline_access"

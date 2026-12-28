@@ -4,8 +4,7 @@ from uuid import UUID
 from django.core.management.base import BaseCommand, CommandError
 from django.utils import timezone
 
-from comments.models import CommentAttachment
-from comments.storage import attachment_storage
+from comments.storage import attachment_is_referenced, attachment_storage
 
 
 class Command(BaseCommand):
@@ -33,7 +32,7 @@ class Command(BaseCommand):
                 try:
                     if storage.get_modified_time(key) >= cutoff:
                         continue
-                    if CommentAttachment.objects.filter(storage_key=key).exists():
+                    if attachment_is_referenced(key):
                         continue
                     if options["apply"]:
                         storage.delete(key)

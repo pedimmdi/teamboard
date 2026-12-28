@@ -23,7 +23,7 @@ test("public metadata is canonical and structured data cannot break out of its s
   assert.equal(meta.alternates.canonical, "/blog?page=2");
   assert.equal(meta.openGraph.url, "/blog?page=2");
   assert.equal(meta.alternates.languages, undefined);
-  assert.equal(meta.twitter.images[0].alt, "TeamBoard");
+  assert.equal(meta.twitter.images[0].alt, "Title");
 });
 
 test("articles with optional excerpts still have localized descriptions", () => {
@@ -77,7 +77,7 @@ test("untranslated articles keep canonical English metadata and safe image fallb
   assert.equal(meta.alternates.languages, undefined);
   assert.equal(meta.openGraph.title, "Example");
   assert.equal(meta.twitter.description, "Intro");
-  assert.equal(meta.twitter.images[0].url, "/opengraph-image");
+  assert.equal(meta.twitter.images[0].url, "/brand/en-blog.png");
 });
 
 test("Markdown permits published blog images and blocks remote embeds and arbitrary API routes", () => {

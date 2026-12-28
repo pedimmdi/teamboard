@@ -9,6 +9,60 @@ test("signed-out visitors are redirected from protected pages and can reach acco
   await expect(page.getByRole("textbox", { name: "Email address" })).toBeVisible();
 });
 
+test("collaborators and followers see a shared task in their personal dashboard", async ({ page, browser, baseURL }) => {
+  test.setTimeout(100_000);
+  const taskName = "Shared review " + Date.now();
+  async function signIn(target, role) {
+    await target.goto("/login");
+    await target.getByLabel("Email address").fill("browser-" + role + "@example.com");
+    await target.getByLabel("Password", { exact: true }).fill(process.env.E2E_PASSWORD);
+    await target.getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect(target).toHaveURL(/dashboard/);
+  }
+  await signIn(page, "quality");
+  await page.goto("/dashboard/workspaces/uiquality/projects");
+  await page.getByRole("link", { name: /UI quality project/ }).filter({ visible: true }).first().click();
+  await page.getByRole("button", { name: "New task", exact: true }).filter({ visible: true }).first().click();
+  const dialog = page.getByRole("dialog", { name: "New task" });
+  await dialog.getByLabel("Title", { exact: true }).fill(taskName);
+  await dialog.getByRole("button", { name: /^Assignee:/ }).click();
+  await dialog.getByRole("button", { name: /Assign to me/ }).click();
+  await dialog.getByText("Collaborators", { exact: false }).click();
+  await dialog.getByRole("checkbox", { name: "browser-collaborator@example.com" }).check();
+  const created = page.waitForResponse(r => r.url().endsWith("/tasks/") && r.request().method() === "POST");
+  await dialog.getByRole("button", { name: "Create task" }).click();
+  const task = await (await created).json();
+  expect(task.collaborators).toHaveLength(1);
+  const taskUrl = page.url().split("?")[0] + "?task=" + task.id;
+  for (const role of ["collaborator", "follower"]) {
+    const context = await browser.newContext({ baseURL, storageState: await page.context().storageState().then(state => ({
+      cookies: state.cookies.filter(cookie => cookie.name === "teamboard-locale"), origins: [],
+    })) });
+    try {
+      const target = await context.newPage();
+      await signIn(target, role);
+      await target.goto(taskUrl);
+      const drawer = target.getByRole("dialog", { name: "Task", exact: true });
+      await expect(drawer.getByRole("heading", { name: taskName })).toBeVisible();
+      if (role === "follower") {
+        await drawer.getByRole("button", { name: "Follow task", exact: true }).click();
+        await expect(drawer.getByRole("button", { name: "Unfollow task" })).toBeVisible();
+      } else {
+        await expect(drawer.getByRole("button", { name: "Follow task", exact: true })).toHaveCount(0);
+      }
+      await target.goto("/dashboard/workspaces/uiquality/dashboard");
+      await expect(target.getByText(taskName, { exact: true }).first()).toBeVisible();
+      if (role === "follower") {
+        await target.goto(taskUrl);
+        await target.getByRole("button", { name: "Unfollow task" }).click();
+        await expect(target.getByRole("button", { name: "Follow task", exact: true })).toBeVisible();
+      }
+    } finally {
+      await context.close();
+    }
+  }
+});
+
 test("sign in, create workspace, project and task, then discuss the task", async ({ page }) => {
   test.setTimeout(180_000);
   const suffix = Date.now();
@@ -38,15 +92,21 @@ test("sign in, create workspace, project and task, then discuss the task", async
   await expect(page.getByRole("button", { name: "New task", exact: true })).toHaveCount(0);
   const addList = page.getByRole("button", { name: "Add list", exact: true });
   const listDialog = page.getByRole("dialog", { name: "Add list" });
-  for (const name of ["To Do", "In Progress", "In Review", "Done", "Backlog"]) {
-    await addList.click();
-    const field = listDialog.getByLabel("List name");
-    if (name === "Backlog") await field.fill(name);
-    else await listDialog.getByRole("button", { name, exact: true }).click();
-    await expect(field).toHaveValue(name);
-    await listDialog.getByRole("button", { name: "Create list" }).click();
+  await addList.click();
+  await expect(listDialog.getByRole("radio", { name: "Custom" })).toBeChecked();
+  await listDialog.getByRole("radio", { name: "Days of the week" }).check();
+  await expect(listDialog.getByLabel("List name")).toHaveCount(0);
+  await expect(listDialog.getByRole("listitem")).toHaveText(["Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]);
+  await expect(listDialog.getByRole("button", { name: "Create 7 lists" })).toBeEnabled();
+  await listDialog.getByRole("radio", { name: "Workflow" }).check();
+  await listDialog.getByRole("button", { name: "Create 4 lists" }).click();
+  for (const name of ["To Do", "In Progress", "In Review", "Done"]) {
     await expect(page.getByRole("button", { name: `Edit list ${name}`, exact: true })).toBeVisible();
   }
+  await addList.click();
+  await expect(listDialog.getByRole("radio", { name: "Custom" })).toBeChecked();
+  await listDialog.getByLabel("List name").fill("Backlog");
+  await listDialog.getByRole("button", { name: "Create list" }).click();
   await page.getByRole("button", { name: "Edit list Backlog" }).click();
   const editor = page.getByRole("dialog", { name: "Edit list" });
   await editor.getByLabel("List name").fill("Planning");
@@ -75,6 +135,7 @@ test("sign in, create workspace, project and task, then discuss the task", async
   const taskDialog = page.getByRole("dialog", { name: "New task" });
   await expect(taskDialog.getByLabel("Board list", { exact: true }).locator("option:checked")).toHaveText("To Do");
   await taskDialog.getByRole("textbox").first().fill("Browser test task");
+  await pickDate(page, taskDialog.getByLabel("Start date"), new Date(Date.now() - 3 * 86400000).toISOString().slice(0, 10));
   await pickDate(page, taskDialog.getByLabel("Due date"), new Date().toISOString().slice(0, 10));
   await taskDialog.getByRole("button", { name: "Create task" }).click();
   await expect(taskDialog.getByRole("alert")).toContainText("Assignee is required");
@@ -89,6 +150,27 @@ test("sign in, create workspace, project and task, then discuss the task", async
   await page.getByRole("button", { name: "Browser test task", exact: true }).click();
   const drawer = page.getByRole("dialog", { name: "Task", exact: true });
   await expect(drawer.getByRole("heading", { name: "Comments 0" })).toBeVisible();
+  const taskFiles = drawer.getByLabel("Task files", { exact: true });
+  await expect(taskFiles).toBeEnabled();
+  await taskFiles.setInputFiles([
+    { name: "brief.txt", mimeType: "text/plain", buffer: Buffer.from("Project brief") },
+    { name: "costs.csv", mimeType: "text/csv", buffer: Buffer.from("a,b") },
+  ]);
+  const brief = drawer.getByRole("button", { name: "Download brief.txt" });
+  await expect(brief).toBeVisible();
+  const fileDownload = page.waitForEvent("download");
+  await brief.click();
+  expect((await fileDownload).suggestedFilename()).toBe("brief.txt");
+  await drawer.getByRole("button", { name: "Remove costs.csv" }).click();
+  await drawer.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(drawer.getByRole("button", { name: "Download costs.csv" })).toHaveCount(0);
+  await expect(drawer.getByRole("progressbar")).toHaveCount(0);
+  expect(await drawer.locator("[data-comment-thread]").evaluate(thread => {
+    const activity = thread.parentElement;
+    return getComputedStyle(activity).overflowY === "auto"
+      && getComputedStyle(thread.querySelector("[aria-busy]")).overflowY === "visible"
+      && activity.contains(thread.parentElement.querySelector("ul"));
+  })).toBe(true);
   await drawer.getByLabel("Attach file").setInputFiles({
     name: "invalid.exe", mimeType: "application/octet-stream", buffer: Buffer.from("invalid"),
   });
@@ -96,12 +178,26 @@ test("sign in, create workspace, project and task, then discuss the task", async
   await expect(drawer.getByRole("alert")).toContainText("Upload a valid");
   await drawer.getByRole("button", { name: "Remove invalid.exe" }).click();
   await drawer.getByRole("textbox", { name: "Write a comment" }).fill("Browser test comment");
+  const comment = drawer.getByRole("textbox", { name: "Write a comment" });
+  await comment.evaluate(editor => editor.setSelectionRange(8, 12));
+  await drawer.locator("[data-comment-thread]").getByRole("button", { name: "Add emoji" }).click();
+  const emoji = page.getByRole("dialog", { name: "Add emoji" });
+  await emoji.getByRole("button", { name: "😀" }).click();
+  await expect(emoji).toBeVisible();
+  await emoji.getByRole("button", { name: "🎉" }).click();
+  await expect(comment).toHaveValue("Browser 😀🎉 comment");
+  await page.keyboard.press("Escape");
+  await expect(emoji).toBeHidden();
+  await expect(comment).toBeFocused();
+  await expect(comment).toHaveJSProperty("selectionStart", "Browser 😀🎉".length);
+  await comment.fill("Browser test comment");
   await drawer.getByRole("button", { name: "Post comment" }).click();
   await expect(drawer.getByText("Browser test comment", { exact: true })).toBeVisible();
   await drawer.getByRole("button", { name: "Reply", exact: true }).click();
-  await drawer.getByRole("textbox", { name: "Write a comment" }).fill("Browser test reply");
+  const reply = ["Browser test reply", ...Array.from({ length: 40 }, (_, i) => `Line ${i + 1}`)].join("\n");
+  await drawer.getByRole("textbox", { name: "Write a comment" }).fill(reply);
   await drawer.getByRole("button", { name: "Post comment" }).click();
-  await expect(drawer.getByText("Browser test reply", { exact: true })).toBeVisible();
+  await expect(drawer.getByText(reply, { exact: true })).toBeVisible();
   const parent = drawer.getByRole("article").filter({ has: page.locator("p").filter({ hasText: "Browser test comment" }) });
   await drawer.getByRole("button", { name: /^Reply to / }).click();
   await expect(parent).toBeInViewport();
@@ -111,19 +207,52 @@ test("sign in, create workspace, project and task, then discuss the task", async
   await page.getByRole("dialog", { name: "Delete this comment?" }).getByRole("button", { name: "Delete comment", exact: true }).click();
   await expect(drawer.getByRole("heading", { name: "Comments 1", exact: true })).toBeVisible();
   await expect(drawer.getByText("Browser test comment", { exact: true })).toHaveCount(0);
-  await expect(drawer.getByText("Browser test reply", { exact: true })).toBeVisible();
+  await expect(drawer.getByText(reply, { exact: true })).toBeVisible();
+  const activity = drawer.locator("[data-comment-thread]").locator("..");
+  const checklistHeading = drawer.getByRole("heading", { name: "Checklist" });
+  await activity.evaluate(node => { node.scrollTop = node.scrollHeight; });
+  await expect(checklistHeading).not.toBeInViewport();
+  await expect(drawer.getByRole("button", { name: "Post comment" })).toBeInViewport();
+  await activity.evaluate(node => { node.scrollTop = 0; });
+  await expect(checklistHeading).toBeInViewport();
 
   await expect(drawer.getByRole("heading", { name: "Details", exact: true })).toBeVisible();
+  await drawer.getByRole("textbox", { name: "Add an item" }).fill("Check layout");
+  await drawer.getByRole("button", { name: "Add", exact: true }).click();
+  await drawer.getByRole("checkbox", { name: "Check layout" }).check();
+  await expect(drawer.getByRole("progressbar")).toHaveAttribute("value", "1");
+  await drawer.getByRole("button", { name: /Edit item.*Check layout/ }).click();
+  await drawer.getByRole("textbox", { name: "Edit item" }).fill("Check mobile layout");
+  await drawer.getByRole("textbox", { name: "Edit item" }).press("Enter");
+  await expect(drawer.getByRole("checkbox", { name: "Check mobile layout" })).toBeChecked();
+  await expect(brief).toBeVisible();
   await drawer.getByLabel("Board list", { exact: true }).selectOption({ label: "Done" });
   await drawer.getByRole("button", { name: "Save changes" }).click();
   await drawer.getByRole("button", { name: "Back to tasks" }).click();
   const completedTitle = page.getByRole("button", { name: "Browser test task", exact: true });
+  await expect(completedTitle.locator("span")).toHaveCSS("text-decoration-line", "none");
+  const checkbox = page.getByRole("checkbox", { name: "Complete task Browser test task" });
+  const taskCard = page.locator("article[data-task-id]").filter({ has: completedTitle });
+  await expect(taskCard.getByLabel("Checklist")).toHaveCount(0);
+  expect(await taskCard.evaluate(node => {
+    const [header, title, footer] = node.children;
+    return header.lastElementChild.matches("input[type=checkbox]")
+      && title.matches("button")
+      && footer.firstElementChild.hasAttribute("title")
+      && footer.lastElementChild.hasAttribute("data-task-actions");
+  })).toBe(true);
+  await checkbox.click();
   await expect(completedTitle.locator("span")).toHaveCSS("text-decoration-line", "line-through");
   await completedTitle.click();
   await expect(drawer.getByRole("heading", { name: "Details", exact: true })).toBeVisible();
+  await expect(drawer.getByRole("checkbox", { name: "Check mobile layout" })).toBeChecked();
+  await drawer.getByRole("button", { name: /Delete item.*Check mobile layout/ }).click();
+  await expect(drawer.getByRole("checkbox", { name: "Check mobile layout" })).toHaveCount(0);
   await drawer.getByLabel("Board list", { exact: true }).selectOption({ label: "To Do" });
   await drawer.getByRole("button", { name: "Save changes" }).click();
   await drawer.getByRole("button", { name: "Back to tasks" }).click();
+  await expect(checkbox).toBeChecked();
+  await checkbox.click();
   await expect(page.getByRole("button", { name: "Browser test task", exact: true }).locator("span"))
     .toHaveCSS("text-decoration-line", "none");
 
@@ -134,12 +263,42 @@ test("sign in, create workspace, project and task, then discuss the task", async
   await moveDialog.getByRole("button", { name: "Move task", exact: true }).click();
   const moved = page.getByText("Moved Browser test task to In Progress", { exact: true });
   await expect(moved).toBeVisible();
+  const column = name => page.locator("section[data-board-list]").filter({
+    has: page.getByRole("button", { name: "Edit list " + name, exact: true }),
+  });
+  const card = page.locator("article[data-task-id]").filter({ hasText: "Browser test task" });
+  await expect(card).toHaveAttribute("draggable", "true");
+  const board = column("In Progress").locator("..");
+  await board.evaluate(el => { el.dataset.stable = "yes"; });
+  const reads = [];
+  const recordRead = request => {
+    if (request.method() === "GET" && request.url().includes("/tasks/")) reads.push(request.url());
+  };
+  page.on("request", recordRead);
+  await card.dragTo(column("Planning"));
+  await expect(column("Planning").locator("article[data-task-id]")).toContainText("Browser test task");
+  await expect(card).toHaveAttribute("draggable", "true");
+  await expect(board).toHaveAttribute("data-stable", "yes");
+  expect(reads.length).toBe(2);
+  expect(reads.every(url => new URL(url).searchParams.has("board_list"))).toBe(true);
+  page.off("request", recordRead);
+  await card.dragTo(column("In Progress"));
+  await expect(column("In Progress").locator("article[data-task-id]")).toContainText("Browser test task");
+  await expect(card).toHaveAttribute("draggable", "true");
   await expect(moved).toHaveCount(0, { timeout: 7000 });
+  await addList.click();
+  await listDialog.getByRole("radio", { name: "Days of the week" }).check();
+  await listDialog.getByRole("button", { name: "Create 7 lists" }).click();
+  await expect(order).toHaveText([
+    "To Do", "In Progress", "Planning", "In Review", "Done",
+    "Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday",
+  ]);
   const timeline = /\/calendar\/timeline\/\?/;
   await page.route(timeline, (route) => route.abort());
   await page.getByRole("navigation", { name: "Project navigation" })
     .getByRole("link", { name: "Calendar" }).click();
   const calendar = page.getByRole("region", { name: "Calendar", exact: true });
+  await expect(calendar.getByTitle("UTC").locator("time")).toHaveText(/^\d{2}:\d{2}$/);
   const agenda = calendar.getByRole("region", { name: "Day agenda" });
   await expect(calendar.getByRole("alert")).toBeVisible();
   await page.unroute(timeline);
@@ -198,6 +357,28 @@ test("sign in, create workspace, project and task, then discuss the task", async
   await expect(agenda.getByRole("link", { name: "Browser test task" })).toBeVisible();
 
   await page.setViewportSize({ width: 1440, height: 900 });
+  const projectTabs = page.getByRole("navigation", { name: "Project navigation" });
+  const tabs = await projectTabs.getByRole("link").allTextContents();
+  expect(tabs.slice(tabs.indexOf("Chat"), tabs.indexOf("Chat") + 3)).toEqual(["Chat", "Gantt", "Reports"]);
+  await projectTabs.getByRole("link", { name: "Gantt" }).click();
+  await expect(page.getByRole("heading", { name: "Gantt chart" })).toBeVisible();
+  const chart = page.getByRole("region", { name: "Gantt chart" }).filter({ has: page.locator("time") });
+  await expect(chart.getByRole("link", { name: /Browser test task.*Start date.*Due date/ })).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(() => chart.locator('time[aria-current="date"]').evaluate(day => {
+    const center = day.getBoundingClientRect();
+    return document.elementFromPoint(center.x + center.width / 2, center.y + center.height / 2)?.closest("time") === day;
+  })).toBe(true);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.getByRole("button", { name: "Week", exact: true }).click();
+  await expect(chart.locator("time")).toHaveCount(7);
+  await expect(page.getByRole("button", { name: /Unscheduled/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "Next period" }).click();
+  await expect(page.getByText("No tasks in this period")).toBeVisible();
+  await page.getByRole("button", { name: "Today" }).click();
+  await chart.getByRole("link", { name: /Browser test task.*Start date.*Due date/ }).click();
+  await expect(drawer.getByRole("heading", { name: "Details" })).toBeVisible();
+  await drawer.getByRole("button", { name: "Back to tasks" }).click();
   const historyEndpoint = /\/reports\/history\/\?/;
   await page.route(historyEndpoint, (route) => route.abort());
   await page.getByRole("navigation", { name: "Project navigation" })
@@ -235,6 +416,11 @@ test("sign in, create workspace, project and task, then discuss the task", async
   await page.goto(projectReport.replace(/reports$/, "chat"));
   const chat = page.getByRole("region", { name: "Project chat", exact: true });
   await expect(chat.getByRole("heading", { name: "Start the conversation" })).toBeVisible();
+  await chat.getByRole("textbox", { name: "Write a message" }).fill("Browser chat message");
+  await chat.getByRole("button", { name: "Add emoji" }).click();
+  await page.getByRole("dialog", { name: "Add emoji" }).getByRole("button", { name: "🎉" }).click();
+  await emoji.getByRole("button", { name: "Close" }).click();
+  await expect(chat.getByRole("textbox", { name: "Write a message" })).toHaveValue("Browser chat message🎉");
   await chat.getByRole("textbox", { name: "Write a message" }).fill("Browser chat message");
   await chat.getByRole("button", { name: "Send message", exact: true }).click();
   const message = chat.getByRole("article").filter({ has: page.getByText("Browser chat message", { exact: true }) });

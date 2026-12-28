@@ -4,7 +4,7 @@ from rest_framework import serializers
 from drf_spectacular.utils import extend_schema_field
 
 from projects.models import ProjectMembership
-from tasks.models import BoardList, Task
+from tasks.models import BoardList, ChecklistItem, Task
 
 
 User = get_user_model()
@@ -43,7 +43,7 @@ class ProjectAssigneeField(serializers.PrimaryKeyRelatedField):
 class BoardListSerializer(serializers.ModelSerializer):
     class Meta:
         model = BoardList
-        fields = ("id", "name", "status", "position", "is_default")
+        fields = ("id", "name", "position", "is_default")
         read_only_fields = fields
 
 
@@ -52,7 +52,21 @@ class BoardListRenameSerializer(serializers.Serializer):
 
 
 class BoardListCreateSerializer(BoardListRenameSerializer):
-    status = serializers.ChoiceField(choices=Task.Status.choices, required=False)
+    def validate(self, attrs):
+        if "status" in self.initial_data:
+            raise serializers.ValidationError({"status": "Lists have no status."})
+        return attrs
+
+
+class BoardListBatchSerializer(serializers.Serializer):
+    names = serializers.ListField(
+        child=serializers.CharField(max_length=100), min_length=2, max_length=7,
+    )
+
+    def validate_names(self, names):
+        if len({name.casefold() for name in names}) != len(names):
+            raise serializers.ValidationError("List names must be distinct within the group.")
+        return names
 
 
 class BoardListMoveSerializer(serializers.Serializer):
@@ -61,7 +75,13 @@ class BoardListMoveSerializer(serializers.Serializer):
     )
 
 
-class TaskSerializer(serializers.ModelSerializer):
+class ChecklistItemSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ChecklistItem
+        fields = ("id", "title", "completed")
+
+
+class TaskCardSerializer(serializers.ModelSerializer):
     comment_count = serializers.SerializerMethodField()
 
     @extend_schema_field(serializers.IntegerField(min_value=0))
@@ -75,13 +95,27 @@ class TaskSerializer(serializers.ModelSerializer):
         read_only=True,
         allow_null=True,
     )
-    created_by_email = serializers.EmailField(
-        source="created_by.email",
+    assignee_avatar = serializers.ImageField(
+        source="assignee.profile.avatar",
         read_only=True,
         allow_null=True,
     )
-    assignee_avatar = serializers.ImageField(
-        source="assignee.profile.avatar",
+
+    class Meta:
+        model = Task
+        fields = (
+            "id", "board_list", "title", "priority", "status", "assignee", "assignee_email",
+            "assignee_avatar", "due_date", "position", "comment_count",
+        )
+        read_only_fields = fields
+
+
+class TaskSerializer(TaskCardSerializer):
+    collaborators = serializers.PrimaryKeyRelatedField(many=True, read_only=True)
+    followers = serializers.PrimaryKeyRelatedField(many=True, read_only=True)
+    checklist = ChecklistItemSerializer(many=True, read_only=True)
+    created_by_email = serializers.EmailField(
+        source="created_by.email",
         read_only=True,
         allow_null=True,
     )
@@ -102,11 +136,15 @@ class TaskSerializer(serializers.ModelSerializer):
             "status",
             "priority",
             "assignee",
+            "collaborators",
+            "followers",
+            "checklist",
             "assignee_email",
             "assignee_avatar",
             "created_by",
             "created_by_email",
             "created_by_avatar",
+            "start_date",
             "due_date",
             "position",
             "comment_count",
@@ -118,6 +156,10 @@ class TaskSerializer(serializers.ModelSerializer):
 
 
 class TaskCreateSerializer(serializers.Serializer):
+    checklist = serializers.ListField(
+        child=serializers.CharField(max_length=200), required=False, max_length=100,
+    )
+    collaborators = serializers.ListField(child=ProjectAssigneeField(), required=False, max_length=50)
     board_list = serializers.UUIDField(required=False)
 
     title = serializers.CharField(
@@ -149,6 +191,7 @@ class TaskCreateSerializer(serializers.Serializer):
         allow_null=False,
     )
 
+    start_date = serializers.DateField(required=False, allow_null=True)
     due_date = serializers.DateField(
         required=False,
         allow_null=True,
@@ -156,6 +199,7 @@ class TaskCreateSerializer(serializers.Serializer):
 
 
 class TaskUpdateSerializer(serializers.Serializer):
+    collaborators = serializers.ListField(child=ProjectAssigneeField(), required=False, max_length=50)
     board_list = serializers.UUIDField(required=False)
 
     title = serializers.CharField(
@@ -187,6 +231,7 @@ class TaskUpdateSerializer(serializers.Serializer):
         allow_null=False,
     )
 
+    start_date = serializers.DateField(required=False, allow_null=True)
     due_date = serializers.DateField(
         required=False,
         allow_null=True,
@@ -202,12 +247,7 @@ class TaskUpdateSerializer(serializers.Serializer):
 
 
 class TaskMoveSerializer(serializers.Serializer):
-    board_list = serializers.UUIDField(required=False)
-    status = serializers.ChoiceField(
-        choices=Task.Status.choices,
-        required=False,
-    )
-
+    board_list = serializers.UUIDField()
     position = serializers.IntegerField(
         min_value=0,
         required=False,
@@ -225,8 +265,8 @@ class TaskMoveSerializer(serializers.Serializer):
     )
 
     def validate(self, attrs):
-        if "status" not in attrs and "board_list" not in attrs:
-            raise serializers.ValidationError({"status": "Provide a destination list or status."})
+        if "status" in self.initial_data:
+            raise serializers.ValidationError({"status": "Update completion separately."})
         if sum(key in attrs for key in ("position", "before_task", "placement")) != 1:
             raise serializers.ValidationError(
                 "Provide exactly one of position, before_task, or placement."

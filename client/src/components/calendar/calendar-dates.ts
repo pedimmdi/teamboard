@@ -1,5 +1,12 @@
 import type { CalendarTimelineItem } from "@/lib/api";
-import { iranDayBoundary } from "@/lib/iran-time";
+import { iranCivilDay, iranDayBoundary } from "@/lib/iran-time";
+
+export function today(iranTime: boolean) {
+  const day = new Date();
+  if (iranTime) return iranCivilDay(day);
+  day.setUTCHours(0, 0, 0, 0);
+  return day;
+}
 
 export function shiftDay(day: Date, amount: number) {
   const result = new Date(day);
@@ -8,7 +15,7 @@ export function shiftDay(day: Date, amount: number) {
 }
 
 type Calendar = "gregory" | "persian";
-const persianDay = new Intl.DateTimeFormat("fa-IR-u-nu-latn", {
+const persianDay = new Intl.DateTimeFormat("fa-IR-u-ca-persian-nu-latn", {
   day: "numeric",
   timeZone: "UTC",
 });

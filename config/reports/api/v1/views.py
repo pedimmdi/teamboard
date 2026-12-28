@@ -7,6 +7,7 @@ from projects.access import (
 )
 from workspaces.access import get_membership_or_404
 from reports.services import get_project_report, get_workspace_report
+from accounts.dates import account_day
 from .serializers import ProjectReportSerializer, WorkspaceReportSerializer
 
 
@@ -38,6 +39,7 @@ class ProjectReportView(generics.GenericAPIView):
 
         report = get_project_report(
             project=membership.project,
+            today=account_day(request.user),
         )
 
         serializer = self.get_serializer(report)

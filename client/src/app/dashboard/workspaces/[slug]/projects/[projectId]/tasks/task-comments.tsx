@@ -1,4 +1,5 @@
 import { useWorkspaceLocale } from "@/lib/workspace-locale";
+import { downloadFile } from "@/lib/download-file";
 import Image from "next/image";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import Avatar from "@/components/ui/Avatar";
@@ -193,12 +194,7 @@ export default function TaskComments({
     setDownloadError("");
     try {
       const file = await downloadCommentAttachment(...scope, comment.id);
-      const url = URL.createObjectURL(file);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = comment.attachment.filename;
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      downloadFile(file, comment.attachment.filename);
     } catch (error) {
       setDownloadError(errorMessage(error));
     }
@@ -383,7 +379,7 @@ export default function TaskComments({
             aria-label={ui("Write a comment")}
             placeholder={ui("Write a comment…")}
             aria-invalid={draftLength > commentLimit}
-            rows={2}
+            rows={4}
             value={draft}
             disabled={pending === "post"}
             onValueChange={(body) => { setDraft(body); setPostError(""); }}

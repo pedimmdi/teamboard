@@ -48,6 +48,40 @@ test("public website is accessible, searchable and supports safe articles and co
  const sitemap=await request.get("/sitemap.xml");expect(sitemap.ok()).toBe(true);expect(await sitemap.text()).toContain("/blog/website-0");
 });
 
+test("public routes avoid anonymous refresh and expose localized metadata and icons", async ({ page, request }) => {
+  test.setTimeout(90000);
+  const refreshes = [];
+  page.on("request", req => {
+    if (req.url().includes("/accounts/refresh/")) refreshes.push(req.url());
+  });
+  const icons = await request.get("/favicon.ico");
+  expect(icons.ok()).toBe(true);
+  expect((await icons.body()).readUInt16LE(4)).toBeGreaterThan(2);
+  const images = new Set();
+  for (const prefix of ["", "/fa"]) {
+    for (const path of ["", "/about", "/blog", "/mcp", "/contact", "/support", "/terms", "/privacy"]) {
+      const expected = prefix + path || "/";
+      await page.goto(expected + "?utm_source=preview");
+      await expect(page.locator("h1")).toHaveCount(1);
+      expect(new URL(await page.locator("link[rel=canonical]").getAttribute("href")).pathname).toBe(expected);
+      expect(await page.locator("meta[name=description]").getAttribute("content")).toBeTruthy();
+      await expect(page.locator("link[hreflang]")).toHaveCount(3);
+      const image = new URL(await page.locator('meta[property="og:image"]').getAttribute("content"));
+      expect(image.pathname).toContain(prefix ? "/fa-" : "/en-");
+      images.add(image.pathname);
+      expect((await request.get(image.pathname)).ok()).toBe(true);
+      await expect(page.locator("link[rel=icon]").first()).toHaveAttribute("href", /favicon\.ico/);
+    }
+  }
+  expect(images.size).toBe(16);
+  expect(refreshes).toEqual([]);
+  const options = { headers: {Cookie:"teamboard-locale=fa"}, maxRedirects:0 };
+  const homepage = await request.get("/?utm_source=a", options);
+  expect(homepage.status()).toBe(200);
+  expect(await homepage.text()).toMatch(/<html[^>]+lang="en"/);
+  expect((await request.get("/blog",options)).status()).toBe(200);
+  expect((await request.get("/",{...options,headers:{...options.headers,"User-Agent":"Googlebot"}})).status()).toBe(200);
+});
 test("public translations have independent SEO and readable desktop and mobile layouts", async ({ page, request }) => {
   test.setTimeout(120_000);
   const landing = await request.get("/fa");

@@ -3,7 +3,7 @@
 import DesignIcon from "@/components/ui/DesignIcon";
 import { useWorkspaceLocale } from "@/lib/workspace-locale";
 import { useEffect, useRef, useState } from "react";
-import type { Task } from "@/lib/api";
+import type { TaskCard } from "@/lib/api";
 import styles from "./tasks.module.css";
 
 export default function TaskActions({
@@ -14,7 +14,7 @@ export default function TaskActions({
   onMove,
   onDelete,
 }: {
-  task: Task;
+  task: TaskCard;
   canDelete: boolean;
   disabled: boolean;
   onOpen: () => void;

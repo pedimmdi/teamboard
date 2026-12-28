@@ -17,6 +17,7 @@ export type Post = {
   seo_title?: string;
   seo_description?: string;
   has_persian_translation: boolean;
+  author_name?: string;
 };
 
 export function websitePath(path: string, locale: WebsiteLocale) {
@@ -63,10 +64,11 @@ export function articleMetadata(item: Post, locale: WebsiteLocale) {
   return {
     ...metadata,
     description,
-    robots: contentLocale === locale ? undefined : { index: false, follow: true },
+    robots: contentLocale === locale ? metadata.robots : { index: false, follow: true },
     openGraph: {
       ...metadata.openGraph,
       type: "article" as const,
+      authors: [item.author_name || "TeamBoard"],
       publishedTime: item.published_at,
       modifiedTime: item.updated_at,
       ...(image && { images: [image] }),
@@ -83,17 +85,19 @@ export function publicMetadata(
   hasAlternate = true,
 ): Metadata {
   const canonical = websitePath(path, locale);
-  const image = { url: "/opengraph-image", width: 1200, height: 630, alt: "TeamBoard" };
+  const page = path.split(/[/?]/)[1] || "home";
+  const image = { url: `/brand/${locale}-${page}.png`, width: 1200, height: 630, alt: title };
   return {
     title: { absolute: /TeamBoard|تیم بورد/.test(title) ? title : `${title} | ${locale === "fa" ? "تیم بورد" : "TeamBoard"}` },
     description,
+    robots: { index: true, follow: true },
     alternates: { canonical, languages: hasAlternate ? languageUrls(path) : undefined },
     openGraph: {
       title,
       description,
       url: canonical,
       type: "website",
-      siteName: "TeamBoard",
+      siteName: locale === "fa" ? "تیم بورد" : "TeamBoard",
       locale: locale === "fa" ? "fa_IR" : "en_US",
       alternateLocale: hasAlternate ? [locale === "fa" ? "en_US" : "fa_IR"] : undefined,
       images: [image],

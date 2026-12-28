@@ -60,7 +60,7 @@ The 12-endpoint run while other local tests were active recorded two project-ran
 
 ## Dashboard and Tasks render profile
 
-The browser fixture seeds 240 assigned tasks across four statuses. The production React profiling build records render durations for the dashboard shell and its active page. The workflow opens the dashboard, navigates to the task board, opens a dialog and uses the keyboard to close it.
+The browser fixture seeds 240 assigned tasks across two completion states. The production React profiling build records render durations for the dashboard shell and its active page. The workflow opens the dashboard, navigates to the task board, opens a dialog and uses the keyboard to close it.
 
 | Test viewport and appearance | Dashboard commits / p95 | Projects and Tasks interaction commits / p95 |
 | --- | ---: | ---: |

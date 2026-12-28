@@ -33,8 +33,10 @@ function ProfileForm({
   const { locale, t } = useLocale();
   const [firstName, setFirstName] = useState(user.first_name);
   const [lastName, setLastName] = useState(user.last_name);
-  const [calendar, setCalendar] = useState<CalendarSystem>(user.calendar_system ?? "gregory");
-  const [timeZone, setTimeZone] = useState<AccountTimeZone>(user.time_zone ?? "UTC");
+  const [calendarDraft, setCalendar] = useState<CalendarSystem | null>(null);
+  const [timeZoneDraft, setTimeZone] = useState<AccountTimeZone | null>(null);
+  const calendar = calendarDraft ?? user.calendar_system ?? "gregory";
+  const timeZone = timeZoneDraft ?? user.time_zone ?? "UTC";
   const calendarChanged = calendar !== (user.calendar_system ?? "gregory");
   const timeZoneChanged = timeZone !== (user.time_zone ?? "UTC");
   const [avatar, setAvatar] = useState<File | null | undefined>();
@@ -62,8 +64,8 @@ function ProfileForm({
   const handleCancel = () => {
     setFirstName(user.first_name);
     setLastName(user.last_name);
-    setCalendar(user.calendar_system ?? "gregory");
-    setTimeZone(user.time_zone ?? "UTC");
+    setCalendar(null);
+    setTimeZone(null);
     setAvatar(undefined);
     setPreview(null);
     if (fileInput.current) fileInput.current.value = "";
@@ -99,6 +101,8 @@ function ProfileForm({
       });
 
       updateUser(updatedUser);
+      setCalendar(null);
+      setTimeZone(null);
 
       setFirstName(updatedUser.first_name);
       setLastName(updatedUser.last_name);
@@ -268,7 +272,7 @@ function ProfileForm({
             <label htmlFor="profile-time-zone">{t("Time zone", "منطقهٔ زمانی")}</label>
             <select id="profile-time-zone" value={timeZone} disabled={isSaving} onChange={(event) => setTimeZone(event.target.value as AccountTimeZone)}>
               <option value="UTC">UTC</option>
-              <option value="Asia/Tehran">{t("Iran time (Asia/Tehran)", "وقت ایران (Asia/Tehran)")}</option>
+              <option value="Asia/Tehran">{t("Iran", "ایران")}</option>
             </select>
           </div>
         </div>

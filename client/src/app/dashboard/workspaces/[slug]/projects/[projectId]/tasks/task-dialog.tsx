@@ -11,6 +11,7 @@ export default function TaskDialog({
   onClose,
   busy = false,
   drawer = false,
+  headerAction,
 }: {
   title: string;
   description?: string;
@@ -18,6 +19,7 @@ export default function TaskDialog({
   onClose: () => void;
   busy?: boolean;
   drawer?: boolean;
+  headerAction?: ReactNode;
 }) {
   const { ui } = useWorkspaceLocale();
   const id = useId();
@@ -100,6 +102,7 @@ export default function TaskDialog({
         <header className={styles.dialogHeader}>
           <h2 id={`${id}-title`}>{title}</h2>
           <div className={styles.headerActions}>
+            {headerAction}
             <button
               type="button"
               className={styles.iconButton}

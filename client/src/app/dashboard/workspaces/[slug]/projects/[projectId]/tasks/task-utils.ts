@@ -12,18 +12,8 @@ export const taskStatuses: {
   label: string;
   description: string;
 }[] = [
-  { value: "todo", label: "To Do", description: "Not started yet." },
-  {
-    value: "in_progress",
-    label: "In Progress",
-    description: "Someone is working on it.",
-  },
-  {
-    value: "in_review",
-    label: "In Review",
-    description: "Waiting for review.",
-  },
-  { value: "done", label: "Done", description: "Finished." },
+  { value: "todo", label: "Open", description: "Open" },
+  { value: "done", label: "Completed", description: "Completed" },
 ];
 export const taskPriorities: TaskPriority[] = [
   "low",
@@ -33,7 +23,7 @@ export const taskPriorities: TaskPriority[] = [
 ];
 export function boardListName(list: BoardList, ui: (key: string) => string) {
   if (!list.is_default) return list.name;
-  return ui(taskStatuses.find((status) => status.value === list.status)?.label ?? list.name);
+  return ui(list.name);
 }
 // The API inserts before a stable ID, even when other columns are filtered out.
 export function listMoveTarget(lists: BoardList[], sourceId: string, targetId: string) {
@@ -187,6 +177,8 @@ export function taskInput(task?: Task, status: TaskStatus = "todo", boardList = 
         board_list: task.board_list,
         priority: task.priority,
         assignee: task.assignee,
+        collaborators: task.collaborators ?? [],
+        start_date: task.start_date ?? null,
         due_date: task.due_date,
       }
     : {
@@ -196,6 +188,8 @@ export function taskInput(task?: Task, status: TaskStatus = "todo", boardList = 
         board_list: boardList,
         priority: "medium",
         assignee: null,
+        collaborators: [],
+        start_date: null,
         due_date: null,
       };
 }

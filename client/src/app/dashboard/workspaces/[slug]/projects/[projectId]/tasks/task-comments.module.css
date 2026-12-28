@@ -6,7 +6,7 @@
   min-height: 72px;
   border-bottom: 1px solid var(--border);
   padding-block-end: 14px;
-  padding-inline-end: 42px;
+  padding-inline-end: 90px;
 }
 .taskHeading h3 {
   font-size: 28px;
@@ -39,7 +39,7 @@
     flex-shrink: 0;
     gap: 8px;
   }
-  .taskHeading h3 { font-size: 23px; padding-inline-end: 34px; }
+  .taskHeading h3 { font-size: 23px; padding-inline-end: 78px; }
   .taskLabels > span { padding-inline: 8px; font-size: 11px; }
   .tabs {
     display: flex;
@@ -51,7 +51,9 @@
   }
   .tabs button {
     flex: 1;
-    font-size: 13px;
+    min-width: 0;
+    padding-inline: 2px;
+    font-size: clamp(11px, 3.2vw, 13px);
     font-weight: 600;
     min-height: 36px;
     border-radius: 8px;
@@ -65,16 +67,12 @@
 .thread:not([hidden]) {
   display: flex;
   flex-direction: column;
-  flex: 1;
-  min-height: 0;
+  flex: 1 0 auto;
 }
 
 .entries {
-  flex: 1;
+  flex: 1 0 auto;
   min-width: 0;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
 }
 
 .comment {
@@ -263,13 +261,12 @@
   line-height: 1.35;
   border: 1px solid var(--border);
   border-radius: 10px;
-  min-height: 52px;
-  max-height: 120px;
+  min-height: 90px;
+  max-height: 180px;
 }
 .composer textarea:focus { border-color: var(--primary); }
 .composer textarea::placeholder { color: var(--muted); }
 .composer textarea[aria-invalid="true"] { border-color: var(--danger); }
-.editor textarea { min-height: 68px; }
 .composerHint { grid-area: 2 / 2; font-size: 11px; color: var(--muted); }
 .composer .send { grid-area: 2 / 3; min-height: 40px; font-size: 13px; }
 .editorFooter,

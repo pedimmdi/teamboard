@@ -15,7 +15,7 @@ import { reportDateRange, validateReportDates } from "./report-utils";
 import styles from "./reports.module.css";
 
 type ReportData = { overview: ReportOverview; history: ReportHistory; workload: ReportWorkload[]; ranking?: ReportRanking };
-const labels: Record<string, string> = { todo: "To do", in_progress: "In progress", in_review: "In review", done: "Done", low: "Low", medium: "Medium", high: "High", urgent: "Urgent" };
+const labels: Record<string, string> = { todo: "Open", done: "Completed", low: "Low", medium: "Medium", high: "High", urgent: "Urgent" };
 function errorMessage(error: unknown) {
   return (error instanceof ApiError && error.errors ? Object.values(error.errors).flat().join(" ") : "")
     || (error instanceof Error ? error.message : "Unable to load reports.");
@@ -142,7 +142,7 @@ export default function ReportsView({ slug, projectId, workspaceRole }: { slug: 
             {memberOptions.map((member) => <option key={member.user_id} value={member.user_id}>{member.user_email}</option>)}
           </select></label>
           <label>{ui("Status")}<select name="status" defaultValue={filters.status ?? ""}><option value="">{ui("All statuses")}</option>
-            {["todo", "in_progress", "in_review", "done"].map((value) => <option key={value} value={value}>{ui(labels[value])}</option>)}
+            {["todo", "done"].map((value) => <option key={value} value={value}>{ui(labels[value])}</option>)}
           </select></label>
           <label>{ui("Priority")}<select name="priority" defaultValue={filters.priority ?? ""}><option value="">{ui("All priorities")}</option>
             {["low", "medium", "high", "urgent"].map((value) => <option key={value} value={value}>{ui(labels[value])}</option>)}
@@ -173,9 +173,9 @@ export default function ReportsView({ slug, projectId, workspaceRole }: { slug: 
           </div>
         </section>
         <div className={styles.columns}>
-          {(["status_distribution", "priority_distribution"] as const).map((distribution) => (
+          {(["priority_distribution"] as const).map((distribution) => (
             <section className={styles.panel} key={distribution}>
-              <h3>{distribution === "status_distribution" ? ui("Current status") : ui("Current priority")}</h3>
+              <h3>{ui("Current priority")}</h3>
               {Object.entries(data.overview[distribution]).map(([value, count]) => (
                 <div key={value} className={styles.distribution} data-category={value}>
                   <span>{ui(labels[value])}</span>
@@ -219,6 +219,14 @@ export default function ReportsView({ slug, projectId, workspaceRole }: { slug: 
           </tbody></table></div></details>
         </section>
         <section className={styles.panel} aria-label={ui("Member workload")}>
+          <h3>{ui("Board lists")}</h3>
+          {data.overview.lists?.map(list => (
+            <div key={list.id}>
+              <bdi>{projectId ? list.name : list.project_name + " · " + list.name}</bdi>
+              {" · "}{formatNumber(list.completed_tasks)} / {formatNumber(list.total_tasks)}
+              <progress aria-label={list.name} value={list.completed_tasks} max={list.total_tasks || 1} />
+            </div>
+          ))}
           <h3>{ui("Member workload")}</h3><p className={styles.hint}>{ui("Current assignments for tasks matching the applied filters. Due soon includes today through seven days ahead.")}</p>
           {data.workload.length ? <div className={styles.cards}><table><thead><tr>
             <th>{ui("Assignee")}</th><th>{ui("Active")}</th><th>{ui("Completed")}</th><th>{ui("Overdue")}</th><th>{ui("Due soon")}</th><th>{ui("Completion")}</th>

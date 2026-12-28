@@ -42,6 +42,9 @@ TASK_CHANGED_FIELDS = frozenset({
     "status",
     "priority",
     "due_date",
+    "start_date",
+    "checklist",
+    "board_list",
 })
 
 PROJECT_ROLES = frozenset({

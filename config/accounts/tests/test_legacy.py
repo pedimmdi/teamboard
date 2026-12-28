@@ -250,6 +250,10 @@ class JWTAuthenticationTests(APITestCase):
         self.assertTrue(cookie.value)
         self.assertTrue(cookie["httponly"])
         self.assertEqual(cookie["path"], "/api/v1/accounts/")
+        marker = response.cookies["teamboard-session"]
+        self.assertEqual(marker.value, "1")
+        self.assertEqual(marker["path"], "/")
+        self.assertEqual(marker["max-age"], cookie["max-age"])
 
     def test_login_rejects_invalid_password(self):
         response = self.client.post(
@@ -477,6 +481,7 @@ class AccountEndpointTests(APITestCase):
         self.client.cookies[REFRESH_COOKIE_NAME] = refresh_token
 
         logout_response = self.client.post(self.logout_url)
+        self.assertEqual(logout_response.cookies["teamboard-session"]["max-age"], 0)
 
         self.assertEqual(
             logout_response.status_code,

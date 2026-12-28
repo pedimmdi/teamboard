@@ -297,7 +297,7 @@ class TaskServiceTests(TestCase):
             task=task,
             actor=self.owner,
             title="Changed without reassignment",
-            status=Task.Status.IN_PROGRESS,
+            status=Task.Status.DONE,
         )
 
         task.refresh_from_db()
@@ -393,7 +393,7 @@ class TaskServiceTests(TestCase):
             actor=self.owner,
             title="Updated title",
             priority=Task.Priority.HIGH,
-            status=Task.Status.IN_PROGRESS,
+            status=Task.Status.DONE,
         )
 
         notifications = Notification.objects.filter(
@@ -591,7 +591,7 @@ class TaskServiceTests(TestCase):
             task=task,
             actor=self.owner,
             title="Updated Task",
-            status=Task.Status.IN_PROGRESS,
+            status=Task.Status.DONE,
         )
 
         updated.refresh_from_db()
@@ -599,7 +599,7 @@ class TaskServiceTests(TestCase):
         self.assertEqual(updated.title, "Updated Task")
         self.assertEqual(
             updated.status,
-            Task.Status.IN_PROGRESS,
+            Task.Status.DONE,
         )
         self.assertEqual(
             updated.description,

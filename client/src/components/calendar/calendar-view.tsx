@@ -5,19 +5,12 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ApiError, getCalendarTimeline, type CalendarTimelineItem } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { adjacentMonth, dayOfMonth, itemsForDay, monthDays, monthStart, shiftDay, timelineBounds, weekStart } from "./calendar-dates";
-import { iranCivilDay, IRAN_TIME_ZONE } from "@/lib/iran-time";
+import { adjacentMonth, dayOfMonth, itemsForDay, monthDays, monthStart, shiftDay, timelineBounds, today, weekStart } from "./calendar-dates";
+import { IRAN_TIME_ZONE } from "@/lib/iran-time";
 import { useLocale } from "@/lib/preferences";
 import EventDialog from "./event-dialog";
-import IranClock from "./iran-clock";
+import AccountClock from "./account-clock";
 import styles from "./calendar.module.css";
-
-function today(iranTime: boolean) {
-  const today = new Date();
-  if (iranTime) return iranCivilDay(today);
-  today.setUTCHours(0, 0, 0, 0);
-  return today;
-}
 
 export default function CalendarView({ slug, projectId, canCreateEvent = false, canEditEvent = false, canDeleteEvent = false }: {
   slug: string;
@@ -98,7 +91,7 @@ export default function CalendarView({ slug, projectId, canCreateEvent = false, 
       <div className={styles.panel}>
         <div className={styles.toolbar}>
           <h3 aria-live="polite">{view === "day" ? dayLabel(selected) : monthLabel}</h3>
-          {iranTime ? <IranClock /> : <span className={styles.clock}>UTC</span>}
+          <AccountClock />
           <div className={styles.controls}>
             <button aria-label={ui("Previous {0}", ui(view))} onClick={() => changePeriod(-1)}><span aria-hidden="true">‹</span></button>
             <button onClick={() => setSelected(null)}>{ui("Today")}</button>

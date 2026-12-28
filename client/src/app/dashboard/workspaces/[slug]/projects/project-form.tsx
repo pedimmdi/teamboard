@@ -1,6 +1,7 @@
 "use client";
 
 import { useWorkspaceLocale } from "@/lib/workspace-locale";
+import EmojiField from "@/components/ui/EmojiField";
 import { useId, useState, type FormEvent } from "react";
 import { ApiError, type ProjectInput } from "@/lib/api";
 import styles from "./projects.module.css";
@@ -86,6 +87,7 @@ export default function ProjectForm({
         <label htmlFor={`${id}-description`}>
           {ui("Description")} {submitLabel === "Create project" && ui("(optional)")}
         </label>
+        <EmojiField onValueChange={setDescription}>
         <textarea
           id={`${id}-description`}
           value={description}
@@ -96,6 +98,7 @@ export default function ProjectForm({
           aria-invalid={Boolean(fields.description)}
           aria-describedby={`${id}-count`}
         />
+        </EmojiField>
         <span id={`${id}-count`} className={styles.counter}>
           {formatNumber(description.length)} / {formatNumber(5000)}
         </span>

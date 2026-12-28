@@ -15,8 +15,6 @@ class ProjectReportSummarySerializer(serializers.Serializer):
 
 class TaskStatusDistributionSerializer(serializers.Serializer):
     todo = serializers.IntegerField()
-    in_progress = serializers.IntegerField()
-    in_review = serializers.IntegerField()
     done = serializers.IntegerField()
 
 
@@ -38,11 +36,21 @@ class MemberWorkloadSerializer(serializers.Serializer):
     overdue_tasks = serializers.IntegerField()
 
 
+class ListProgressSerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+    project_id = serializers.UUIDField()
+    project_name = serializers.CharField(source="project__name")
+    name = serializers.CharField()
+    total_tasks = serializers.IntegerField()
+    completed_tasks = serializers.IntegerField()
+
+
 class ProjectReportSerializer(serializers.Serializer):
     project_id = serializers.UUIDField()
     project_name = serializers.CharField()
     as_of = serializers.DateField()
     summary = ProjectReportSummarySerializer()
+    lists = ListProgressSerializer(many=True)
     status_distribution = TaskStatusDistributionSerializer()
     priority_distribution = TaskPriorityDistributionSerializer()
     member_workload = MemberWorkloadSerializer(many=True)
@@ -63,6 +71,7 @@ class WorkspaceReportSerializer(serializers.Serializer):
     as_of = serializers.DateField()
     total_projects = serializers.IntegerField()
     summary = ProjectReportSummarySerializer()
+    lists = ListProgressSerializer(many=True)
     status_distribution = TaskStatusDistributionSerializer()
     priority_distribution = TaskPriorityDistributionSerializer()
     projects = WorkspaceProjectSummarySerializer(many=True)

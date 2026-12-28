@@ -89,7 +89,7 @@ class ProjectReportServiceTests(TestCase):
         Task.objects.create(
             project=self.project,
             title="Overdue task",
-            status=Task.Status.IN_PROGRESS,
+            status=Task.Status.TODO,
             assignee=self.member,
             due_date=today - timedelta(days=1),
         )

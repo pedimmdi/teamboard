@@ -19,7 +19,7 @@ MCP_SCOPES = {
     SENSITIVE_SCOPE: "Request sensitive actions for manual approval in TeamBoard",
     OFFLINE_SCOPE: "Keep the connection active between conversations",
 }
-REFRESH_IDLE_SECONDS = 8 * 60 * 60
+REFRESH_IDLE_SECONDS = 30 * 24 * 60 * 60
 LOOPBACK_HOSTS = {"localhost", "127.0.0.1", "::1"}
 GEMINI_CALLBACK_HOSTS = {
     "oauth-redirect.googleusercontent.com": "production",

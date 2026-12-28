@@ -5,7 +5,7 @@ from uuid import UUID
 from channels.db import database_sync_to_async
 from django.contrib.auth import get_user_model
 from django.http import Http404
-from django.utils import timezone
+from accounts.dates import account_day
 from mcp.server.auth.middleware.auth_context import get_access_token
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
@@ -84,6 +84,7 @@ class ProjectPage(BaseModel):
 
 
 class TaskResult(BaseModel):
+    board_list: UUID
     task_id: UUID
     project_id: UUID
     title: str
@@ -237,11 +238,11 @@ def _tasks(user_id, workspace_slug, project_id, page, page_size, *, overdue=Fals
     if filters.get("assignee_id") == "me":
         filters["assignee_id"] = user.pk
     if overdue:
-        filters["overdue_before"] = timezone.localdate()
+        filters["overdue_before"] = account_day(user)
     queryset = filter_tasks(queryset, **filters)
     rows, next_page = bounded_page(
         queryset.order_by("-created_at", "-pk").values(
-            "pk", "project_id", "title", "status", "priority", "assignee_id",
+            "pk", "project_id", "board_list", "title", "status", "priority", "assignee_id",
             "due_date", "position", "comment_count",
         ),
         page,
@@ -266,6 +267,7 @@ def _task(user_id, workspace_slug, project_id, task_id):
         task_id=result.pk,
         project_id=result.project_id,
         title=result.title,
+        board_list=result.board_list_id,
         status=result.status,
         priority=result.priority,
         assignee_id=result.assignee_id,

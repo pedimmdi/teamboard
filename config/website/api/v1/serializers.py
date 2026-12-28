@@ -120,6 +120,7 @@ class PublicBlogPostDetailSerializer(PublicBlogPostSerializer):
     Public article details, including Markdown content.
     """
 
+    author_name = serializers.CharField(source="public_author_name", read_only=True)
     content = serializers.CharField(source="public_content", read_only=True)
     seo_title = serializers.CharField(source="public_seo_title", read_only=True)
     seo_description = serializers.CharField(source="public_seo_description", read_only=True)
@@ -133,6 +134,7 @@ class PublicBlogPostDetailSerializer(PublicBlogPostSerializer):
             "slug",
             "excerpt",
             "content",
+            "author_name",
             "cover_image",
             "cover_alt",
             "cover_width",

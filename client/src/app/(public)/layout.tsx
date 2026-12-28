@@ -42,7 +42,7 @@ export default async function PublicLayout({ children }: { children: React.React
           </div>
         </div>
       </header>
-      <main id="public-content">{children}</main>
+      <main tabIndex={-1} id="public-content">{children}</main>
       <footer className={styles.footer}>
         <div className={styles.footerInner}>
           <div>

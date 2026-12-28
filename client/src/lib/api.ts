@@ -980,16 +980,19 @@ export function removeProjectMember(
   );
 }
 
-export type TaskStatus = "todo" | "in_progress" | "in_review" | "done";
+export type TaskStatus = "todo" | "done";
 export type BoardList = {
   id: string;
   name: string;
-  status: TaskStatus;
   position: number;
   is_default: boolean;
 };
 export type TaskPriority = "low" | "medium" | "high" | "urgent";
+export type ChecklistItem = { id: string; title: string; completed: boolean };
 export type Task = {
+  checklist: ChecklistItem[];
+  collaborators: number[];
+  followers: number[];
   board_list: string;
   comment_count: number;
   id: string;
@@ -1004,16 +1007,21 @@ export type Task = {
   created_by: number | null;
   created_by_email: string | null;
   created_by_avatar: string | null;
+  start_date: string | null;
   due_date: string | null;
   position: number;
   completed_at?: string | null;
   created_at: string;
   updated_at: string;
 };
+export type TaskCard = Pick<Task,
+  "id" | "board_list" | "title" | "priority" | "status" | "assignee" | "assignee_email" |
+  "assignee_avatar" | "due_date" | "position" | "comment_count"
+>;
 export type TaskInput = Pick<
   Task,
-  "title" | "description" | "status" | "board_list" | "priority" | "assignee" | "due_date"
->;
+  "title" | "description" | "status" | "board_list" | "priority" | "assignee" | "start_date" | "due_date" | "collaborators"
+> & { checklist?: string[] };
 export type TaskOrdering =
   | "created_at"
   | "updated_at"
@@ -1058,10 +1066,16 @@ export function createBoardList(
   token: string,
   slug: string,
   projectId: string,
-  data: Pick<BoardList, "name" | "status">,
+  data: Pick<BoardList, "name">,
 ) {
   return apiFetch<BoardList>(listsPath(slug, projectId), {
     token, method: "POST", body: JSON.stringify(data),
+  });
+}
+
+export function createBoardLists(token: string, slug: string, projectId: string, names: string[]) {
+  return apiFetch<BoardList[]>(listsPath(slug, projectId) + "batch/", {
+    token, method: "POST", body: JSON.stringify({ names }),
   });
 }
 
@@ -1089,16 +1103,28 @@ export function renameBoardList(
   });
 }
 
+export function followTask(token: string, slug: string, project: string, task: string, following: boolean) {
+  return apiFetch<Task | null>(tasksPath(slug, project, task) + "follow/", {
+    token, method: following ? "PUT" : "DELETE",
+  });
+}
+
+export function changeChecklist(
+  token: string, slug: string, project: string, task: string,
+  itemId: string | null, changes: Partial<Pick<ChecklistItem, "title" | "completed">> | null,
+) {
+  const path = tasksPath(slug, project, task) + "checklist/" + (itemId ? encodeURIComponent(itemId) + "/" : "");
+  return apiFetch<Task>(path, {
+    token, method: !itemId ? "POST" : changes ? "PATCH" : "DELETE",
+    body: changes ? JSON.stringify(changes) : undefined,
+  });
+}
+
 export function deleteBoardList(token: string, slug: string, projectId: string, listId: string) {
   return apiFetch<null>(listsPath(slug, projectId, listId), { token, method: "DELETE" });
 }
 
-export function getTasks(
-  token: string,
-  slug: string,
-  projectId: string,
-  query: TaskQuery = {},
-) {
+function taskQueryString(query: TaskQuery) {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(query)) {
     if (
@@ -1109,9 +1135,57 @@ export function getTasks(
       params.set(key, Array.isArray(value) ? value.join(",") : String(value));
     }
   }
-  return apiFetch<PaginatedTasks>(`${tasksPath(slug, projectId)}?${params}`, {
-    token,
-  });
+  return params.toString();
+}
+
+export function getTasks(token: string, slug: string, projectId: string, query: TaskQuery = {}, signal?: AbortSignal) {
+  return apiFetch<PaginatedTasks>(`${tasksPath(slug, projectId)}?${taskQueryString(query)}`, { token, signal });
+}
+
+export function getBoardSnapshot(token: string, slug: string, projectId: string, query: TaskQuery, signal?: AbortSignal) {
+  return apiFetch<{ board_list: BoardList; count: number; results: TaskCard[] }[]>(
+    `${tasksPath(slug, projectId)}board/?${taskQueryString(query)}`, { token, signal, cache: "no-store" },
+  );
+}
+
+export type GanttTask = Pick<Task, "id" | "title" | "status" | "priority" | "start_date" | "due_date" | "assignee_email"> & {
+  list_name: string;
+  is_default: boolean;
+};
+export type GanttResult = {
+  total: number;
+  completed: number;
+  count: number;
+  results: GanttTask[];
+};
+
+export function getGantt(token: string, slug: string, projectId: string, params: URLSearchParams, signal?: AbortSignal) {
+  return apiFetch<GanttResult>(`${tasksPath(slug, projectId)}gantt/?${params}`, { token, signal, cache: "no-store" });
+}
+
+export type TaskAttachment = { id: string; filename: string; size: number; created_at: string; can_delete: boolean };
+
+function taskAttachmentsPath(slug: string, projectId: string, taskId: string, id?: string) {
+  const path = tasksPath(slug, projectId, taskId) + "attachments/";
+  return id ? path + encodeURIComponent(id) + "/" : path;
+}
+
+export function getTaskAttachments(token: string, slug: string, projectId: string, taskId: string, signal?: AbortSignal) {
+  return apiFetch<TaskAttachment[]>(taskAttachmentsPath(slug, projectId, taskId), { token, signal, cache: "no-store" });
+}
+
+export function uploadTaskAttachments(token: string, slug: string, projectId: string, taskId: string, files: File[]) {
+  const body = new FormData();
+  for (const file of files) body.append("files", file);
+  return apiFetch<TaskAttachment[]>(taskAttachmentsPath(slug, projectId, taskId), { token, method: "POST", body });
+}
+
+export function downloadTaskAttachment(token: string, slug: string, projectId: string, taskId: string, id: string) {
+  return apiFetch<Blob>(taskAttachmentsPath(slug, projectId, taskId, id), { token, responseType: "blob", cache: "no-store" });
+}
+
+export function deleteTaskAttachment(token: string, slug: string, projectId: string, taskId: string, id: string) {
+  return apiFetch<null>(taskAttachmentsPath(slug, projectId, taskId, id), { token, method: "DELETE" });
 }
 export function getTask(
   token: string,
@@ -1162,14 +1236,14 @@ export function moveTask(
   slug: string,
   projectId: string,
   taskId: string,
-  destination: TaskStatus | { board_list: string },
+  destination: { board_list: string },
   target: number | { before_task: string } | { placement: "first" | "last" },
 ) {
   return apiFetch<Task>(`${tasksPath(slug, projectId, taskId)}move/`, {
     token,
     method: "POST",
     body: JSON.stringify({
-      ...(typeof destination === "string" ? { status: destination } : destination),
+      ...destination,
       ...(typeof target === "number" ? { position: target } : target),
     }),
   });
@@ -1441,6 +1515,7 @@ export type ReportSummary = {
 };
 export type ReportOverview = {
   summary: ReportSummary;
+  lists: { id: string; name: string; project_name: string; total_tasks: number; completed_tasks: number }[];
   status_distribution: Record<TaskStatus, number>;
   priority_distribution: Record<TaskPriority, number>;
   as_of: string;

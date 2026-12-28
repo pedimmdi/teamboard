@@ -101,6 +101,9 @@ class BlogPost(models.Model):
         allow_unicode=True,
     )
 
+    author_name = models.CharField(max_length=100, blank=True)
+    author_name_fa = models.CharField(max_length=100, blank=True)
+
     excerpt = models.CharField(
         max_length=400,
         blank=True,

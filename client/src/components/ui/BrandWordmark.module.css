@@ -3,12 +3,18 @@
   align-items: center;
   gap: .07em;
   color: inherit;
+  font-size: 1.155em;
   font-weight: 900;
   line-height: 1.15;
   letter-spacing: -.05em;
   white-space: nowrap;
 }
-.wordmark:dir(rtl) { align-items: center; gap: .1em; letter-spacing: 0; }
+.wordmark:dir(rtl) {
+  font-size: 1.21em;
+  gap: .1em;
+  letter-spacing: 0;
+  font-family: var(--font-inter, "Inter"), "Vazirmatn", "Noto Sans Arabic", Tahoma, Arial, sans-serif;
+}
 .mark {
   display: inline-grid;
   place-items: center;

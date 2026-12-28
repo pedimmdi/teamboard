@@ -11,7 +11,6 @@ from django.core.management import call_command, CommandError
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
-from comments.models import CommentAttachment
 from comments.storage import attachment_storage
 
 
@@ -99,11 +98,11 @@ class AttachmentCleanupTests(TestCase):
         with patch(
             "comments.management.commands."
             "cleanup_orphan_attachments."
-            "CommentAttachment.objects.filter"
-        ) as mocked_filter:
-            mocked_filter.return_value.exists.return_value = True
-
+            "attachment_is_referenced"
+        ) as is_referenced:
+            is_referenced.return_value = True
             self.run_cleanup(execute=True)
+            is_referenced.assert_called_once_with(key)
 
         self.assertTrue(self.storage.exists(key))
 

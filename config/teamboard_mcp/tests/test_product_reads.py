@@ -289,21 +289,22 @@ class ProductReadTests(TransactionTestCase):
             project=self.joined,
             title="Login ورود",
             description=description,
-            status="in_review",
+            status="todo",
             priority="high",
             assignee=self.member,
             created_by=self.admin,
             due_date=yesterday,
         )
+        matching.refresh_from_db()
         Comment.objects.create(task=matching, author=self.admin, body="Fixture comment")
         for project in (self.joined, self.unjoined, self.private):
             ProjectMembership.objects.get_or_create(project=project, user=self.admin)
         for project, title, assignee, status, due_date in (
-            (self.joined, "Future login", self.member, "in_review", today),
+            (self.joined, "Future login", self.member, "done", today),
             (self.joined, "Completed login", self.member, "done", yesterday),
-            (self.joined, "Admin login", self.admin, "in_review", yesterday),
-            (self.unjoined, "Restricted login", self.admin, "in_review", yesterday),
-            (self.private, "External login", self.admin, "in_review", yesterday),
+            (self.joined, "Admin login", self.admin, "todo", yesterday),
+            (self.unjoined, "Restricted login", self.admin, "todo", yesterday),
+            (self.private, "External login", self.admin, "todo", yesterday),
         ):
             Task.objects.create(
                 project=project,
@@ -329,9 +330,10 @@ class ProductReadTests(TransactionTestCase):
                 task = {**project, "task_id": str(matching.pk)}
                 expected = {
                     "task_id": str(matching.pk),
+                    "board_list": str(matching.board_list_id),
                     "project_id": str(self.joined.pk),
                     "title": matching.title,
-                    "status": "in_review",
+                    "status": "todo",
                     "priority": "high",
                     "assignee_id": self.member.pk,
                     "due_date": yesterday.isoformat(),
@@ -349,7 +351,7 @@ class ProductReadTests(TransactionTestCase):
                                 member,
                                 "teamboard_list_tasks",
                                 **project,
-                                statuses=["in_review"],
+                                statuses=["todo"],
                                 priority="high",
                                 assignee_id="me",
                                 search=search,

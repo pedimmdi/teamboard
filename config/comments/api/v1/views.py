@@ -1,5 +1,4 @@
 
-from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404
 
 from rest_framework import generics, permissions, status
@@ -23,7 +22,7 @@ from comments.services import (
     delete_comment,
 )
 from comments.models import Comment, CommentAttachment
-from comments.storage import attachment_storage
+from comments.storage import download_attachment
 
 from .pagination import CommentPageNumberPagination
 from .serializers import (
@@ -211,14 +210,4 @@ class CommentAttachmentView(CommentDetailView):
     def get(self, request, *args, **kwargs):
         comment = self.get_comment()
         attachment = get_object_or_404(CommentAttachment, comment=comment)
-        try:
-            file = attachment_storage().open(attachment.storage_key, 'rb')
-        except FileNotFoundError as exc:
-            raise Http404 from exc
-        response = FileResponse(
-            file, as_attachment=True,
-            filename=attachment.filename, content_type="application/octet-stream",
-        )
-        response["Cache-Control"] = "private, no-store"
-        response["X-Content-Type-Options"] = "nosniff"
-        return response
+        return download_attachment(attachment)

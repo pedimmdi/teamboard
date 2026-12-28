@@ -154,11 +154,11 @@ def register_write_tools(server, annotations, actor):
     @server.tool(annotations=annotations)
     async def teamboard_move_task(
         workspace_slug: WorkspaceSlug, project_id: UUID, task_id: UUID, idempotency_key: UUID,
-        status: Task.Status, position: Position | None = None, before_task: UUID | None = None,
+        board_list: UUID, position: Position | None = None, before_task: UUID | None = None,
         placement: Literal["first", "last"] | None = None,
     ) -> TaskWritten:
         """Move a task on its board. Provide one of position, before_task, or placement."""
-        data = {key: value for key, value in dict(status=status, position=position, before_task=before_task, placement=placement).items() if value is not None}
+        data = {key: value for key, value in dict(board_list=board_list, position=position, before_task=before_task, placement=placement).items() if value is not None}
 
         def move(user, task):
             fields = _validated(TaskMoveSerializer, data)

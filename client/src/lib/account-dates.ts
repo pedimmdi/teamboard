@@ -13,7 +13,7 @@ export function formatAccountDate(value: string | number | Date, locale: Locale,
                                   timeZone: AccountTimeZone, options?: Intl.DateTimeFormatOptions) {
   const date = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(date.getTime())) return "—";
-  return new Intl.DateTimeFormat(regionalLocale(locale), {
+  return new Intl.DateTimeFormat(`${regionalLocale(locale)}-u-ca-${calendar}`, {
     ...options, calendar,
     timeZone: typeof value === "string" && civilDate.test(value) ? "UTC" : options?.timeZone ?? timeZone,
   }).format(date);

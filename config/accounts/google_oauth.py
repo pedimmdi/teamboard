@@ -115,8 +115,6 @@ def google_callback(request):
         return redirect_login("account")
     request.session.cycle_key()
     response = redirect_login("success")
-    response.set_cookie(settings.REFRESH_TOKEN_COOKIE_NAME, issue_session_tokens(user, request)["refresh"],
-        max_age=int(settings.SIMPLE_JWT["REFRESH_TOKEN_LIFETIME"].total_seconds()),
-        path=settings.REFRESH_TOKEN_COOKIE_PATH, secure=settings.REFRESH_TOKEN_COOKIE_SECURE,
-        httponly=True, samesite=settings.REFRESH_TOKEN_COOKIE_SAMESITE)
+    from accounts.session_cookies import set_session_cookie
+    set_session_cookie(response, issue_session_tokens(user, request)["refresh"])
     return response

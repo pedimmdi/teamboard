@@ -64,7 +64,16 @@ test("guests can read the discussion and return after sign-in to like, post and 
     const quote = reply.locator("blockquote");
     await expect(quote).toContainText(text);
     await expect(quote).toBeVisible();
-    const [parentBox, replyBox] = await Promise.all([comment.boundingBox(), reply.boundingBox()]);
+    await page.evaluate(() => document.fonts.ready);
+    const replyElement = await reply.elementHandle();
+    const positions = () => comment.evaluate((parent, child) => [
+      parent.getBoundingClientRect().toJSON(), child.getBoundingClientRect().toJSON(),
+    ], replyElement);
+    await expect.poll(async () => {
+      const [parentBox, replyBox] = await positions();
+      return replyBox.y - parentBox.bottom;
+    }).toBeGreaterThanOrEqual(0);
+    const [parentBox, replyBox] = await positions();
     expect(replyBox.y).toBeGreaterThanOrEqual(parentBox.y + parentBox.height);
     if (direction === "rtl") {
       expect(replyBox.x + replyBox.width).toBeLessThan(parentBox.x + parentBox.width);

@@ -25,8 +25,8 @@ export const orderingLabels: Record<(typeof taskOrderings)[number], string> = {
   "-title": "Title — Z to A",
   priority: "Priority — low to urgent",
   "-priority": "Priority — urgent to low",
-  status: "Status — To Do to Done",
-  "-status": "Status — Done to To Do",
+  status: "Status — Open to Completed",
+  "-status": "Status — Completed to Open",
 };
 export default function TaskFiltersDialog({
   filters,

@@ -15,6 +15,7 @@ const projectViews = [
   ["tasks", "Add list", "افزودن فهرست"],
   ["calendar", "Calendar", "تقویم"],
   ["chat", "Chats", "گفت‌وگوها"],
+  ["gantt", "Gantt chart", "نمودار گانت"],
   ["reports", "Reports", "گزارش‌ها"],
   ["members", "Members", "اعضا"],
   ["settings", "Project details", "جزئیات پروژه"],
@@ -85,6 +86,24 @@ for (const locale of ["en", "fa"]) {
             await page.setViewportSize({ width: 390, height: 844 });
             await expect(target).toBeVisible();
             await expectReflow(page);
+            if (scope === "project") {
+              const tabs = page.getByRole("navigation", { name: label("Project navigation", "ناوبری پروژه") });
+              const active = tabs.locator('[aria-current="page"]');
+              await expect(active).toBeInViewport({ ratio: 0.99 });
+              if (route === "tasks") {
+                const visible = await tabs.evaluate(nav => {
+                  const bounds = nav.getBoundingClientRect();
+                  return [...nav.querySelectorAll("a")].map(link => {
+                    const box = link.getBoundingClientRect();
+                    return Math.max(0, Math.min(box.right, bounds.right) - Math.max(box.left, bounds.left)) / box.width;
+                  });
+                });
+                expect(visible.slice(0, 4).every(ratio => ratio > .99)).toBe(true);
+                expect(visible[4]).toBeGreaterThan(.3);
+                expect(visible[4]).toBeLessThan(.7);
+                expect(visible[5]).toBe(0);
+              }
+            }
             if (route === "projects") {
               const arrows = page.locator('article span[style*="arrow-right.svg"]');
               await expect(arrows.first()).toBeVisible();

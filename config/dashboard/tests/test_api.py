@@ -93,7 +93,7 @@ class WorkspaceDashboardTests(TestCase):
             title="My own task",
             created_by=cls.member,
             assignee=cls.member,
-            status=Task.Status.IN_PROGRESS,
+            status=Task.Status.TODO,
         )
 
         cls.follow_up = Task.objects.create(

@@ -100,6 +100,7 @@ test("account and workspace navigation support both layouts in Persian dark mode
     })).toBe(true);
   }
   await page.goto("/dashboard/workspaces/reminders/calendar");
+  await expect(page.getByRole("link", { name: "داشبورد تیم بورد" }).filter({ visible: true })).toHaveAttribute("href", "/dashboard");
   const agenda = page.getByRole("region", { name: "برنامهٔ روز", exact: true });
   await expect(agenda.getByLabel("نمایش زمان رویدادها")).toHaveCount(0);
   await expect(page.getByTitle("ساعت ایران").locator("time")).toBeVisible();
