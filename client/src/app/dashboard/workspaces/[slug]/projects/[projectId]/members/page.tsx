@@ -165,7 +165,11 @@ export default function ProjectMembersPage() {
     } catch (err) {
       const fields = err instanceof ApiError ? err.errors : null;
       const message = fields
-        ? [fields.detail, fields.membership_id].filter(Boolean).flat().join(" ")
+        ? [fields.detail, fields.membership_id]
+            .filter(Boolean)
+            .flat()
+            .map((message) => ui(message))
+            .join(" ")
         : "";
 
       setAiRemoveError(

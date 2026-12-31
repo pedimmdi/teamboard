@@ -1,4 +1,4 @@
-﻿import { test, expect } from "@playwright/test";
+import { test, expect } from "@playwright/test";
 
 const workspace = "/dashboard/workspaces/chatunread";
 
@@ -28,17 +28,17 @@ async function getProjectBase(page) {
   return href.replace(/\/tasks$/, "");
 }
 
-test("AI identity creation, project membership, and member permissions", async ({
+test("AI identity creation, membership, API errors, removal, and permissions", async ({
   page,
   browser,
 }) => {
   const identityName = `E2E AI ${Date.now()}`;
   const description = "Playwright AI team member integration test";
 
-  // Owner creates an AI identity.
   await login(page, "browser-test@example.com");
   await page.goto(`${workspace}/ai-identities`);
 
+  // Owner creates an AI identity.
   await page.getByLabel("Name", { exact: true }).fill(identityName);
   await page.getByLabel("Description", { exact: true }).fill(description);
   await page
@@ -50,47 +50,76 @@ test("AI identity creation, project membership, and member permissions", async (
       hasText: "AI identity created successfully",
     }),
   ).toBeVisible({ timeout: 15000 });
+
   await expect(
     page.getByText(identityName, { exact: true }).first(),
   ).toBeVisible();
 
-  // Owner adds the identity to the project.
   const projectBase = await getProjectBase(page);
   await page.goto(`${projectBase}/members`);
 
+  // Open the add dialog.
   await page
     .getByRole("button", { name: "Add AI member", exact: true })
     .click();
 
-  const dialog = page.getByRole("dialog", { name: "Add AI member" });
-  await expect(dialog).toBeVisible();
+  const addDialog = page.getByRole("dialog", { name: "Add AI member" });
+  await expect(addDialog).toBeVisible();
 
-  await dialog.getByLabel("AI identity", { exact: true }).selectOption({
+  await addDialog.getByLabel("AI identity", { exact: true }).selectOption({
     label: identityName,
   });
-  await dialog
-    .getByRole("button", {
-      name: "Add AI member",
-      exact: true,
-    })
+
+  // Simulate an API error while adding the AI member.
+  const addErrorHandler = async (route) => {
+    if (route.request().method() === "POST") {
+      await route.fulfill({
+        status: 400,
+        contentType: "application/json",
+        body: JSON.stringify({
+          detail: "This AI identity is already assigned to the project.",
+        }),
+      });
+      return;
+    }
+
+    await route.continue();
+  };
+
+  await page.route("**/ai-members/**", addErrorHandler);
+
+  await addDialog
+    .getByRole("button", { name: "Add AI member", exact: true })
     .click();
 
-  await expect(dialog).toBeHidden();
-  await expect(
-    page.getByText(identityName, { exact: true }).first(),
-  ).toBeVisible();
+  await expect(addDialog.getByRole("alert")).toContainText(
+    "This AI identity is already assigned to the project",
+  );
 
-  // A regular workspace/project member can view the AI member,
-  // but cannot create identities or manage project AI membership.
+  await page.unroute("**/ai-members/**", addErrorHandler);
+
+  // Adding the AI member should now succeed.
+  await addDialog
+    .getByRole("button", { name: "Add AI member", exact: true })
+    .click();
+
+  await expect(addDialog).toBeHidden();
+
+  const aiRow = page.getByRole("row").filter({ hasText: identityName });
+  await expect(aiRow).toBeVisible();
+
+  // A regular member can view AI membership but cannot manage it.
   const memberPage = await browser.newPage();
 
   try {
     await login(memberPage, "browser-chat-teammate@example.com");
 
     await memberPage.goto(`${workspace}/ai-identities`);
+
     await expect(
       memberPage.getByRole("heading", { name: "AI identities" }),
     ).toBeVisible();
+
     await expect(
       memberPage.getByRole("button", { name: "Create identity", exact: true }),
     ).toHaveCount(0);
@@ -111,4 +140,51 @@ test("AI identity creation, project membership, and member permissions", async (
   } finally {
     await memberPage.close();
   }
+
+  // Owner opens the AI member removal dialog.
+  await aiRow.getByRole("button", { name: "Remove", exact: true }).click();
+
+  const removeDialog = page.getByRole("dialog", {
+    name: "Remove AI member?",
+  });
+
+  await expect(removeDialog).toBeVisible();
+
+  // Simulate an API error while removing the AI member.
+  const removeErrorHandler = async (route) => {
+    if (route.request().method() === "DELETE") {
+      await route.fulfill({
+        status: 500,
+        contentType: "application/json",
+        body: JSON.stringify({
+          detail: "Unable to remove AI member.",
+        }),
+      });
+      return;
+    }
+
+    await route.continue();
+  };
+
+  await page.route("**/ai-members/**", removeErrorHandler);
+
+  await removeDialog
+    .getByRole("button", { name: "Remove", exact: true })
+    .click();
+
+  await expect(removeDialog.getByRole("alert")).toContainText(
+    "Unable to remove AI member",
+  );
+
+  await expect(removeDialog).toBeVisible();
+
+  await page.unroute("**/ai-members/**", removeErrorHandler);
+
+  // Removing the AI member should now succeed.
+  await removeDialog
+    .getByRole("button", { name: "Remove", exact: true })
+    .click();
+
+  await expect(removeDialog).toBeHidden();
+  await expect(aiRow).toHaveCount(0);
 });

@@ -51,12 +51,7 @@ export default function AddAIMemberModal({
         const existing = new Set<string>();
 
         for (let page = 1; ; page++) {
-          const data = await getProjectAIMembers(
-            token,
-            slug,
-            projectId,
-            page,
-          );
+          const data = await getProjectAIMembers(token, slug, projectId, page);
 
           if (cancelled) return;
 
@@ -64,7 +59,7 @@ export default function AddAIMemberModal({
             existing.add(member.ai_identity_id);
           });
 
-          if (!data.next || page >= Math.ceil(data.count / 20)) break;
+          if (!data.next) break;
         }
 
         const available: AIIdentity[] = [];
@@ -78,7 +73,7 @@ export default function AddAIMemberModal({
             ...data.results.filter((identity) => !existing.has(identity.id)),
           );
 
-          if (!data.next || page >= Math.ceil(data.count / 20)) break;
+          if (!data.next) break;
         }
 
         if (!cancelled) setIdentities(available);
@@ -119,6 +114,7 @@ export default function AddAIMemberModal({
         ? [fields.ai_identity_id, fields.detail]
             .filter(Boolean)
             .flat()
+            .map((message) => ui(message))
             .join(" ")
         : "";
 
@@ -177,9 +173,7 @@ export default function AddAIMemberModal({
             </>
           ) : (
             <div className={styles.field}>
-              <label htmlFor={`${id}-identity`}>
-                {ui("AI identity")}
-              </label>
+              <label htmlFor={`${id}-identity`}>{ui("AI identity")}</label>
               <select
                 id={`${id}-identity`}
                 value={identityId}
@@ -187,9 +181,7 @@ export default function AddAIMemberModal({
                 onChange={(event) => setIdentityId(event.target.value)}
                 required
               >
-                <option value="">
-                  {ui("Select an AI identity")}
-                </option>
+                <option value="">{ui("Select an AI identity")}</option>
                 {identities.map((identity) => (
                   <option key={identity.id} value={identity.id}>
                     {identity.name}
