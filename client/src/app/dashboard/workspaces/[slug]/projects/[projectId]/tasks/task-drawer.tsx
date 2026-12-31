@@ -194,7 +194,7 @@ export default function TaskDrawer({
               <button type="button" aria-pressed={section === "details"} disabled={busy || commentBusy || reminderBusy} onClick={() => setSection("details")}>{ui("Details")}</button>
               <button type="button" aria-pressed={section === "checklist"} disabled={busy || commentBusy || reminderBusy} onClick={() => setSection("checklist")}>{ui("Checklist")}</button>
               <button type="button" aria-pressed={section === "comments"} disabled={busy || commentBusy || reminderBusy} onClick={() => setSection("comments")}>
-                {ui("Comments")}{commentCount !== null && ` (${formatNumber(commentCount)})`}
+                {ui("Comments")}{commentCount !== null && <>{" "}<span dir="ltr">({formatNumber(commentCount)})</span></>}
               </button>
               <button type="button" aria-pressed={section === "reminders"} disabled={busy || commentBusy || reminderBusy} onClick={() => setSection("reminders")}>{ui("Reminders")}</button>
             </div>
@@ -202,6 +202,7 @@ export default function TaskDrawer({
               <div className={styles.detailPane} hidden={!wide && section !== "details"} inert={reminderBusy || commentBusy}>
                 <h3>{ui("Details")}</h3>
                 <TaskForm
+                  scope={{ token, slug, projectId, taskId }}
                   lists={lists}
                   key={revision}
                   followers={task.followers}

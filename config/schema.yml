@@ -2659,7 +2659,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Task'
+                $ref: '#/components/schemas/TaskDetail'
           description: ''
   /api/v1/workspaces/{slug}/projects/{project_id}/tasks/{task_id}/:
     get:
@@ -2692,7 +2692,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Task'
+                $ref: '#/components/schemas/TaskDetail'
           description: ''
     patch:
       operationId: tasks_update
@@ -2735,7 +2735,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Task'
+                $ref: '#/components/schemas/TaskDetail'
           description: ''
     delete:
       operationId: tasks_delete
@@ -2952,7 +2952,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Task'
+                $ref: '#/components/schemas/TaskDetail'
           description: ''
   /api/v1/workspaces/{slug}/projects/{project_id}/tasks/{task_id}/checklist/{item_id}/:
     patch:
@@ -3001,7 +3001,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Task'
+                $ref: '#/components/schemas/TaskDetail'
           description: ''
     delete:
       operationId: v1_workspaces_projects_tasks_checklist_destroy
@@ -3315,7 +3315,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Task'
+                $ref: '#/components/schemas/TaskDetail'
           description: ''
     delete:
       operationId: v1_workspaces_projects_tasks_follow_destroy
@@ -3623,6 +3623,12 @@ paths:
         name: due_before
         schema:
           type: string
+      - in: query
+        name: ordering
+        schema:
+          type: string
+        description: 'Order within each list using the task list ordering fields.
+          Default: position.'
       - in: query
         name: overdue
         schema:
@@ -4547,6 +4553,10 @@ components:
     BoardListMoveRequest:
       type: object
       properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
         before_list:
           type: string
           format: uuid
@@ -5205,7 +5215,7 @@ components:
           readOnly: true
         kind:
           allOf:
-          - $ref: '#/components/schemas/KindEnum'
+          - $ref: '#/components/schemas/ReminderKindEnum'
           readOnly: true
         run_at:
           type: string
@@ -5312,6 +5322,14 @@ components:
           minimum: 1
       required:
       - recipient_id
+    DirectionEnum:
+      enum:
+      - blocked_by
+      - blocking
+      type: string
+      description: |-
+        * `blocked_by` - blocked_by
+        * `blocking` - blocking
     EmailVerificationRequest:
       type: object
       properties:
@@ -5338,9 +5356,32 @@ components:
           type: string
       required:
       - detail
+    GanttDependency:
+      type: object
+      properties:
+        predecessor:
+          type: string
+          format: uuid
+          readOnly: true
+        successor:
+          type: string
+          format: uuid
+          readOnly: true
+        kind:
+          allOf:
+          - $ref: '#/components/schemas/TaskDependencyKindEnum'
+          readOnly: true
+      required:
+      - kind
+      - predecessor
+      - successor
     GanttResult:
       type: object
       properties:
+        dependencies:
+          type: array
+          items:
+            $ref: '#/components/schemas/GanttDependency'
         total:
           type: integer
         completed:
@@ -5354,6 +5395,7 @@ components:
       required:
       - completed
       - count
+      - dependencies
       - results
       - total
     GanttTask:
@@ -5394,8 +5436,16 @@ components:
         is_default:
           type: boolean
           readOnly: true
+        checklist_count:
+          type: integer
+          readOnly: true
+        checklist_completed:
+          type: integer
+          readOnly: true
       required:
       - assignee_email
+      - checklist_completed
+      - checklist_count
       - due_date
       - id
       - is_default
@@ -5437,14 +5487,6 @@ components:
       description: |-
         * `event` - event
         * `task` - task
-    KindEnum:
-      enum:
-      - absolute
-      - relative
-      type: string
-      description: |-
-        * `absolute` - Absolute
-        * `relative` - Relative to due date
     ListProgress:
       type: object
       properties:
@@ -6145,7 +6187,7 @@ components:
       type: object
       properties:
         kind:
-          $ref: '#/components/schemas/KindEnum'
+          $ref: '#/components/schemas/ReminderKindEnum'
         timezone:
           type: string
           minLength: 1
@@ -6164,6 +6206,10 @@ components:
     PatchedTaskUpdateRequest:
       type: object
       properties:
+        dependencies:
+          type: array
+          items:
+            $ref: '#/components/schemas/TaskDependencyRequest'
         collaborators:
           type: array
           items:
@@ -6586,7 +6632,7 @@ components:
           readOnly: true
         kind:
           allOf:
-          - $ref: '#/components/schemas/KindEnum'
+          - $ref: '#/components/schemas/ReminderKindEnum'
           readOnly: true
         timezone:
           type: string
@@ -6641,6 +6687,14 @@ components:
       - status
       - timezone
       - updated_at
+    ReminderKindEnum:
+      enum:
+      - absolute
+      - relative
+      type: string
+      description: |-
+        * `absolute` - Absolute
+        * `relative` - Relative to due date
     ReminderStatusEnum:
       enum:
       - pending
@@ -6661,7 +6715,7 @@ components:
       type: object
       properties:
         kind:
-          $ref: '#/components/schemas/KindEnum'
+          $ref: '#/components/schemas/ReminderKindEnum'
         timezone:
           type: string
           minLength: 1
@@ -7012,6 +7066,10 @@ components:
     TaskCreateRequest:
       type: object
       properties:
+        dependencies:
+          type: array
+          items:
+            $ref: '#/components/schemas/TaskDependencyRequest'
         checklist:
           type: array
           items:
@@ -7053,6 +7111,184 @@ components:
       required:
       - assignee
       - title
+    TaskDependency:
+      type: object
+      properties:
+        task_id:
+          type: string
+          format: uuid
+        direction:
+          $ref: '#/components/schemas/DirectionEnum'
+        kind:
+          allOf:
+          - $ref: '#/components/schemas/TaskDependencyKindEnum'
+          default: FS
+        title:
+          type: string
+          readOnly: true
+      required:
+      - direction
+      - task_id
+      - title
+    TaskDependencyKindEnum:
+      enum:
+      - FS
+      - SS
+      - FF
+      - SF
+      type: string
+      description: |-
+        * `FS` - Finish-to-Start
+        * `SS` - Start-to-Start
+        * `FF` - Finish-to-Finish
+        * `SF` - Start-to-Finish
+    TaskDependencyRequest:
+      type: object
+      properties:
+        task_id:
+          type: string
+          format: uuid
+        direction:
+          $ref: '#/components/schemas/DirectionEnum'
+        kind:
+          allOf:
+          - $ref: '#/components/schemas/TaskDependencyKindEnum'
+          default: FS
+      required:
+      - direction
+      - task_id
+    TaskDetail:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        project:
+          type: string
+          format: uuid
+          readOnly: true
+        board_list:
+          type: string
+          format: uuid
+          readOnly: true
+        title:
+          type: string
+          readOnly: true
+        description:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/TaskStatusEnum'
+          readOnly: true
+        priority:
+          allOf:
+          - $ref: '#/components/schemas/TaskPriorityEnum'
+          readOnly: true
+        assignee:
+          type: integer
+          readOnly: true
+          nullable: true
+        collaborators:
+          type: array
+          items:
+            type: integer
+          readOnly: true
+        followers:
+          type: array
+          items:
+            type: integer
+          readOnly: true
+        checklist:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChecklistItem'
+          readOnly: true
+        assignee_email:
+          type: string
+          format: email
+          readOnly: true
+          nullable: true
+        assignee_avatar:
+          type: string
+          format: uri
+          nullable: true
+          readOnly: true
+        created_by:
+          type: integer
+          readOnly: true
+          nullable: true
+        created_by_email:
+          type: string
+          format: email
+          readOnly: true
+          nullable: true
+        created_by_avatar:
+          type: string
+          format: uri
+          nullable: true
+          readOnly: true
+        start_date:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        due_date:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        position:
+          type: integer
+          readOnly: true
+        comment_count:
+          type: integer
+          minimum: 0
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        completed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        dependencies:
+          type: array
+          items:
+            $ref: '#/components/schemas/TaskDependency'
+          readOnly: true
+      required:
+      - assignee
+      - assignee_avatar
+      - assignee_email
+      - board_list
+      - checklist
+      - collaborators
+      - comment_count
+      - completed_at
+      - created_at
+      - created_by
+      - created_by_avatar
+      - created_by_email
+      - dependencies
+      - description
+      - due_date
+      - followers
+      - id
+      - position
+      - priority
+      - project
+      - start_date
+      - status
+      - title
+      - updated_at
     TaskMoveRequest:
       type: object
       properties:

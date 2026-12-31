@@ -6,10 +6,11 @@ import { websitePath, type Post, type WebsiteLocale } from "@/lib/website";
 import { websiteCopy } from "@/lib/website-copy";
 import styles from "@/app/(public)/website.module.css";
 
-export default function PostList({ items, locale, headingLevel = 2 }: {
+export default function PostList({ items, locale, headingLevel = 2, compact = false }: {
   items: Post[];
   locale: WebsiteLocale;
   headingLevel?: 2 | 3;
+  compact?: boolean;
 }) {
   const Heading = headingLevel === 2 ? "h2" : "h3";
   return (
@@ -21,7 +22,7 @@ export default function PostList({ items, locale, headingLevel = 2 }: {
           <Heading>
             <Link className={styles.cardLink} href={websitePath(`/blog/${encodeURIComponent(item.slug)}`, locale)}>{item.title}</Link>
           </Heading>
-          {item.excerpt && <p>{item.excerpt}</p>}
+          {!compact && item.excerpt && <p>{item.excerpt}</p>}
           <span className={styles.cardPrompt} aria-hidden="true">{websiteCopy[locale].readArticle}<WebsiteIcon name="arrow" className={styles.arrow} /></span>
         </article>
       ))}

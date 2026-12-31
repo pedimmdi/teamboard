@@ -9,7 +9,8 @@ type LegalPage = "privacy" | "terms";
 export async function legalMetadata(page: LegalPage) {
   const locale = await getLocale();
   const copy = websiteCopy[locale];
-  return publicMetadata(copy[`${page}Title`], copy[`${page}Description`], `/${page}`, locale);
+  const brand = locale === "fa" ? "تیم بورد" : "TeamBoard";
+  return publicMetadata(`${copy[`${page}Title`]} | ${brand}`, copy[`${page}Description`], `/${page}`, locale);
 }
 
 export async function LegalDocument({ page }: { page: LegalPage }) {

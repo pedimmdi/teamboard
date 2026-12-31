@@ -41,7 +41,7 @@ ALLOWED_HOSTS = env.list(
 
 INSTALLED_APPS = [
     "daphne",
-    'django.contrib.admin',
+    "config.admin_apps.TeamBoardAdminConfig",
     'django.contrib.auth',
     'django.contrib.contenttypes',
     'django.contrib.sessions',
@@ -70,6 +70,7 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     "config.security_headers.ContentSecurityPolicyMiddleware",
+    "config.admin_ui.AdminLanguageMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -84,7 +85,7 @@ ROOT_URLCONF = 'config.urls'
 TEMPLATES = [
     {
         'BACKEND': 'django.template.backends.django.DjangoTemplates',
-        'DIRS': [],
+        'DIRS': [BASE_DIR / "templates"],
         'APP_DIRS': True,
         'OPTIONS': {
             'context_processors': [
@@ -187,6 +188,7 @@ USE_TZ = True
 
 STATIC_URL = 'static/'
 STATIC_ROOT = BASE_DIR / "staticfiles"
+STATICFILES_DIRS = [BASE_DIR / "static"]
 
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
@@ -344,6 +346,8 @@ SPECTACULAR_SETTINGS = {
     "SWAGGER_UI_FAVICON_HREF": "SIDECAR",
     "REDOC_DIST": "SIDECAR",
     "ENUM_NAME_OVERRIDES": {
+        "TaskDependencyKindEnum": "tasks.models.TaskDependency.Kind",
+        "ReminderKindEnum": [("absolute", "Absolute"), ("relative", "Relative to due date")],
         "WorkspaceRoleEnum": [
             ("owner", "Owner"),
             ("admin", "Admin"),

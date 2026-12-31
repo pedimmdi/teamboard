@@ -15,12 +15,10 @@ import {
 } from "./task-utils";
 import styles from "./tasks.module.css";
 
-export const orderingLabels: Record<(typeof taskOrderings)[number], string> = {
+const orderingLabels: Record<TaskFilters["ordering"], string> = {
+  position: "Manual order",
   due_date: "Due date — soonest first",
   "-due_date": "Due date — latest first",
-  "-created_at": "Newest first",
-  created_at: "Oldest first",
-  "-updated_at": "Recently updated",
   title: "Title — A to Z",
   "-title": "Title — Z to A",
   priority: "Priority — low to urgent",
@@ -28,6 +26,23 @@ export const orderingLabels: Record<(typeof taskOrderings)[number], string> = {
   status: "Status — Open to Completed",
   "-status": "Status — Completed to Open",
 };
+
+export function TaskOrderingSelect({ id, value, onChange }: {
+  id?: string;
+  value: TaskFilters["ordering"];
+  onChange: (ordering: TaskFilters["ordering"]) => void;
+}) {
+  const { ui } = useWorkspaceLocale();
+  return (
+    <select id={id} aria-label={ui("Sort by")} className={styles.ordering}
+      value={value} onChange={event => onChange(event.target.value as TaskFilters["ordering"])}>
+      {taskOrderings.map(ordering => (
+        <option key={ordering} value={ordering}>{ui(orderingLabels[ordering])}</option>
+      ))}
+    </select>
+  );
+}
+
 export default function TaskFiltersDialog({
   filters,
   view,
@@ -171,25 +186,10 @@ export default function TaskFiltersDialog({
         </label>
         <div className={styles.field}>
           <label htmlFor="task-ordering">{ui("Sort by")}</label>
-          <select
-            id="task-ordering"
-            disabled={mode === "board"}
-            value={draft.ordering}
-            onChange={(event) =>
-              setDraft((current) => ({
-                ...current,
-                ordering: event.target.value as TaskFilters["ordering"],
-              }))
-            }
-          >
-            {taskOrderings.map((ordering) => (
-              <option key={ordering} value={ordering}>
-                {ui(orderingLabels[ordering])}
-              </option>
-            ))}
-          </select>
-          {mode === "board" && (
-            <p className={styles.hint}>{ui("Board cards use their manual order. Drag a card or use Move task to change it.")}</p>
+          <TaskOrderingSelect id="task-ordering" value={draft.ordering}
+            onChange={ordering => setDraft(current => ({ ...current, ordering }))} />
+          {mode === "board" && draft.ordering !== "position" && (
+            <p className={styles.hint}>{ui("Choose Manual order to drag cards.")}</p>
           )}
         </div>
         <div className={styles.actions}>

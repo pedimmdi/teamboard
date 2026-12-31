@@ -13,7 +13,11 @@ export function formatAccountDate(value: string | number | Date, locale: Locale,
                                   timeZone: AccountTimeZone, options?: Intl.DateTimeFormatOptions) {
   const date = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(date.getTime())) return "—";
-  return new Intl.DateTimeFormat(`${regionalLocale(locale)}-u-ca-${calendar}`, {
+  const hasDate = !options || options.dateStyle || options.day || options.month || options.year;
+  const dayFirst = locale === "en" && calendar === "gregory" && hasDate;
+  const region = dayFirst ? "en-GB" : regionalLocale(locale);
+  return new Intl.DateTimeFormat(`${region}-u-ca-${calendar}`, {
+    ...(dayFirst && (options?.timeStyle || options?.hour) ? { hourCycle: "h12" } : {}),
     ...options, calendar,
     timeZone: typeof value === "string" && civilDate.test(value) ? "UTC" : options?.timeZone ?? timeZone,
   }).format(date);

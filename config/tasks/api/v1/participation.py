@@ -10,7 +10,7 @@ from tasks.access import get_task_or_404
 from tasks.models import Task
 from tasks.services import _lock_project
 
-from .serializers import ChecklistItemSerializer, TaskSerializer
+from .serializers import ChecklistItemSerializer, TaskDetailSerializer
 
 
 class ParticipationView(generics.GenericAPIView):
@@ -27,13 +27,13 @@ class ParticipationView(generics.GenericAPIView):
         return get_object_or_404(Task.objects.select_for_update(), pk=task.pk, project=project)
 
     def result(self, task):
-        return Response(TaskSerializer(task, context={"request": self.request}).data)
+        return Response(TaskDetailSerializer(task, context={"request": self.request}).data)
 
 
 class TaskFollowView(ParticipationView):
-    serializer_class = TaskSerializer
+    serializer_class = TaskDetailSerializer
 
-    @extend_schema(request=None, responses=TaskSerializer)
+    @extend_schema(request=None, responses=TaskDetailSerializer)
     @transaction.atomic
     def put(self, request, **kwargs):
         task = self.lock_task()
@@ -57,7 +57,7 @@ class ChecklistView(ParticipationView):
         notify_task_updated(task=task, actor=self.request.user, changed_fields=["checklist"])
         return self.result(task)
 
-    @extend_schema(responses=TaskSerializer)
+    @extend_schema(responses=TaskDetailSerializer)
     @transaction.atomic
     def post(self, request, **kwargs):
         task = self.lock_task()
@@ -72,7 +72,7 @@ class ChecklistView(ParticipationView):
 class ChecklistItemView(ChecklistView):
     http_method_names = ["patch", "delete", "options"]
 
-    @extend_schema(responses=TaskSerializer)
+    @extend_schema(responses=TaskDetailSerializer)
     @transaction.atomic
     def patch(self, request, **kwargs):
         task = self.lock_task()
@@ -86,7 +86,7 @@ class ChecklistItemView(ChecklistView):
         serializer.save()
         return self.changed(task)
 
-    @extend_schema(responses=TaskSerializer)
+    @extend_schema(responses=TaskDetailSerializer)
     @transaction.atomic
     def delete(self, request, **kwargs):
         task = self.lock_task()

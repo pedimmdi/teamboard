@@ -34,11 +34,9 @@ export function listMoveTarget(lists: BoardList[], sourceId: string, targetId: s
 }
 
 export const taskOrderings = [
+  "position",
   "due_date",
   "-due_date",
-  "-created_at",
-  "created_at",
-  "-updated_at",
   "title",
   "-title",
   "priority",
@@ -60,7 +58,7 @@ export const emptyTaskFilters: TaskFilters = {
   statuses: [],
   priority: "",
   assignee: "",
-  ordering: "due_date",
+  ordering: "position",
   overdue: false,
   dueBefore: "",
 };
@@ -92,7 +90,7 @@ export function readTaskFilters(
           : "",
     ordering: taskOrderings.includes(ordering as (typeof taskOrderings)[number])
       ? (ordering as (typeof taskOrderings)[number])
-      : "due_date",
+      : emptyTaskFilters.ordering,
     overdue: params.get("overdue") === "true",
     dueBefore: validDate(dueBefore) ? dueBefore : "",
   };
@@ -178,6 +176,7 @@ export function taskInput(task?: Task, status: TaskStatus = "todo", boardList = 
         priority: task.priority,
         assignee: task.assignee,
         collaborators: task.collaborators ?? [],
+        dependencies: task.dependencies,
         start_date: task.start_date ?? null,
         due_date: task.due_date,
       }

@@ -3,7 +3,7 @@ from itertools import count
 from uuid import UUID
 
 from django.db import models, transaction
-from django.db.models import Max
+from django.db.models import Max, Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 from rest_framework.exceptions import ValidationError
@@ -14,7 +14,7 @@ from notifications.events import (
 )
 from projects.access import get_project_membership_or_404
 from projects.models import Project, ProjectMembership
-from tasks.models import BoardList, ChecklistItem, Task
+from tasks.models import BoardList, ChecklistItem, Task, TaskDependency
 from workspaces.models import Workspace
 
 
@@ -113,7 +113,7 @@ def rename_board_list(*, project, actor, list_id, name):
 
 
 @transaction.atomic
-def move_board_list(*, project, actor, list_id, before_list):
+def move_board_list(*, project, actor, list_id, before_list, name=None):
     """Resolve the drop against the current order, under the lock used for all board writes."""
     project = _lock_board_for_manager(project, actor)
     columns = list(project.board_lists.select_for_update())
@@ -124,6 +124,10 @@ def move_board_list(*, project, actor, list_id, before_list):
         raise ValidationError({"before_list": "A list cannot be placed before itself."})
 
     moved = by_id[list_id]
+    if name is not None:
+        moved.name = name
+        moved.is_default = False
+        moved.save(update_fields=["name", "is_default"])
     columns.remove(moved)
     target = len(columns) if before_list is None else columns.index(by_id[before_list])
     columns.insert(target, moved)
@@ -271,6 +275,51 @@ def _set_collaborators(task, collaborators):
     return [member for member in collaborators if member.pk not in previous]
 
 
+def _set_dependencies(task, dependencies):
+    """Replace the incident edges while the caller holds the project write lock."""
+    incoming, outgoing = set(), set()
+    proposed = []
+    for item in dependencies:
+        other = item["task_id"]
+        if other == task.pk:
+            raise ValidationError({"dependencies": "A task cannot depend on itself."})
+        if other in incoming or other in outgoing:
+            raise ValidationError({"dependencies": "This task is already linked."})
+        if item["direction"] == "blocked_by":
+            incoming.add(other)
+            source, target = other, task.pk
+        else:
+            outgoing.add(other)
+            source, target = task.pk, other
+        proposed.append(TaskDependency(
+            predecessor_id=source, successor_id=target, kind=item.get("kind", TaskDependency.Kind.FS),
+        ))
+    related = incoming | outgoing
+    if Task.objects.filter(project_id=task.project_id, pk__in=related).count() != len(related):
+        raise ValidationError({"dependencies": "Choose tasks from this project."})
+
+    incident = Q(predecessor=task) | Q(successor=task)
+    if incoming and outgoing:
+        # A new cycle must pass through this task. Search from its successors
+        # to its predecessors, ignoring the edges being replaced.
+        graph = {}
+        edges = TaskDependency.objects.filter(predecessor__project_id=task.project_id).exclude(incident)
+        for source, target in edges.values_list("predecessor_id", "successor_id"):
+            graph.setdefault(source, []).append(target)
+        pending = list(outgoing)
+        visited = set()
+        while pending:
+            node = pending.pop()
+            if node in incoming:
+                raise ValidationError({"dependencies": "This dependency would create a cycle."})
+            if node not in visited:
+                visited.add(node)
+                pending.extend(graph.get(node, ()))
+
+    TaskDependency.objects.filter(incident).delete()
+    TaskDependency.objects.bulk_create(proposed)
+
+
 @transaction.atomic
 def create_task(
     *,
@@ -286,6 +335,7 @@ def create_task(
     due_date=None,
     collaborators=(),
     checklist=(),
+    dependencies=(),
 ):
     project = _lock_project(project_id=project.pk)
 
@@ -335,6 +385,8 @@ def create_task(
     if collaborators:
         _set_collaborators(task, collaborators)
     ChecklistItem.objects.bulk_create([ChecklistItem(task=task, title=title) for title in checklist])
+    if dependencies:
+        _set_dependencies(task, dependencies)
 
     if collaborators:
         notify_task_assigned(task=task, actor=actor, collaborators=collaborators)
@@ -365,6 +417,7 @@ def update_task(
     assignee=None,
     update_assignee=False,
     collaborators=None,
+    dependencies=None,
 ):
     project = _lock_project(project_id=task.project_id)
 
@@ -449,6 +502,9 @@ def update_task(
     task.priority = new_priority
 
     task.save()
+    if dependencies is not None:
+        _set_dependencies(task, dependencies)
+        changed_fields.append("dependencies")
     if collaborators is not None:
         added = _set_collaborators(task, collaborators)
         if added:

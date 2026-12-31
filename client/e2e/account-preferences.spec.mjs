@@ -195,6 +195,8 @@ test("account and workspace navigation support both layouts in Persian dark mode
   await expect(page).toHaveURL("/fa");
   const siteHeader = page.getByRole("banner");
   await expect(siteHeader.getByRole("link", { name: "ورود به پنل", exact: true })).toBeVisible();
+  await expect(page.locator("main a[href='/dashboard']")).toHaveCount(2);
+  await expect(page.locator("main a[href='/register']")).toHaveCount(0);
   await siteHeader.getByRole("link", { name: "تماس با ما", exact: true }).click();
   await expect(page).toHaveURL("/fa/contact");
   await siteHeader.getByRole("link", { name: "ورود به پنل", exact: true }).click();

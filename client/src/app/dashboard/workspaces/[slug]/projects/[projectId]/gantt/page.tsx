@@ -9,7 +9,8 @@ import { IRAN_TIME_ZONE } from "@/lib/iran-time";
 import { useWorkspaceLocale } from "@/lib/workspace-locale";
 import { useWorkspace } from "../../../workspace-context";
 import { useProjectContext } from "../project-context";
-import { barPosition, period } from "./gantt-dates";
+import { barPosition, period, rowHeight, type Bar } from "./gantt-dates";
+import DependencyArrows from "./dependency-arrows";
 import styles from "./gantt.module.css";
 
 const pageSize = 50;
@@ -23,6 +24,7 @@ export default function GanttPage() {
   const currentISO = current.toISOString().slice(0, 10);
   const [selected, setSelected] = useState<string | null>(null);
   const [view, setView] = useState<"month" | "week">("month");
+  const [showTasks, setShowTasks] = useState(false);
   const [page, setPage] = useState(1);
   const [revision, retry] = useState(0);
   const [result, setResult] = useState<{ key: string; data?: GanttResult; error?: boolean }>();
@@ -32,6 +34,10 @@ export default function GanttPage() {
   const query = new URLSearchParams({ start: days[0], end: days[length - 1], page: String(page) }).toString();
   const key = JSON.stringify([slug, project.id, query, revision]);
   const data = result?.key === key ? result.data : undefined;
+  const rows = data?.results.flatMap(task => {
+    const bar = barPosition(task, first, length);
+    return bar ? [{ task, bar: { ...bar, milestone: bar.milestone && !task.checklist_count } }] : [];
+  }) ?? [];
   const error = result?.key === key && result.error;
   const totals = data ?? result?.data;
   const progress = totals?.total ? Math.round(totals.completed / totals.total * 100) : 0;
@@ -51,49 +57,50 @@ export default function GanttPage() {
   useEffect(() => {
     const container = scroll.current;
     const currentDay = container?.querySelector('time[aria-current="date"]');
-    const daysHeader = currentDay?.parentElement;
-    if (!container || !currentDay || !daysHeader) return;
+    if (!container || !currentDay) return;
     const align = () => {
       const bounds = container.getBoundingClientRect();
-      const header = daysHeader.getBoundingClientRect();
       const day = currentDay.getBoundingClientRect();
-      const rtl = getComputedStyle(container).direction === "rtl";
-      const visibleWidth = bounds.width - (container.scrollWidth - header.width);
-      const center = rtl ? bounds.left + visibleWidth / 2 : bounds.right - visibleWidth / 2;
+      const sidebar = container.querySelector("header")?.getBoundingClientRect().width ?? 0;
+      const center = bounds.left + (bounds.width + (locale === "fa" ? -sidebar : sidebar)) / 2;
       container.scrollLeft += day.left + day.width / 2 - center;
     };
     const observer = new ResizeObserver(align);
     observer.observe(container);
     return () => observer.disconnect();
-  }, [data, currentISO]);
+  }, [data, currentISO, showTasks, locale]);
 
   function changePeriod(day: Date) {
     setPage(1);
     setSelected(day.toISOString().slice(0, 10));
   }
 
-  function taskRow(task: GanttTask) {
-    const bar = barPosition(task, first, length);
+  function taskRow({ task, bar }: { task: GanttTask; bar: Bar }) {
+    const completion = task.checklist_count ? Math.round(100 * task.checklist_completed / task.checklist_count) : null;
+    const percent = completion === null ? "" : `${formatNumber(completion)}%`;
     const start = task.start_date && formatDate(task.start_date, { dateStyle: "medium" });
     const end = task.due_date && formatDate(task.due_date, { dateStyle: "medium" });
     const label = [start && `${ui("Start date")} ${start}`, end && `${ui("Due date")} ${end}`].filter(Boolean).join(" · ");
     const state = ui(task.status === "done" ? "Completed" : "Open");
+    const description = [task.title, label, state, percent].filter(Boolean).join(" · ");
     return (
       <div key={task.id} className={styles.row} data-state={task.status}>
-        <div className={styles.task}>
-          <Link href={taskUrl + task.id} title={task.title}><bdi>{task.title}</bdi></Link>
-          <small><bdi>{task.is_default ? ui(task.list_name) : task.list_name}</bdi> · <bdi>{task.assignee_email}</bdi></small>
+        {showTasks && <Link className={styles.taskName} href={taskUrl + task.id} title={description}>
+          <bdi>{task.title}</bdi>
+          <small>{task.is_default ? ui(task.list_name) : task.list_name}</small>
+        </Link>}
+        <div className={styles.track}>
+          <Link href={taskUrl + task.id} className={styles.bar}
+            data-milestone={bar.milestone} data-clipped-start={bar.clippedStart} data-clipped-end={bar.clippedEnd}
+            data-label-before={bar.offset + bar.width / 2 >= 50}
+            data-checklist={completion !== null}
+            style={{ insetInlineStart: `${bar.offset}%`, width: `${bar.width}%`, "--completion": `${completion ?? 0}%` } as React.CSSProperties}
+            title={description} aria-label={description}>
+            {bar.milestone && <span className={styles.diamond} />}
+            {percent && <span className={styles.percent} dir="ltr">{percent}</span>}
+            <bdi>{task.status === "done" && "✓ "}{task.title}</bdi>
+          </Link>
         </div>
-        {bar ? (
-          <div className={styles.track}>
-            <Link href={taskUrl + task.id} className={styles.bar}
-              data-milestone={bar.milestone} data-clipped-start={bar.clippedStart} data-clipped-end={bar.clippedEnd}
-              style={{ insetInlineStart: `${bar.offset}%`, width: `${bar.width}%` }}
-              title={`${task.title} · ${label} · ${state}`} aria-label={`${task.title} · ${label} · ${state}`}>
-              {bar.milestone ? <span className={styles.diamond} /> : <span>{task.status === "done" && "✓ "}{task.title}</span>}
-            </Link>
-          </div>
-        ) : null}
       </div>
     );
   }
@@ -131,17 +138,28 @@ export default function GanttPage() {
           {!days.includes(currentISO) && <button type="button" onClick={() => changePeriod(current)}>{ui("Today")}</button>}
         </div>
       </div>
+      {data && rows.length > 0 && <div className={styles.key}>
+        <button type="button" aria-pressed={showTasks} onClick={() => setShowTasks(v => !v)}>
+          {ui("Task list")}
+        </button>
+        <ul className={styles.legend}>
+          <li><span className={styles.open} />{ui("Open")}</li>
+          <li><span className={styles.done} />{ui("Completed")}</li>
+          <li><span className={styles.diamond} />{ui("Single date")}</li>
+          {days.includes(currentISO) && <li><span className={styles.today} />{ui("Today")}</li>}
+        </ul>
+      </div>}
       {error ? <div role="alert" className={styles.empty}>
         {ui("Unable to load the schedule.")}
         <button type="button" onClick={() => retry(n => n + 1)}>{ui("Try again")}</button>
       </div> : !data ? <p className={styles.empty} role="status">{ui("Loading schedule…")}</p> :
       !data.results.length ? <p className={styles.empty}>{ui("No tasks in this period.")}</p> : (
         <div ref={scroll} className={styles.scroll} role="region" aria-label={ui("Gantt chart")} tabIndex={0}>
-          <div className={styles.chart} data-view={view}
+          <div className={styles.chart} data-view={view} data-list={showTasks}
             data-current={days.includes(currentISO)}
-            style={{ "--days": length, "--today": days.indexOf(currentISO) } as React.CSSProperties}>
+            style={{ "--days": length, "--today": days.indexOf(currentISO), "--row-height": `${rowHeight}px` } as React.CSSProperties}>
             <div className={styles.row}>
-              <strong className={styles.task}>{ui("Tasks")}</strong>
+              {showTasks && <header className={styles.taskName}>{ui("Task list")}</header>}
               <div className={styles.days}>
                 {days.map(day => <time key={day} dateTime={day} aria-current={day === currentISO ? "date" : undefined}
                   title={formatDate(day, { dateStyle: "full" })}>
@@ -149,7 +167,8 @@ export default function GanttPage() {
                 </time>)}
               </div>
             </div>
-            {data.results.map(taskRow)}
+            {rows.map(taskRow)}
+            {data.dependencies.length > 0 && <DependencyArrows rows={rows} dependencies={data.dependencies} rtl={locale === "fa"} />}
           </div>
         </div>
       )}

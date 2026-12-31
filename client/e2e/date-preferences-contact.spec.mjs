@@ -88,6 +88,19 @@ test("date preferences follow the account and Contact uses authenticated identit
     await event.getByRole("button", { name: "Save event" }).click();
     expect((await (await saved).json()).starts_at).toBe("2026-03-21T05:30:00Z");
 
+    for (const path of ["/blog", "/blog/website-0", "/fa/blog"]) {
+      await mobile.goto(path);
+      // Wait for account preferences before navigating away and interrupting session restoration.
+      await expect(mobile.getByRole("banner").locator('a[href="/dashboard"]')).toBeVisible();
+      const date = mobile.locator("main article time").first();
+      const value = await date.getAttribute("datetime");
+      const persian = path.startsWith("/fa");
+      const expected = new Intl.DateTimeFormat(persian ? "fa-IR" : "en-GB", {
+        calendar: persian ? "persian" : "gregory", timeZone: "Asia/Tehran", dateStyle: "long",
+      }).format(new Date(value));
+      await expect(date).toHaveText(expected);
+    }
+
     for (const { screen, path, subject, message, send, success } of [
       { screen: page, path: "/contact", subject: "Subject", message: "Message", send: "Send message", success: /Your message has been received/ },
       { screen: mobile, path: "/fa/contact", subject: "موضوع", message: "پیام", send: "ارسال پیام", success: /پیامتان دریافت شد/ },

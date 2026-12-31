@@ -8,6 +8,7 @@ import { getLocale } from "@/lib/server-preferences";
 import { jsonLd, publicMetadata, siteUrl, websitePath, type WebsiteLocale } from "@/lib/website";
 import { posts } from "@/lib/website-data";
 import { websiteCopy } from "@/lib/website-copy";
+import HeroPreview from "./hero-preview";
 import styles from "./website.module.css";
 
 const featureIcons = ["board", "chat", "calendar", "reports"] as const;
@@ -16,42 +17,6 @@ export async function generateMetadata() {
   const locale = await getLocale();
   const copy = websiteCopy[locale];
   return publicMetadata(copy.homeTitle, copy.homeDescription, "/", locale);
-}
-
-function WorkspacePreview({ locale }: { locale: WebsiteLocale }) {
-  const copy = websiteCopy[locale];
-  const numbers = new Intl.NumberFormat(locale);
-  return (
-    <div className={styles.previewStage}>
-      <figure className={styles.preview} role="img" aria-label={copy.preview}>
-        <div aria-hidden="true">
-          <div className={styles.previewBar}>
-            <span>{copy.previewTeam}</span>
-            <div className={styles.people}><span>J</span><span>A</span><span>S</span></div>
-          </div>
-          <div className={styles.previewBody}>
-            <div className={styles.previewHeading}>{copy.previewHeading}</div>
-            <div className={styles.previewTabs}>{copy.previewTabs.map((tab) => <span key={tab}>{tab}</span>)}</div>
-            <div className={styles.board}>
-              {copy.previewStatuses.map((status, index) => (
-                <div key={status} className={styles.column}>
-                  <div className={styles.columnLabel}><i />{status}<small>{numbers.format(1)}</small></div>
-                  <div className={styles.boardCard}>
-                    <small>{copy.previewTags[index]}</small>
-                    <strong>{copy.previewTasks[index]}</strong>
-                    <div className={styles.boardCardFooter}>
-                      <span>{["AR", "JD", "SL"][index]}</span>
-                      <WebsiteIcon name={index === 2 ? "check" : "more"} />
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </figure>
-    </div>
-  );
 }
 
 async function LatestArticles({ locale }: { locale: WebsiteLocale }) {
@@ -93,7 +58,7 @@ export default async function Home() {
               <Link className={styles.secondary} href={websitePath("/about", locale)} prefetch={false}>{copy.explore}</Link>
             </div>
           </div>
-          <WorkspacePreview locale={locale} />
+          <HeroPreview page="home" locale={locale} alt={copy.preview} />
         </div>
       </section>
       <section className={styles.featureSection}>

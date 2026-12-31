@@ -4,12 +4,13 @@ import { WebsiteIcon } from "@/components/website/website-icons";
 import { getLocale } from "@/lib/server-preferences";
 import { chatGptGuide, getMcpPublicUrl, mcpPageCopy, officialMcpUrl } from "@/lib/mcp-public";
 import { publicMetadata, websitePath } from "@/lib/website";
+import HeroPreview from "../hero-preview";
 import styles from "../website.module.css";
 
 export async function generateMetadata() {
   const locale = await getLocale();
   const copy = mcpPageCopy[locale];
-  return publicMetadata(copy.title, copy.description, "/mcp", locale);
+  return publicMetadata(copy.seoTitle, copy.description, "/mcp", locale);
 }
 
 export default async function McpPage() {
@@ -23,6 +24,7 @@ export default async function McpPage() {
         <div>
           <h1>{copy.title}</h1>
           <p>{copy.lead}</p>
+          <HeroPreview page="mcp" locale={locale} alt={copy.preview} />
           <div className={styles.mcpActions}>
             <Link className={styles.primary} href="#setup">{copy.seeSetup}</Link>
             <Link className={styles.secondary} href={chatGptGuide}>{copy.developerGuide}</Link>

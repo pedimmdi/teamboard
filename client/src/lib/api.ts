@@ -989,7 +989,16 @@ export type BoardList = {
 };
 export type TaskPriority = "low" | "medium" | "high" | "urgent";
 export type ChecklistItem = { id: string; title: string; completed: boolean };
+export type DependencyKind = "FS" | "SS" | "FF" | "SF";
+export type TaskDependency = {
+  task_id: string;
+  title: string;
+  direction: "blocked_by" | "blocking";
+  kind: DependencyKind;
+};
+
 export type Task = {
+  dependencies?: TaskDependency[];
   checklist: ChecklistItem[];
   collaborators: number[];
   followers: number[];
@@ -1021,7 +1030,7 @@ export type TaskCard = Pick<Task,
 export type TaskInput = Pick<
   Task,
   "title" | "description" | "status" | "board_list" | "priority" | "assignee" | "start_date" | "due_date" | "collaborators"
-> & { checklist?: string[] };
+> & { checklist?: string[]; dependencies?: TaskDependency[] };
 export type TaskOrdering =
   | "created_at"
   | "updated_at"
@@ -1085,9 +1094,10 @@ export function moveBoardList(
   projectId: string,
   listId: string,
   beforeList: string | null,
+  name?: string,
 ) {
   return apiFetch<BoardList[]>(`${listsPath(slug, projectId, listId)}move/`, {
-    token, method: "POST", body: JSON.stringify({ before_list: beforeList }),
+    token, method: "POST", body: JSON.stringify({ before_list: beforeList, name }),
   });
 }
 
@@ -1149,10 +1159,13 @@ export function getBoardSnapshot(token: string, slug: string, projectId: string,
 }
 
 export type GanttTask = Pick<Task, "id" | "title" | "status" | "priority" | "start_date" | "due_date" | "assignee_email"> & {
+  checklist_count: number;
+  checklist_completed: number;
   list_name: string;
   is_default: boolean;
 };
 export type GanttResult = {
+  dependencies: { predecessor: string; successor: string; kind: DependencyKind }[];
   total: number;
   completed: number;
   count: number;

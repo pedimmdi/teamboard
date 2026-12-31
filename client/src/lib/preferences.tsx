@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { direction, LOCALE_COOKIE, publicLocale, regionalLocale, THEME_COOKIE, type Locale, type Theme } from "./locale";
 import { useAuth } from "./auth";
@@ -11,7 +11,7 @@ export type { Locale, Theme } from "./locale";
 const PreferencesContext = createContext({
   locale: "fa" as Locale,
   theme: "light" as Theme,
-  setLocale: (_locale: Locale) => { void _locale; },
+  setLocale: (_locale: Locale, _remember = false) => { void _locale; void _remember; },
   setTheme: (_theme: Theme) => { void _theme; },
 });
 
@@ -43,9 +43,30 @@ export function PreferencesProvider({
     document.documentElement.dataset.theme = theme;
   }, [initialLocale, initialTheme, locale, theme]);
 
-  const setLocale = useCallback((next: Locale) => {
+  // Only restore an explicit choice on a fresh visit to the bare homepage.
+  // Public URLs, server-rendered metadata and direct links stay language-specific.
+  useEffect(() => {
+    const { pathname, search, hash } = window.location;
+    if (pathname !== "/" || search || hash) return;
+    const navigation = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+    if (navigation?.type !== "navigate") return;
+    try {
+      if (localStorage.getItem(LOCALE_COOKIE) === "fa") window.location.replace("/fa");
+    } catch {
+      // Storage can be disabled by the browser.
+    }
+  }, []);
+
+  const setLocale = useCallback((next: Locale, remember = false) => {
     persistLocale(next);
     setSelectedLocale(next);
+    if (remember) {
+      try {
+        localStorage.setItem(LOCALE_COOKIE, next);
+      } catch {
+        // The cookie still carries the preference into the app.
+      }
+    }
   }, []);
   const setTheme = useCallback((next: Theme) => {
     writePreference(THEME_COOKIE, next);

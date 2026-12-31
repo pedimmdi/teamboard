@@ -5,7 +5,7 @@ from rest_framework import generics, permissions, serializers
 from rest_framework.response import Response
 
 from tasks.access import get_task_project_access_or_404
-from tasks.models import Task
+from tasks.models import Task, TaskDependency
 
 
 class GanttQuery(serializers.Serializer):
@@ -23,6 +23,8 @@ class GanttQuery(serializers.Serializer):
 
 
 class GanttTask(serializers.ModelSerializer):
+    checklist_count = serializers.IntegerField(read_only=True)
+    checklist_completed = serializers.IntegerField(read_only=True)
     assignee_email = serializers.EmailField(source="assignee.email", read_only=True)
     list_name = serializers.CharField(source="board_list.name", read_only=True)
     is_default = serializers.BooleanField(source="board_list.is_default", read_only=True)
@@ -30,11 +32,19 @@ class GanttTask(serializers.ModelSerializer):
     class Meta:
         model = Task
         fields = ("id", "title", "status", "priority", "start_date", "due_date", "assignee_email",
-                  "list_name", "is_default")
+                  "list_name", "is_default", "checklist_count", "checklist_completed")
+        read_only_fields = fields
+
+
+class GanttDependency(serializers.ModelSerializer):
+    class Meta:
+        model = TaskDependency
+        fields = ("predecessor", "successor", "kind")
         read_only_fields = fields
 
 
 class GanttResult(serializers.Serializer):
+    dependencies = GanttDependency(many=True)
     total = serializers.IntegerField()
     completed = serializers.IntegerField()
     count = serializers.IntegerField()
@@ -71,5 +81,11 @@ class GanttView(generics.GenericAPIView):
             "title", "status", "priority", "start_date", "due_date", "board_list__name",
             "board_list__is_default", "assignee__email",
         ).order_by("board_list__position", F("start_date").asc(nulls_last=True), "due_date", "position", "pk")
-        data = {**stats, "count": tasks.count(), "results": rows[offset:offset + self.page_size]}
+        rows = list(rows.annotate(
+            checklist_count=Count("checklist"),
+            checklist_completed=Count("checklist", filter=Q(checklist__completed=True)),
+        )[offset:offset + self.page_size])
+        ids = [task.pk for task in rows]
+        dependencies = TaskDependency.objects.filter(predecessor_id__in=ids, successor_id__in=ids)
+        data = {**stats, "count": tasks.count(), "results": rows, "dependencies": dependencies}
         return Response(self.get_serializer(data).data, headers={"Cache-Control": "private, no-store"})

@@ -203,7 +203,10 @@ export default function ReportsView({ slug, projectId, workspaceRole }: { slug: 
               aria-pressed={selectedBucket === row.date} onClick={() => setSelectedBucket(row.date)}
               aria-label={ui("{0} through {1}: {2} created, {3} completed", formatDay(row.start_date), formatDay(row.end_date), row.created, row.completed)}
               title={ui("{0}–{1}: {2} created, {3} completed", formatDay(row.start_date), formatDay(row.end_date), row.created, row.completed)}>
-              <div className={styles.bars}><span style={{ height: `${row.created * 100 / maximum}%` }} /><span style={{ height: `${row.completed * 100 / maximum}%` }} /></div>
+              <div className={styles.bars} aria-hidden="true">
+                {row.created > 0 && <span className={styles.created} style={{ height: `${row.created * 100 / maximum}%` }} />}
+                {row.completed > 0 && <span className={styles.completed} style={{ height: `${row.completed * 100 / maximum}%` }} />}
+              </div>
               <small>{formatDay(row.date)}</small>
             </button>)}
           </div>
@@ -218,15 +221,29 @@ export default function ReportsView({ slug, projectId, workspaceRole }: { slug: 
             {data.history.results.map((row) => <tr key={row.date}><td>{formatDay(row.start_date)}</td><td>{formatDay(row.end_date)}</td><td>{formatNumber(row.created)}</td><td>{formatNumber(row.completed)}</td></tr>)}
           </tbody></table></div></details>
         </section>
-        <section className={styles.panel} aria-label={ui("Member workload")}>
+        <section className={styles.panel} aria-label={ui("Board lists")}>
           <h3>{ui("Board lists")}</h3>
-          {data.overview.lists?.map(list => (
-            <div key={list.id}>
-              <bdi>{projectId ? list.name : list.project_name + " · " + list.name}</bdi>
-              {" · "}{formatNumber(list.completed_tasks)} / {formatNumber(list.total_tasks)}
-              <progress aria-label={list.name} value={list.completed_tasks} max={list.total_tasks || 1} />
-            </div>
-          ))}
+          {data.overview.lists?.length ? (
+            <ul className={styles.listProgress}>
+              {data.overview.lists.map(list => {
+                const { completed_tasks: completed, total_tasks: total } = list;
+                return (
+                  <li key={list.id}>
+                    <h4><bdi>{list.name}</bdi></h4>
+                    {!projectId && <small><bdi>{list.project_name}</bdi></small>}
+                    <div className={styles.listStats}>
+                      <span>{ui("{0} of {1} completed", completed, total)}</span>
+                      <strong>{percent(total ? 100 * completed / total : 0)}</strong>
+                    </div>
+                    <progress aria-label={projectId ? list.name : list.project_name + " · " + list.name}
+                      value={completed} max={total || 1} />
+                  </li>
+                );
+              })}
+            </ul>
+          ) : <p className={styles.hint}>{ui("No lists yet")}</p>}
+        </section>
+        <section className={styles.panel} aria-label={ui("Member workload")}>
           <h3>{ui("Member workload")}</h3><p className={styles.hint}>{ui("Current assignments for tasks matching the applied filters. Due soon includes today through seven days ahead.")}</p>
           {data.workload.length ? <div className={styles.cards}><table><thead><tr>
             <th>{ui("Assignee")}</th><th>{ui("Active")}</th><th>{ui("Completed")}</th><th>{ui("Overdue")}</th><th>{ui("Due soon")}</th><th>{ui("Completion")}</th>

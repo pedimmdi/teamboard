@@ -35,7 +35,7 @@ import AssigneePicker from "./assignee-picker";
 import TaskActions from "./task-actions";
 import TaskDialog from "./task-dialog";
 import TaskForm from "./task-form";
-import TaskFiltersDialog, { orderingLabels } from "./task-filters";
+import TaskFiltersDialog, { TaskOrderingSelect } from "./task-filters";
 import TaskIcon from "./task-icons";
 import {
   boardListName,
@@ -103,7 +103,6 @@ export default function TasksPage() {
   }, [collectionKey]);
   const [list, setList] = useState<PaginatedTasks | null>(null);
   const [lists, setLists] = useState<BoardList[]>([]);
-  const [placing, setPlacing] = useState<{ id: string; target: string } | null>(null);
   const [insertion, setInsertion] = useState<{ id: string; side: "before" | "after" } | null>(null);
   const [listEditor, setListEditor] = useState<BoardList | "new" | null>(null);
   const [columns, setColumns] = useState<Partial<Record<string, Column>>>(
@@ -165,7 +164,6 @@ export default function TasksPage() {
   async function reorderList(id: string, target: string) {
     const before = listMoveTarget(lists, id, target);
     if (!accessToken || !canDelete || mutationBusy || before === undefined) return;
-    setPlacing(null);
     setMutationBusy(true);
     setActionError("");
     setNotice("");
@@ -192,13 +190,13 @@ export default function TasksPage() {
     }
   }
 
-  function listGrip(id: string, index: number) {
-    if (!canDelete || visibleLists.length < 2) return null;
+  function listGrip(id: string, index: number, mobile = false) {
+    if (!canDelete || (!mobile && visibleLists.length < 2)) return null;
     return (
       <ListGrip
         name={listName(id)}
         busy={mutationBusy || !!dragged}
-        onChoose={() => setPlacing({ id, target: id })}
+        onChoose={() => setListEditor(visibleLists[index])}
         onMove={(target) => void reorderList(id, target)}
         onPreview={(target) => {
           const to = visibleLists.findIndex((item) => item.id === target);
@@ -365,7 +363,6 @@ export default function TasksPage() {
       const data = await getTasks(accessToken, workspace.slug, project.id, {
         ...taskFilterQuery(filters),
         board_list: listId,
-        ordering: "position",
         page: current.page + 1,
         page_size: columnPageSize,
       });
@@ -433,28 +430,67 @@ export default function TasksPage() {
       setMutationBusy(false);
     }
   }
-  const [pendingCompletion, setPendingCompletion] = useState<TaskCard | null>(null);
-  async function toggleCompletion(task: TaskCard) {
-    if (!accessToken || mutationBusy) return;
-    setMutationBusy(true);
-    const status = task.status === "done" ? "todo" : "done";
-    setPendingCompletion({ ...task, status });
-    try {
-      await updateTask(accessToken, workspace.slug, project.id, task.id, {
-        status,
+  function applyCompletion(task: TaskCard, status: TaskCard["status"], remove = false) {
+    function update<T extends TaskCard>(data: { results: T[]; count: number }) {
+      const results = data.results.map(row => row.id === task.id ? { ...row, status } : row);
+      return remove
+        ? { results: results.filter(row => row.id !== task.id), count: data.count - 1 }
+        : { results, count: data.count };
+    }
+    if (view === "list") {
+      setList(current => current && { ...current, ...update(current) });
+    } else {
+      setColumns(current => {
+        const column = current[task.board_list];
+        if (!column) return current;
+        return { ...current, [task.board_list]: { ...column, ...update(column) } };
       });
-      setReload(value => value + 1);
+    }
+  }
+
+  async function toggleCompletion(task: TaskCard) {
+    if (!accessToken || mutationBusy || loadingColumn) return;
+    setMutationBusy(true);
+    setNotice("");
+    const status = task.status === "done" ? "todo" : "done";
+    applyCompletion(task, status);
+    let saved = false;
+    try {
+      const updated = await updateTask(accessToken, workspace.slug, project.id, task.id, { status });
+      if (currentCollection.current !== collectionKey) return;
+      saved = true;
+      const removed = (filters.statuses.length > 0 && !filters.statuses.includes(updated.status))
+        || (filters.overdue && updated.status === "done");
+      applyCompletion(task, updated.status, removed);
+
+      // Only a changed filter or sort order can affect neighbouring rows.
+      const query = taskFilterQuery(filters);
+      const reordered = filters.ordering === "status" || filters.ordering === "-status";
+      if (view === "list" && (removed || reordered)) {
+        if (removed && page > 1 && list?.results.length === 1) {
+          const next = new URLSearchParams(paramsString);
+          next.set("page", String(page - 1));
+          navigate(next);
+          return;
+        }
+        const data = await getTasks(accessToken, workspace.slug, project.id, { ...query, page, page_size: 20 });
+        if (currentCollection.current === collectionKey) setList(data);
+      } else if (view === "board" && (reordered || (removed && columns[task.board_list]?.hasMore))) {
+        const column = await readBoardColumn(accessToken, workspace.slug, project.id, query, task.board_list, columns[task.board_list]!.page);
+        if (currentCollection.current === collectionKey) setColumns(current => ({ ...current, [task.board_list]: column }));
+      }
     } catch (error) {
+      if (currentCollection.current !== collectionKey) return;
+      if (!saved) applyCompletion(task, task.status);
       setNotice(error instanceof Error ? error.message : "Unable to save task.");
     } finally {
-      setPendingCompletion(null);
       setMutationBusy(false);
     }
   }
 
   function completion(task: TaskCard) {
-    return <input type="checkbox" className={styles.completion} checked={(pendingCompletion?.id === task.id ? pendingCompletion.status : task.status) === "done"}
-      aria-label={ui("Complete task {0}", task.title)} disabled={mutationBusy}
+    return <input type="checkbox" className={styles.completion} checked={task.status === "done"}
+      aria-label={ui("Complete task {0}", task.title)} disabled={mutationBusy || Boolean(loadingColumn)}
       onChange={() => void toggleCompletion(task)} />;
   }
 
@@ -541,11 +577,6 @@ export default function TasksPage() {
   const priority = (task: TaskCard) => (
     <span className={`${styles.priority} ${styles[task.priority]}`}>
       {ui(task.priority.charAt(0).toUpperCase() + task.priority.slice(1))}
-    </span>
-  );
-  const badge = (task: TaskCard) => (
-    <span className={`${styles.badge} ${styles[task.status]}`}>
-      {ui(taskStatuses.find((status) => status.value === task.status)?.label ?? "")}
     </span>
   );
   const due = (task: TaskCard, year = false) =>
@@ -732,6 +763,8 @@ export default function TasksPage() {
                 </option>
               ))}
             </select>
+            <TaskOrderingSelect value={filters.ordering}
+              onChange={ordering => applyFilters({ ...filters, ordering })} />
             <button
               type="button"
               className={`${styles.iconButton} ${styles.desktopFilters}`}
@@ -740,14 +773,21 @@ export default function TasksPage() {
             >
               <TaskIcon name="filter" />{ui("Filters")}
             </button>
+            <button
+              type="button"
+              className={`${styles.iconButton} ${styles.mobileFilter}`}
+              aria-label={ui("Task filters and view")}
+              onClick={() => setFiltering(true)}
+            >
+              <TaskIcon name="filter" />{ui("Filters")}
+            </button>
+            {canDelete && view === "board" && (
+              <button type="button" className={`${styles.secondaryButton} ${styles.mobileAddList}`}
+                onClick={() => setListEditor("new")}>
+                <span aria-hidden="true">+</span>{ui("Add list")}
+              </button>
+            )}
           </div>
-          <button
-            className={`${styles.iconButton} ${styles.mobileFilter}`}
-            aria-label={ui("Task filters and view")}
-            onClick={() => setFiltering(true)}
-          >
-            <TaskIcon name="filter" />{ui("Filters")}
-          </button>
           <div className={styles.viewActions}>
             <div className={styles.toggle} aria-label={ui("Task view")}>
               {(["board", "list"] as const).map((mode) => (
@@ -770,7 +810,7 @@ export default function TasksPage() {
           </div>
         </div>
       )}
-      {(filtered || (view === "list" && total > 0)) && (
+      {filtered && (
         <div className={styles.chips}>
           {chips.map((chip) => (
             <button
@@ -783,20 +823,10 @@ export default function TasksPage() {
               <span aria-hidden="true">×</span>
             </button>
           ))}
-          {view === "list" && (
-            <button
-              className={`${styles.chip} ${styles.mobileSort}`}
-              onClick={() => setFiltering(true)}
-            >
-              {ui("Sort:")} {ui(orderingLabels[filters.ordering])}
-            </button>
-          )}
-          {filtered && (
-            <button
-              className={styles.clearButton}
-              onClick={() => applyFilters(emptyTaskFilters)}
-            >{ui("Clear all")}</button>
-          )}
+          <button
+            className={styles.clearButton}
+            onClick={() => applyFilters(emptyTaskFilters)}
+          >{ui("Clear all")}</button>
         </div>
       )}
       {error && (
@@ -840,11 +870,6 @@ export default function TasksPage() {
         <>
           {canDelete && (
             <div className={styles.listControls}>
-              {mobileList && (
-                <button className={styles.mobileEditList} onClick={() => setListEditor(mobileList)}>
-                  {ui("Edit list")}
-                </button>
-              )}
               <button className={styles.secondaryButton} onClick={() => setListEditor("new")}>
                 <span aria-hidden="true">+</span>{ui("Add list")}
               </button>
@@ -854,20 +879,22 @@ export default function TasksPage() {
             className={styles.mobileStatusTabs}
             aria-label={ui("Board lists")}
           >
-            {visibleLists.map(({ id }, index) => (
-              <div key={id} className={styles.mobileSlot} data-board-list={id}
-                data-insert={insertion?.id === id ? insertion.side : undefined}>
-                {listGrip(id, index)}
-                <button
-                  className={mobileList?.id === id ? styles.selectedPill : styles.pill}
-                  aria-pressed={mobileList?.id === id}
-                  onClick={() => setActiveList(id)}
-                >
-                  {listName(id)} ·{" "}
-                  {formatNumber(columns[id]?.count || 0)}
-                </button>
-              </div>
-            ))}
+            <div className={styles.mobileSlots}>
+              {visibleLists.map(({ id }, index) => (
+                <div key={id} className={styles.mobileSlot} data-board-list={id}
+                  data-insert={insertion?.id === id ? insertion.side : undefined}>
+                  {listGrip(id, index, true)}
+                  <button
+                    className={mobileList?.id === id ? styles.selectedPill : styles.pill}
+                    aria-pressed={mobileList?.id === id}
+                    onClick={() => setActiveList(id)}
+                  >
+                    {listName(id)} ·{" "}
+                    {formatNumber(columns[id]?.count || 0)}
+                  </button>
+                </div>
+              ))}
+            </div>
           </div>
           <div className={styles.board} aria-busy={mutationBusy}>
             {visibleLists.map((item, index) => (
@@ -907,7 +934,7 @@ export default function TasksPage() {
                     key={task.id}
                     data-task-id={task.id}
                     className={`${styles.taskCard} ${dragged?.id === task.id ? styles.dragging : ""} ${dropTarget === task.id ? styles.dropBefore : ""}`}
-                    draggable={!mutationBusy && !loadingColumn}
+                    draggable={filters.ordering === "position" && !mutationBusy && !loadingColumn}
                     onPointerDown={() => { draggedSincePointerDown.current = false; }}
                     onClick={(event) => {
                       if (!draggedSincePointerDown.current &&
@@ -1046,7 +1073,7 @@ export default function TasksPage() {
                           <span className={task.status === "done" ? styles.completedTitle : undefined}>{task.title}</span>
                         </button>
                       </td>
-                      <td>{completion(task)} {badge(task)}</td>
+                      <td>{completion(task)}</td>
                       <td>{priority(task)}</td>
                       <td>{assignee(task, true)}</td>
                       <td>{due(task, true)}</td>
@@ -1063,10 +1090,7 @@ export default function TasksPage() {
                     openTask(task.id);
                 }}>
                   <div className={styles.cardTitle}>
-                    <div className={styles.mobileTaskMeta}>
-                      {priority(task)}
-                      {badge(task)}
-                    </div>
+                    {priority(task)}
                     {completion(task)}
                   </div>
                   <button className={styles.titleButton} onClick={() => openTask(task.id)}>
@@ -1126,38 +1150,13 @@ export default function TasksPage() {
           }}
         />
       )}
-      {placing && canDelete && (
-        <TaskDialog title={ui("Reorder list")} description={listName(placing.id)} onClose={() => setPlacing(null)}>
-          <form className={styles.form} onSubmit={(event) => {
-            event.preventDefault();
-            void reorderList(placing.id, placing.target);
-          }}>
-            <div className={styles.field}>
-              <label htmlFor="list-position">{ui("List position")}</label>
-              <select id="list-position" value={placing.target}
-                onChange={(event) => setPlacing({ ...placing, target: event.target.value })}>
-                {visibleLists.map(({ id }, index) => (
-                  <option value={id} key={id}>{formatNumber(index + 1)} · {listName(id)}</option>
-                ))}
-              </select>
-            </div>
-            <div className={styles.actions}>
-              <button type="button" className={styles.secondaryButton} onClick={() => setPlacing(null)}>
-                {ui("Cancel")}
-              </button>
-              <button className={styles.primaryButton} disabled={placing.id === placing.target || mutationBusy}>
-                {ui("Save changes")}
-              </button>
-            </div>
-          </form>
-        </TaskDialog>
-      )}
       {listEditor && accessToken && canDelete && (
         <BoardListDialog
           token={accessToken}
           slug={workspace.slug}
           projectId={project.id}
           list={listEditor === "new" ? null : listEditor}
+          lists={visibleLists}
           onClose={() => setListEditor(null)}
           onSaved={(saved) => {
             setListEditor(null);
@@ -1175,8 +1174,9 @@ export default function TasksPage() {
           busy={saving}
         >
           <TaskForm
+            scope={{ token: accessToken, slug: workspace.slug, projectId: project.id }}
             lists={lists}
-            initial={taskInput(undefined, "todo", creating.id)}
+            initial={{ ...taskInput(undefined, "todo", creating.id), start_date: currentDay.toISOString().slice(0, 10) }}
             {...memberProps}
             onBusyChange={setSaving}
             onCancel={() => setCreating(null)}

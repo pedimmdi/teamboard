@@ -6,14 +6,16 @@ import {
   createBoardList,
   createBoardLists,
   deleteBoardList,
+  moveBoardList,
   renameBoardList,
   type BoardList,
 } from "@/lib/api";
 import { useWorkspaceLocale } from "@/lib/workspace-locale";
 import TaskDialog from "./task-dialog";
-import { boardListName } from "./task-utils";
+import { boardListName, listMoveTarget } from "./task-utils";
 import styles from "./tasks.module.css";
 
+const positions = ["First list", "Second list", "Third list", "Fourth list", "Fifth list", "Sixth list", "Seventh list"];
 const groups: Record<string, string[]> = {
   Custom: [],
   Workflow: ["To Do", "In Progress", "In Review", "Done"],
@@ -22,21 +24,25 @@ const groups: Record<string, string[]> = {
 };
 
 export default function BoardListDialog({
-  token, slug, projectId, list, onClose, onSaved,
+  token, slug, projectId, list, lists, onClose, onSaved,
 }: {
   token: string;
   slug: string;
   projectId: string;
   list: BoardList | null;
+  lists: BoardList[];
   onClose: () => void;
   onSaved: (list: BoardList | null) => void;
 }) {
   const { ui, formatNumber } = useWorkspaceLocale();
   const original = list ? boardListName(list, ui) : "";
   const [name, setName] = useState(original);
+  const [target, setTarget] = useState(list?.id ?? "");
   const [group, setGroup] = useState("Custom");
   const names = groups[group].map(label => ui(label));
-  const valid = names.length > 0 || (name.trim() !== "" && name.trim() !== original);
+  const before = list ? listMoveTarget(lists, list.id, target) : undefined;
+  const renamed = name.trim() !== original;
+  const valid = names.length > 0 || (name.trim() !== "" && (renamed || before !== undefined));
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -50,6 +56,9 @@ export default function BoardListDialog({
       if (confirming && list) {
         await deleteBoardList(token, slug, projectId, list.id);
         onSaved(null);
+      } else if (list && before !== undefined) {
+        const ordered = await moveBoardList(token, slug, projectId, list.id, before, renamed ? name.trim() : undefined);
+        onSaved(ordered.find(item => item.id === list.id) ?? null);
       } else if (list) {
         onSaved(await renameBoardList(token, slug, projectId, list.id, name.trim()));
       } else if (names.length) {
@@ -97,21 +106,32 @@ export default function BoardListDialog({
                 {names.map(label => <li key={label}>{label}</li>)}
               </ol>
             ) : (
-              <div className={styles.field}>
-                <label htmlFor="board-list-name">{ui("List name")}</label>
-                <input
-                  id="board-list-name"
-                  value={name}
-                  maxLength={100}
-                  required
-                  disabled={busy}
-                  onChange={(event) => setName(event.target.value)}
-                />
+              <div className={styles.listFields}>
+                <div className={styles.field}>
+                  <label htmlFor="board-list-name">{ui("List name")}</label>
+                  <input
+                    id="board-list-name"
+                    value={name}
+                    maxLength={100}
+                    required
+                    disabled={busy}
+                    onChange={(event) => setName(event.target.value)}
+                  />
+                </div>
+                {list && <div className={styles.field}>
+                  <label htmlFor="list-position">{ui("List position")}</label>
+                  <select id="list-position" value={target} disabled={busy || lists.length < 2}
+                    onChange={event => setTarget(event.target.value)}>
+                    {lists.map((item, index) => (
+                      <option value={item.id} key={item.id}>{ui(positions[index] ?? "List {0}", index + 1)}</option>
+                    ))}
+                  </select>
+                </div>}
               </div>
             )}
           </>
         )}
-        <div className={styles.actions}>
+        <div className={list && !confirming ? styles.listActions : styles.actions}>
           {list && !confirming && (
             <button type="button" className={styles.removeAction} disabled={busy}
               onClick={() => { setError(""); setConfirming(true); }}>

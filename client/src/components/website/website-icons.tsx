@@ -13,6 +13,7 @@ const paths = {
   inbox: <><rect x="3" y="5" width="18" height="14" rx="3" /><path d="m4 7 8 6 8-6" /></>,
   lock: <><rect x="5" y="10" width="14" height="11" rx="3" /><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3" /></>,
   check: <path d="m5 12 4 4L19 6" />,
+  code: <path d="m7 7-5 5 5 5m10-10 5 5-5 5m-3-13-4 16" />,
 };
 
 export function WebsiteIcon({ name, ...props }: SVGProps<SVGSVGElement> & { name: keyof typeof paths }) {

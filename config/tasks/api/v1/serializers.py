@@ -4,7 +4,7 @@ from rest_framework import serializers
 from drf_spectacular.utils import extend_schema_field
 
 from projects.models import ProjectMembership
-from tasks.models import BoardList, ChecklistItem, Task
+from tasks.models import BoardList, ChecklistItem, Task, TaskDependency
 
 
 User = get_user_model()
@@ -70,6 +70,7 @@ class BoardListBatchSerializer(serializers.Serializer):
 
 
 class BoardListMoveSerializer(serializers.Serializer):
+    name = serializers.CharField(max_length=100, required=False)
     before_list = serializers.UUIDField(
         allow_null=True, help_text="Move before this project list, or use null to move to the end.",
     )
@@ -155,7 +156,49 @@ class TaskSerializer(TaskCardSerializer):
         read_only_fields = fields
 
 
+class TaskDependencySerializer(serializers.Serializer):
+    task_id = serializers.UUIDField()
+    direction = serializers.ChoiceField(choices=["blocked_by", "blocking"])
+    kind = serializers.ChoiceField(choices=TaskDependency.Kind.choices, default=TaskDependency.Kind.FS)
+    title = serializers.CharField(read_only=True)
+
+    def validate(self, attrs):
+        # A PATCH can omit the entire array, but every submitted edge must be complete.
+        missing = {key: self.fields[key].error_messages["required"] for key in ("task_id", "direction")
+                   if key not in attrs}
+        if missing:
+            raise serializers.ValidationError(missing)
+        return attrs
+
+
+class TaskDetailSerializer(TaskSerializer):
+    dependencies = serializers.SerializerMethodField()
+
+    class Meta(TaskSerializer.Meta):
+        fields = TaskSerializer.Meta.fields + ("dependencies",)
+        read_only_fields = fields
+
+    @extend_schema_field(TaskDependencySerializer(many=True))
+    def get_dependencies(self, task):
+        edges = TaskDependency.objects.filter(
+            models.Q(predecessor=task) | models.Q(successor=task),
+            predecessor__project_id=task.project_id, successor__project_id=task.project_id,
+        ).select_related("predecessor", "successor").only(
+            "predecessor__title", "successor__title", "kind",
+        )
+        result = []
+        for edge in edges:
+            incoming = edge.successor_id == task.pk
+            other = edge.predecessor if incoming else edge.successor
+            result.append({
+                "task_id": str(other.pk), "title": other.title, "kind": edge.kind,
+                "direction": "blocked_by" if incoming else "blocking",
+            })
+        return result
+
+
 class TaskCreateSerializer(serializers.Serializer):
+    dependencies = TaskDependencySerializer(many=True, required=False)
     checklist = serializers.ListField(
         child=serializers.CharField(max_length=200), required=False, max_length=100,
     )
@@ -199,6 +242,7 @@ class TaskCreateSerializer(serializers.Serializer):
 
 
 class TaskUpdateSerializer(serializers.Serializer):
+    dependencies = TaskDependencySerializer(many=True, required=False)
     collaborators = serializers.ListField(child=ProjectAssigneeField(), required=False, max_length=50)
     board_list = serializers.UUIDField(required=False)
 

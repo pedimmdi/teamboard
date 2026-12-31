@@ -1,6 +1,6 @@
 from django.contrib.auth import get_user_model
 from django.db.models import Case, When, Value, IntegerField, F, Window, Count
-from django.db.models.functions import RowNumber
+from django.db.models.functions import Lower, RowNumber
 from accounts.dates import account_day
 from django.shortcuts import get_object_or_404
 from django.core.exceptions import ValidationError as DjangoValidationError
@@ -43,6 +43,7 @@ from .serializers import (
     BoardListMoveSerializer,
     BoardListRenameSerializer,
     TaskSerializer,
+    TaskDetailSerializer,
     TaskCardSerializer,
     TaskCreateSerializer,
     TaskUpdateSerializer,
@@ -241,7 +242,7 @@ class BoardListMoveView(BoardListBaseView):
         summary="Create project task",
         operation_id="tasks_create",
         request=TaskCreateSerializer,
-        responses={201: TaskSerializer},
+        responses={201: TaskDetailSerializer},
     ),
 )
 class TaskListCreateView(generics.GenericAPIView):
@@ -377,77 +378,35 @@ class TaskListCreateView(generics.GenericAPIView):
         )
         return queryset
 
+    @staticmethod
+    def task_ordering(ordering):
+        descending = ordering.startswith("-")
+        field = ordering[1:] if descending else ordering
+        if field not in {"created_at", "updated_at", "due_date", "title", "priority", "status", "position"}:
+            raise ValidationError({"ordering": "Invalid ordering field."})
+
+        expression = F(field)
+        if field in ("priority", "status"):
+            values = Task.Priority.values if field == "priority" else Task.Status.values
+            expression = Case(
+                *(When(**{field: value}, then=Value(rank)) for rank, value in enumerate(values)),
+                output_field=IntegerField(),
+            )
+        elif field == "title":
+            expression = Lower(field)
+
+        direction = expression.desc if descending else expression.asc
+        # Both paginated reads and the per-column window need the same tie breaker.
+        return [direction(nulls_last=True if field == "due_date" else None), F("pk").desc()]
+
     def get(self, request, *args, **kwargs):
         queryset = self.filtered_tasks(request, **kwargs)
-        # Ordering
-        ordering = request.query_params.get(
-            "ordering",
-            "-created_at",
-        )
-
-        allowed_ordering_fields = {
-            "created_at",
-            "updated_at",
-            "due_date",
-            "title",
-            "priority",
-            "status",
-            "position",
-        }
-
-        descending = ordering.startswith("-")
-        ordering_field = (
-            ordering[1:] if descending else ordering
-        )
-
-        if ordering_field not in allowed_ordering_fields:
-            raise ValidationError({
-                "ordering": "Invalid ordering field."
-            })
-
-        if ordering_field in ("priority", "status"):
-            if ordering_field == "priority":
-                rank_field = "priority_rank"
-                rank_expression = Case(
-                    When(priority=Task.Priority.LOW, then=Value(1)),
-                    When(priority=Task.Priority.MEDIUM, then=Value(2)),
-                    When(priority=Task.Priority.HIGH, then=Value(3)),
-                    When(priority=Task.Priority.URGENT, then=Value(4)),
-                    output_field=IntegerField(),
-                )
-            else:
-                rank_field = "status_rank"
-                rank_expression = Case(
-                    When(status=Task.Status.TODO, then=Value(1)),
-                    When(status=Task.Status.DONE, then=Value(2)),
-                    output_field=IntegerField(),
-                )
-
-            queryset = queryset.annotate(
-                **{rank_field: rank_expression}
-            )
-
-            ordering_expression = (
-                F(rank_field).desc()
-                if descending
-                else F(rank_field).asc()
-            )
-
-        elif ordering_field == "due_date":
-            ordering_expression = (
-                F("due_date").desc(nulls_last=True)
-                if descending
-                else F("due_date").asc(nulls_last=True)
-            )
-
-        else:
-            ordering_expression = ordering
-
-        # Secondary ordering ensures stable pagination.
-        queryset = queryset.order_by(
-            ordering_expression,
-            "-pk",
-        )
+        ordering = request.query_params.get("ordering", "-created_at")
+        terms = self.task_ordering(ordering)
+        if ordering == "position" and "board_list" not in request.query_params:
+            # Positions are relative to each list, so follow the board's list order first.
+            terms.insert(0, F("board_list__position").asc())
+        queryset = queryset.order_by(*terms)
 
         page = self.paginate_queryset(queryset)
 
@@ -484,7 +443,7 @@ class TaskListCreateView(generics.GenericAPIView):
             **serializer.validated_data,
         )
 
-        output = TaskSerializer(
+        output = TaskDetailSerializer(
             task,
             context={"request": request},
         )
@@ -509,13 +468,18 @@ class BoardSnapshotView(generics.GenericAPIView):
     @extend_schema(
         tags=["Tasks"], summary="Load the first page of every board list in a single request",
         parameters=[
-            OpenApiParameter(name=key, type=OpenApiTypes.STR)
-            for key in ("status", "priority", "assignee", "search", "due_before", "overdue")
+            *(OpenApiParameter(name=key, type=OpenApiTypes.STR)
+              for key in ("status", "priority", "assignee", "search", "due_before", "overdue")),
+            OpenApiParameter(
+                name="ordering", type=OpenApiTypes.STR,
+                description="Order within each list using the task list ordering fields. Default: position.",
+            ),
         ],
         responses=BoardColumnSerializer(many=True),
     )
     def get(self, request, **kwargs):
         queryset = TaskListCreateView.filtered_tasks(request, **kwargs)
+        ordering = TaskListCreateView.task_ordering(request.query_params.get("ordering", "position"))
         lists = BoardList.objects.filter(project_id=kwargs["project_id"])
         columns = {item.pk: {"board_list": item, "count": 0, "results": []} for item in lists}
         cards = queryset.prefetch_related(None).select_related(None).select_related("assignee__profile").only(
@@ -523,7 +487,7 @@ class BoardSnapshotView(generics.GenericAPIView):
             "due_date", "position",
         )
         rows = cards.annotate(
-            row=Window(RowNumber(), partition_by="board_list_id", order_by=[F("position").asc(), F("pk").desc()]),
+            row=Window(RowNumber(), partition_by="board_list_id", order_by=ordering),
             total=Window(Count("pk"), partition_by="board_list_id"),
         ).filter(row__lte=4).order_by("board_list_id", "row")
         for task in rows:
@@ -540,14 +504,14 @@ class BoardSnapshotView(generics.GenericAPIView):
         tags=["Tasks"],
         summary="Retrieve task details",
         operation_id="tasks_retrieve",
-        responses={200: TaskSerializer},
+        responses={200: TaskDetailSerializer},
     ),
     patch=extend_schema(
         tags=["Tasks"],
         summary="Update task",
         operation_id="tasks_update",
         request=TaskUpdateSerializer,
-        responses={200: TaskSerializer},
+        responses={200: TaskDetailSerializer},
     ),
     delete=extend_schema(
         tags=["Tasks"],
@@ -558,7 +522,7 @@ class BoardSnapshotView(generics.GenericAPIView):
 )
 class TaskDetailView(generics.GenericAPIView):
     permission_classes = [permissions.IsAuthenticated]
-    serializer_class = TaskSerializer
+    serializer_class = TaskDetailSerializer
     http_method_names = [
         "get",
         "patch",
@@ -578,7 +542,7 @@ class TaskDetailView(generics.GenericAPIView):
     def get(self, request, *args, **kwargs):
         task = self.get_task()
 
-        serializer = TaskSerializer(
+        serializer = TaskDetailSerializer(
             task,
             context={"request": request},
         )
@@ -612,9 +576,10 @@ class TaskDetailView(generics.GenericAPIView):
             assignee=changes.get("assignee"),
             update_assignee="assignee" in changes,
             collaborators=changes.get("collaborators"),
+            dependencies=changes.get("dependencies"),
         )
 
-        output = TaskSerializer(
+        output = TaskDetailSerializer(
             task,
             context={"request": request},
         )

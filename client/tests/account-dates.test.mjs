@@ -21,6 +21,15 @@ test("calendar choice is independent of language and civil dates stay put", () =
   assert.equal(formatAccountDate("invalid", "en", "gregory", "UTC"), "—");
 });
 
+test("English Gregorian dates put the day before the month and year", () => {
+  const format = (value, options) => formatAccountDate(value, "en", "gregory", "Asia/Tehran", options);
+  assert.equal(format("2026-11-22", { dateStyle: "long" }), "22 November 2026");
+  assert.equal(format("2026-11-22T22:00:00Z", { dateStyle: "medium" }), "23 Nov 2026");
+  assert.equal(format("2026-11-22", { day: "numeric", month: "short" }), "22 Nov");
+  assert.match(format("2026-11-22T22:00:00Z", { timeStyle: "short" }), /^1:30\s*am$/i);
+  assert.equal(format("2026-11-22T22:00:00Z", { timeStyle: "short", hourCycle: "h23" }), "01:30");
+});
+
 test("Solar Hijri form dates round-trip as Gregorian ISO values", () => {
   assert.equal(formatPersianInput("2026-03-21T09:30"), "1405/01/01 09:30");
   assert.equal(parsePersianInput("۱۴۰۵/۰۱/۰۱ ۰۹:۳۰", true), "2026-03-21T09:30");

@@ -55,7 +55,9 @@ export function articleMetadata(item: Post, locale: WebsiteLocale) {
   const contentLocale = locale === "fa" && !translated ? "en" : locale;
   const description = item.seo_description?.trim() || articleDescription(item.title, item.excerpt, contentLocale);
   const path = `/blog/${encodeURIComponent(item.slug)}`;
-  const metadata = publicMetadata(item.seo_title?.trim() || item.title, description, path, contentLocale, translated);
+  const title = item.seo_title?.trim() || item.title;
+  const brand = contentLocale === "fa" ? "تیم بورد" : "TeamBoard";
+  const metadata = publicMetadata(title, description, path, contentLocale, translated);
   const url = blogImageUrl(item.cover_image);
   const image = url && {
     url, alt: item.cover_alt || item.title,
@@ -63,6 +65,7 @@ export function articleMetadata(item: Post, locale: WebsiteLocale) {
   };
   return {
     ...metadata,
+    title: { absolute: /TeamBoard|تیم بورد/.test(title) ? title : `${title} | ${brand}` },
     description,
     robots: contentLocale === locale ? metadata.robots : { index: false, follow: true },
     openGraph: {
@@ -88,7 +91,7 @@ export function publicMetadata(
   const page = path.split(/[/?]/)[1] || "home";
   const image = { url: `/brand/${locale}-${page}.png`, width: 1200, height: 630, alt: title };
   return {
-    title: { absolute: /TeamBoard|تیم بورد/.test(title) ? title : `${title} | ${locale === "fa" ? "تیم بورد" : "TeamBoard"}` },
+    title: { absolute: title },
     description,
     robots: { index: true, follow: true },
     alternates: { canonical, languages: hasAlternate ? languageUrls(path) : undefined },

@@ -112,6 +112,7 @@ for (const locale of ["en", "fa"]) {
               }
             }
             if (route === "chat") {
+              await expect(page.getByRole("log")).toHaveCSS("direction", isPersian ? "ltr" : "rtl");
               const send = page.getByRole("button", { name: label("Send message", "ارسال پیام"), exact: true });
               await expect(send).toBeVisible();
               const bar = await page.getByRole("navigation", { name: label("Dashboard", "داشبورد"), exact: true }).boundingBox();

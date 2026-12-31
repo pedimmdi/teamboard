@@ -136,6 +136,11 @@ button.attach { display: grid; place-items: center; width: 36px; border: 0; colo
 .dialogForm label { display: grid; gap: 6px; }
 .srOnly { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
 
+@media (max-width: 1100px) {
+  :is(.messages, .sidebar, .composer) { direction: var(--scroll-direction); }
+  :is(.messages, .sidebar, .composer) > :not([dir]) { direction: var(--content-direction); }
+}
+
 @media (max-width: 767px) {
   /* Workspace chat needs space for page padding and the back button. */
   .chats { --chat-height: max(320px, 100cqh - 32px - 48px); gap: 0; }

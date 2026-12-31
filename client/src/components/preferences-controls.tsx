@@ -18,7 +18,7 @@ export function PreferencesControls({ alternateHref, compact = false, expanded =
   const languageName = nextLocale === "fa" ? "فارسی" : "EN";
 
   function changeLocale() {
-    setLocale(nextLocale);
+    setLocale(nextLocale, true);
     router.refresh();
   }
 
@@ -26,7 +26,7 @@ export function PreferencesControls({ alternateHref, compact = false, expanded =
     <div className={styles.controls} role="group" aria-label={t("Appearance and language", "ظاهر و زبان")}>
       {alternateHref ? (
         <a className={styles.button} href={alternateHref} hrefLang={nextLocale}
-          aria-label={languageLabel} onClick={() => setLocale(nextLocale)}>
+          aria-label={languageLabel} onClick={() => setLocale(nextLocale, true)}>
           <span lang={nextLocale}>{expanded && nextLocale === "en" ? "English" : languageName}</span>
         </a>
       ) : (

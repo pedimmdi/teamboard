@@ -151,6 +151,18 @@ class BoardListTests(APITestCase):
         last = self.add_list("New")
         self.assertEqual(self.client.get(self.lists).json()[-1]["id"], last)
 
+    def test_rename_and_reorder_list_in_one_request(self):
+        a, b = (self.add_list(name) for name in ("A", "B"))
+        url = f"{self.lists}{b}/move/"
+        original = self.client.get(self.lists).json()
+        for payload in [{"before_list": b, "name": "New"}, {"before_list": a, "name": " "}]:
+            self.assertEqual(self.client.post(url, payload, format="json").status_code, 400)
+            self.assertEqual(self.client.get(self.lists).json(), original)
+        result = self.client.post(url, {"before_list": a, "name": "New"}, format="json")
+        self.assertEqual(result.status_code, 200)
+        self.assertEqual([(row["id"], row["name"]) for row in result.json()], [(b, "New"), (a, "A")])
+        self.assertEqual(self.client.get(self.lists).json(), result.json())
+
     def test_invalid_or_deleted_anchor_does_not_reorder_lists(self):
         a, b, c = (self.add_list(name) for name in ("A", "B", "C"))
         self.assertEqual(self.client.delete(f"{self.lists}{b}/").status_code, 204)

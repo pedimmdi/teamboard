@@ -1,0 +1,32 @@
+{% extends "admin/base.html" %}
+{% load static i18n %}
+
+{% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | {{ site_title }}{% endblock %}
+{% block responsive %}
+  {{ block.super }}
+  <link rel="stylesheet" href="{% static 'teamboard/admin.css' %}">
+{% endblock %}
+{% block branding %}
+  {% get_current_language as language %}
+  <div id="site-name">
+    <a href="{% url 'admin:index' %}" aria-label="{% if language == 'fa' %}تیم بورد{% else %}TeamBoard{% endif %}">
+      <span aria-hidden="true">{% if language == 'fa' %}تیم{% else %}teamb{% endif %}</span>
+      <svg aria-hidden="true" viewBox="0 0 22 22" width="22" height="22" fill="none">
+        <path d="m5 11 4 4 8-8" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span aria-hidden="true">{% if language == 'fa' %}بورد{% else %}ard{% endif %}</span>
+    </a>
+  </div>
+  {% if not is_popup %}
+    <form class="admin-language" method="post" action="{% url 'admin:language' %}">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ request.get_full_path }}">
+      {% if language == 'fa' %}
+        <button name="language" value="en" lang="en" dir="ltr" aria-label="Switch to English">EN</button>
+      {% else %}
+        <button name="language" value="fa" lang="fa" dir="rtl" aria-label="تغییر زبان به فارسی">فارسی</button>
+      {% endif %}
+    </form>
+    {% if user.is_anonymous %}{% include "admin/color_theme_toggle.html" %}{% endif %}
+  {% endif %}
+{% endblock %}

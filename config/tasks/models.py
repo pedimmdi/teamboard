@@ -2,7 +2,7 @@ import uuid
 
 from django.conf import settings
 from django.db import models
-from django.db.models import Q
+from django.db.models import F, Q
 
 
 class Task(models.Model):
@@ -149,6 +149,26 @@ class Task(models.Model):
 
     def __str__(self):
         return self.title
+
+
+class TaskDependency(models.Model):
+    class Kind(models.TextChoices):
+        FS = "FS", "Finish-to-Start"
+        SS = "SS", "Start-to-Start"
+        FF = "FF", "Finish-to-Finish"
+        SF = "SF", "Start-to-Finish"
+
+    predecessor = models.ForeignKey(Task, on_delete=models.CASCADE, related_name="outgoing_dependencies")
+    successor = models.ForeignKey(Task, on_delete=models.CASCADE, related_name="incoming_dependencies")
+    kind = models.CharField(max_length=2, choices=Kind.choices, default=Kind.FS)
+
+    class Meta:
+        ordering = ["id"]
+        constraints = [
+            models.UniqueConstraint(fields=["predecessor", "successor"], name="unique_task_dependency"),
+            models.CheckConstraint(condition=~Q(predecessor=F("successor")), name="task_dependency_distinct"),
+            models.CheckConstraint(condition=Q(kind__in=["FS", "SS", "FF", "SF"]), name="task_dependency_kind"),
+        ]
 
 
 class TaskAttachment(models.Model):

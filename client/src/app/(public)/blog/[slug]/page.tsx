@@ -3,6 +3,7 @@ import { cache } from "react";
 import Link from "next/link";
 import Markdown from "react-markdown";
 import ArticleDate from "@/components/website/article-date";
+import PostList from "@/components/website/post-list";
 import ArticleDiscussion from "@/components/website/lazy-discussion";
 import { ArticleCover, MarkdownImage } from "@/components/website/article-image";
 import { notFound } from "next/navigation";
@@ -114,11 +115,9 @@ export default async function Article({ params }: ArticleProps) {
         <div className={styles.markdown}>
           <Markdown skipHtml remarkPlugins={[normalizeHeadings]} components={{ img: MarkdownImage }}>{item.content ?? ""}</Markdown>
         </div>
-        {related.length > 0 && <section>
-          <h2>{contentLocale === "fa" ? "مطالب دیگر وبلاگ" : "More from the blog"}</h2>
-          <ul>{related.map(post => <li key={post.id}>
-            <Link href={websitePath("/blog/" + encodeURIComponent(post.slug), contentLocale)}>{post.title}</Link>
-          </li>)}</ul>
+        {related.length > 0 && <section className={styles.relatedPosts} aria-labelledby="related-posts">
+          <h2 id="related-posts">{websiteCopy[contentLocale].moreFromBlog}</h2>
+          <PostList items={related} locale={contentLocale} headingLevel={3} compact />
         </section>}
       </div>
       <ArticleDiscussion slug={item.slug} locale={locale} />

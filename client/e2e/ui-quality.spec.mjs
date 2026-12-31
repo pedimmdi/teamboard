@@ -119,17 +119,91 @@ for (const [locale, theme, width] of [
     await expect(page.getByRole("button", { name: /Quality task/ }).filter({ visible: true }).first()).toBeVisible();
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
+    const sort = page.getByRole("combobox", { name: label("Sort by", "مرتب‌سازی بر اساس") });
+    const mobile = width < 1100;
+    const filterButton = page.getByRole("button", {
+      name: mobile ? label("Task filters and view", "فیلترها و نمای کارها") : label("All task filters", "همهٔ فیلترهای کار"),
+    });
+    const filters = page.getByRole("dialog", { name: label("Filters", "فیلترها") });
+    const filterSort = filters.locator("#task-ordering");
+    const apply = filters.getByRole("button", { name: label("Apply filters", "اعمال فیلترها") });
+    if (mobile) {
+      await expect(sort).toHaveCount(0);
+      await filterButton.click();
+    }
+    const ordering = mobile ? filterSort : sort;
+    await expect(ordering).toHaveValue("position");
+    const options = ["position", "due_date", "-due_date", "title", "-title", "priority", "-priority", "status", "-status"];
+    const orderOptions = field => field.locator("option").evaluateAll(items => items.map(item => item.value));
+    expect(await orderOptions(ordering)).toEqual(options);
+    const cards = page.locator("article[data-task-id]");
+    await ordering.selectOption("title");
+    if (mobile) await apply.click();
+    await expect(page).toHaveURL(/ordering=title/);
+    await expect(cards.first()).toHaveAttribute("draggable", "false");
+    await page.getByRole("button", { name: /Show \d+ more|نمایش.*مورد دیگر/ }).filter({ visible: true }).first().click();
+    await expect(cards).toHaveCount(8);
+    await expect(cards.nth(7)).toContainText("Quality task 007");
+    const position = async field => {
+      const box = await field.boundingBox();
+      return fa ? -box.x : box.x;
+    };
+    if (mobile) {
+      const add = page.getByRole("button", { name: label("Add list", "افزودن فهرست"), exact: true });
+      expect(await position(filterButton)).toBeLessThan(await position(add));
+      expect((await filterButton.boundingBox()).y).toBe((await add.boundingBox()).y);
+      const filterBox = await filterButton.boundingBox();
+      const addBox = await add.boundingBox();
+      expect(Math.abs(fa ? filterBox.x - addBox.x - addBox.width : addBox.x - filterBox.x - filterBox.width)).toBeLessThanOrEqual(10);
+      await expect(page.getByRole("button", { name: label("Edit list", "ویرایش فهرست"), exact: true })).toHaveCount(0);
+    } else {
+      expect(await position(sort)).toBeLessThan(await position(filterButton));
+      const priority = page.getByRole("combobox", { name: label("Filter by priority", "فیلتر بر اساس اولویت") });
+      expect(await position(priority)).toBeLessThan(await position(sort));
+    }
+    await filterButton.click();
+    await expect(filters.locator("#task-ordering")).toHaveValue("title");
+    expect(await orderOptions(filters.locator("#task-ordering"))).toEqual(options);
+    await filters.locator("#task-ordering").selectOption("due_date");
+    await filters.getByRole("button", { name: label("Apply filters", "اعمال فیلترها") }).click();
+    if (!mobile) await expect(sort).toHaveValue("due_date");
+    await expect(cards).toHaveCount(4);
+    const dates = await cards.locator("time").evaluateAll(items => items.map(item => item.dateTime));
+    expect(dates).toHaveLength(4);
+    expect(new Set(dates).size).toBe(1);
+    if (mobile) await filterButton.click();
+    await ordering.selectOption("position");
+    if (mobile) await apply.click();
+    await expect(page).toHaveURL(/ordering=position/);
+    await expect(cards.first()).toHaveAttribute("draggable", "true");
+
     const trigger = page.getByRole("button", { name: label("New task", "کار جدید"), exact: true }).filter({ visible: true }).first();
+    await expect(trigger).toBeEnabled();
     await trigger.focus();
     await page.keyboard.press("Enter");
     const dialog = page.getByRole("dialog", { name: label("New task", "کار جدید"), exact: true });
     await expect(dialog).toBeVisible();
+    if (mobile) await expect(dialog).toHaveCSS("direction", fa ? "ltr" : "rtl");
+    await expect(dialog.getByText(label("Dependencies", "وابستگی‌ها"), { exact: false })).toBeVisible();
+    await expect(dialog.getByRole("combobox", { name: label("Dependency type", "نوع وابستگی") })).toHaveCount(0);
+    await expect(dialog.getByLabel(label("Start date", "تاریخ شروع"))).toHaveValue(new Date().toISOString().slice(0, 10));
+    await expect(dialog.getByLabel(label("Due date", "تاریخ سررسید"))).toHaveValue("");
     expect(await dialog.ariaSnapshot()).toContain(label("New task", "کار جدید"));
     for (let index = 0; index < 8; index++) {
       await page.keyboard.press(index < 4 ? "Tab" : "Shift+Tab");
       expect(await dialog.evaluate((element) => element.contains(document.activeElement))).toBe(true);
     }
     await checkAccessibility(page, '[role="dialog"]');
+    await dialog.getByText(label("Dependencies", "وابستگی‌ها"), { exact: false }).click();
+    const dependencySearch = dialog.getByRole("searchbox", { name: label("Search tasks", "جست‌وجوی کارها") });
+    await dependencySearch.fill("Quality task 23");
+    const matches = dialog.getByRole("radiogroup", { name: label("Select task", "انتخاب کار") });
+    await expect(matches.getByRole("radio")).toHaveCount(10);
+    await matches.getByRole("radio", { name: "Quality task 239" }).check();
+    await expect(dialog.getByRole("button", { name: label("Add dependency", "افزودن وابستگی") })).toBeEnabled();
+    await dependencySearch.fill("Quality task 213");
+    await expect(matches.getByRole("radio", { name: "Quality task 213" })).toBeChecked();
+    await dialog.getByText(label("Dependencies", "وابستگی‌ها"), { exact: false }).click();
     const assignee = dialog.getByRole("button", { name: new RegExp("^" + label("Assignee:", "مسئول:")) });
     await assignee.click();
     const picker = page.getByRole("dialog", { name: label("Assignee", "مسئول"), exact: true });
@@ -165,7 +239,15 @@ for (const [locale, theme, width] of [
     await task.click();
     const drawer = page.getByRole("dialog", { name: label("Task", "کار"), exact: true });
     const checklist = drawer.getByRole("button", { name: label("Checklist", "چک‌لیست"), exact: true });
-    if (width < 900) await checklist.click();
+    if (width < 900) {
+      const comments = drawer.getByRole("button", { name: new RegExp("^" + label("Comments", "نظرها")) });
+      await expect(comments).toHaveCSS("white-space", "nowrap");
+      await expect(comments.locator("span")).toBeVisible();
+      expect(await comments.evaluate(button => button.scrollWidth - button.clientWidth)).toBeLessThanOrEqual(1);
+      await checklist.click();
+    } else {
+      await expect(drawer.locator("[data-comment-thread]")).toHaveCSS("border-top-width", "1px");
+    }
     const input = drawer.getByRole("textbox", { name: label("Add an item", "افزودن مورد جدید") });
     await expect(input).toBeVisible();
     await expect.poll(() => drawer.evaluate(el => {
@@ -184,6 +266,14 @@ for (const [locale, theme, width] of [
     ]) {
       if (width < 900) await drawer.getByRole("button", { name: new RegExp("^" + tab) }).click();
       const field = drawer.getByRole("textbox", { name, exact: true });
+      if (mobile) {
+        const directions = await field.evaluate(node => {
+          let parent = node.parentElement;
+          while (parent && getComputedStyle(parent).overflowY !== "auto") parent = parent.parentElement;
+          return [getComputedStyle(parent).direction, getComputedStyle(node).direction, getComputedStyle(parent).scrollbarWidth];
+        });
+        expect(directions).toEqual(fa ? ["ltr", "rtl", "none"] : ["rtl", "ltr", "none"]);
+      }
       const original = await field.inputValue();
       await field.scrollIntoViewIfNeeded();
       await field.fill(Array.from({ length: lines }, (_, index) => label("Line ", "سطر ") + (index + 1)).join("\n"));
@@ -191,6 +281,14 @@ for (const [locale, theme, width] of [
       expect(await field.evaluate(el => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
       expect(await field.evaluate(el => el.scrollTop)).toBe(0);
       await field.fill(original);
+      if (mobile && tab === label("Details", "جزئیات")) {
+        await field.evaluate(node => {
+          let parent = node.parentElement;
+          while (parent && getComputedStyle(parent).overflowY !== "auto") parent = parent.parentElement;
+          parent.scrollTop = 0;
+        });
+        await page.screenshot({ path: info.outputPath("details.png") });
+      }
     }
     await page.keyboard.press("Escape");
     await expect(drawer).toBeHidden();

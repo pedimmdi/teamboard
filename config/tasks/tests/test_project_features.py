@@ -105,6 +105,56 @@ class ProjectFeaturesTests(APITestCase):
         perform(BackgroundJob.objects.get(kind=BackgroundJob.Kind.COMMENT_FILE, payload={"key": key}))
         self.assertFalse(self.storage.exists(key))
 
+    def test_dependencies_are_bidirectional_editable_and_scoped_to_the_project(self):
+        link = {"task_id": self.task, "direction": "blocked_by"}
+        second = self.create_task("Second", dependencies=[link], due_date="2026-03-14")
+        third = self.create_task("Third", due_date="2026-03-15")
+        url = self.tasks + second + "/"
+        first_url = self.tasks + self.task + "/"
+        self.assertEqual(self.client.get(url).json()["dependencies"], [{**link, "kind": "FS", "title": "Initial"}])
+        self.assertEqual(self.client.get(first_url).json()["dependencies"], [
+            {"task_id": second, "title": "Second", "kind": "FS", "direction": "blocking"},
+        ])
+        other = {"task_id": third, "direction": "blocking", "kind": "SS"}
+        response = self.client.patch(url, {"dependencies": [{**link, "kind": "FF"}, other]}, format="json")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.client.get(first_url).json()["dependencies"][0]["kind"], "FF")
+        self.assertEqual(self.client.get(self.tasks + third + "/").json()["dependencies"][0]["direction"], "blocked_by")
+        for invalid in [
+            [link, link], [{**link, "task_id": second}], [{**link, "kind": "XX"}],
+            [{"task_id": self.task}], [{"direction": "blocking"}],
+        ]:
+            with self.subTest(invalid=invalid):
+                self.assertEqual(self.client.patch(url, {"dependencies": invalid}, format="json").status_code, 400)
+        cycle = {"task_id": third, "direction": "blocked_by", "kind": "SF"}
+        existing = {"task_id": second, "direction": "blocking"}
+        response = self.client.patch(first_url, {"title": "Bad", "dependencies": [cycle, existing]}, format="json")
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(self.client.get(first_url).json()["title"], "Initial")
+        foreign = create_project(workspace=self.workspace, created_by=self.owner, name="Other")
+        foreign_task = Task.objects.create(project=foreign, title="Other", assignee=self.owner)
+        self.assertEqual(self.client.patch(url, {
+            "dependencies": [{**link, "task_id": str(foreign_task.pk)}],
+        }, format="json").status_code, 400)
+        self.assertEqual(self.client.patch(url, {"dependencies": []}, format="json").status_code, 200)
+        self.assertEqual(self.client.get(first_url).json()["dependencies"], [])
+        self.assertEqual(self.client.get(self.tasks + third + "/").json()["dependencies"], [])
+
+    def test_gantt_returns_only_visible_edges_and_checklist_counts(self):
+        source = self.create_task("Source", due_date="2026-03-11", checklist=["one", "two"])
+        task = Task.objects.get(pk=source)
+        task.checklist.filter(title="one").update(completed=True)
+        target = self.create_task("Target", due_date="2026-03-12", dependencies=[
+            {"task_id": source, "direction": "blocked_by", "kind": "SF"},
+            {"task_id": self.task, "direction": "blocking"},
+        ])
+        data = self.client.get(self.tasks + "gantt/", {"start": "2026-03-01", "end": "2026-03-30"}).json()
+        self.assertEqual(data["dependencies"], [{"predecessor": source, "successor": target, "kind": "SF"}])
+        row = next(row for row in data["results"] if row["id"] == source)
+        self.assertEqual((row["checklist_count"], row["checklist_completed"]), (2, 1))
+        self.client.delete(self.tasks + source + "/")
+        self.assertEqual(len(self.client.get(self.tasks + target + "/").json()["dependencies"]), 1)
+
     def test_gantt_date_bounds_milestones_unscheduled_and_partial_updates(self):
         span = self.create_task("Span", start_date="2026-03-01", due_date="2026-04-02")
         milestone = self.create_task("Milestone", due_date="2026-03-30", status="done")
@@ -151,3 +201,25 @@ class ProjectFeaturesTests(APITestCase):
         self.assertNotIn("checklist", cards[0])
         self.assertEqual(cards, [{key: task[key] for key in cards[0]} for task in page.json()["results"]])
         self.assertEqual(self.client.get(self.tasks + "board/", {"status": "invalid"}).status_code, 400)
+
+    def test_board_ordering_matches_paginated_tasks_and_keeps_manual_positions(self):
+        column = Task.objects.get(pk=self.task).board_list
+        for i, title in enumerate(["Zulu", "bravo", "Alpha", "delta", "Charlie", "echo"]):
+            self.create_task(
+                title, board_list=str(column.pk), priority="high" if i % 2 else "low",
+                due_date=f"2026-03-0{6 - i}" if i < 5 else None,
+                status="done" if i % 2 else "todo",
+            )
+        snapshot = self.tasks + "board/"
+        manual = self.client.get(snapshot).json()[0]["results"]
+        for ordering in ("position", "title", "-title", "due_date", "-due_date", "-priority", "status", "-updated_at"):
+            with self.subTest(ordering=ordering):
+                result = self.client.get(snapshot, {"ordering": ordering}).json()[0]
+                page = self.client.get(self.tasks, {"ordering": ordering, "board_list": column.pk, "page_size": 4})
+                self.assertEqual(result["count"], 7)
+                self.assertEqual([task["id"] for task in result["results"]],
+                                 [task["id"] for task in page.json()["results"]])
+        self.assertEqual(self.client.get(snapshot).json()[0]["results"], manual)
+        self.assertEqual(self.client.get(snapshot, {"ordering": "assignee__email"}).status_code, 400)
+        titles = self.client.get(snapshot, {"ordering": "title"}).json()[0]["results"]
+        self.assertEqual([task["title"] for task in titles], ["Alpha", "bravo", "Charlie", "delta"])

@@ -8,10 +8,12 @@ import EmojiField from "@/components/ui/EmojiField";
 import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { ApiError, type BoardList, type ProjectMember, type TaskInput } from "@/lib/api";
 import AssigneePicker from "./assignee-picker";
+import TaskDependencies, { type TaskScope } from "./task-dependencies";
 import { boardListName, taskPriorities, overdueDays } from "./task-utils";
 import styles from "./tasks.module.css";
 
 export default function TaskForm({
+  scope,
   initial,
   lists,
   members,
@@ -28,6 +30,7 @@ export default function TaskForm({
   deleteAction,
   followers = [],
 }: {
+  scope: TaskScope;
   initial: TaskInput;
   lists: BoardList[];
   members: ProjectMember[];
@@ -256,6 +259,13 @@ export default function TaskForm({
         </p>
       )}
       {editing && description}
+      <TaskDependencies
+        scope={scope}
+        value={input.dependencies ?? []}
+        onChange={value => update("dependencies", value)}
+        disabled={busy || fileBusy}
+      />
+      {fieldError("dependencies")}
       {attachments}
       {!editing && <details className={styles.participants}>
         <summary>{ui("Checklist")} · {formatNumber(input.checklist?.length ?? 0)}</summary>

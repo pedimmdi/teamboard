@@ -10,7 +10,7 @@ export async function readBoardColumn(
   const results: TaskCard[] = [];
   for (let page = 1; ; page++) {
     const data = await getTasks(token, slug, projectId, {
-      ...query, board_list: id, ordering: "position", page, page_size: columnPageSize,
+      ordering: "position", ...query, board_list: id, page, page_size: columnPageSize,
     });
     results.push(...data.results);
     if (!data.next || page >= pages) return { count: data.count, hasMore: Boolean(data.next), page, results };

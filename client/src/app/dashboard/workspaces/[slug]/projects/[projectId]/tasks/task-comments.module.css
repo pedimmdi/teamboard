@@ -50,10 +50,15 @@
     flex-shrink: 0;
   }
   .tabs button {
-    flex: 1;
+    flex: 1 1 auto;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 3px;
+    white-space: nowrap;
     min-width: 0;
     padding-inline: 2px;
-    font-size: clamp(11px, 3.2vw, 13px);
+    font-size: clamp(10px, 3.2vw, 13px);
     font-weight: 600;
     min-height: 36px;
     border-radius: 8px;
@@ -62,6 +67,10 @@
     background: transparent;
   }
   .tabs button[aria-pressed="true"] { background: var(--surface); color: var(--primary); }
+  .tabs button span { font-size: .9em; }
+  @media (max-width: 350px) {
+    .tabs button span { display: none; }
+  }
 }
 .thread { min-width: 0; }
 .thread:not([hidden]) {

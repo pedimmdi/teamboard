@@ -10,6 +10,7 @@ import { websitePath, type WebsiteLocale } from "@/lib/website";
 import { websiteCopy } from "@/lib/website-copy";
 import Avatar from "@/components/ui/Avatar";
 import EmojiField from "@/components/ui/EmojiField";
+import ArticleDate from "./article-date";
 import { AuthEntry } from "./public-auth";
 import { WebsiteIcon } from "./website-icons";
 import styles from "./article-discussion.module.css";
@@ -72,7 +73,7 @@ function DiscussionPanel({ slug, locale, token, authorId, retrySession }: Props 
   token: string | null;
   retrySession: (() => void) | null;
 }) {
-  const { t, formatDate } = useLocale();
+  const { t } = useLocale();
   const copy = websiteCopy[locale];
   const numbers = new Intl.NumberFormat(locale);
   const returnPath = websitePath(`/blog/${encodeURIComponent(slug)}#comments`, locale);
@@ -248,7 +249,7 @@ function DiscussionPanel({ slug, locale, token, authorId, retrySession }: Props 
               <div className={styles.byline}>
                 <strong><bdi>{comment.author_name || (comment.is_own ? t("You", "شما") : t("Reader", "یکی از خوانندگان"))}</bdi></strong>
                 {comment.is_own && comment.author_name && <span className={styles.owner}>{t("You", "شما")}</span>}
-                <time dateTime={comment.created_at}>{formatDate(comment.created_at, { dateStyle: "medium", timeStyle: "short" })}</time>
+                <ArticleDate value={comment.created_at} language={locale} withTime />
               </div>
               {comment.reply_to && <ReplyPreview comment={comment.reply_to} />}
               <p dir="auto">{comment.content}</p>

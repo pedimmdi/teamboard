@@ -316,8 +316,13 @@ test("filter URLs reject malformed values and preserve valid multi-status and me
     utils.readTaskFilters(
       new URLSearchParams("ordering=invalid&assignee=-1&priority=invalid"),
     ).ordering,
-    "due_date",
+    "position",
   );
+  assert.equal(utils.readTaskFilters(new URLSearchParams()).ordering, "position");
+  assert.equal(utils.readTaskFilters(new URLSearchParams("ordering=due_date")).ordering, "due_date");
+  for (const removed of ["created_at", "-created_at", "-updated_at"]) {
+    assert.equal(utils.readTaskFilters(new URLSearchParams({ ordering: removed })).ordering, "position");
+  }
 });
 test("changing filters resets the page while retaining the open task and view", () => {
   const filters = {

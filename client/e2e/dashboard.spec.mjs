@@ -31,6 +31,7 @@ test("workspace dashboard supports scope, session restoration, views and mobile 
   await expect(publicHeader.getByRole("link", { name: "Open dashboard" })).toBeVisible();
   await publicHeader.getByRole("link", { name: "About" }).click();
   await expect(page).toHaveURL("/about");
+  await expect(page.getByRole("main").getByRole("link", { name: "Open dashboard" })).toHaveAttribute("href", "/dashboard");
   await publicHeader.getByRole("link", { name: "Open dashboard" }).click();
   await expect(page).toHaveURL(/\/workspaces\/[^/]+\/dashboard$/,{timeout:15000});
   await expect(dashboard.getByRole("article")).toHaveCount(2);
