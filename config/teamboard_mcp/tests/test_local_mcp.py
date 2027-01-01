@@ -241,24 +241,45 @@ class LocalMcpFlowTests(TransactionTestCase):
                 self.assertNotIn("teamboard-locale", response.cookies)
 
     def test_authorization_uses_supported_ui_locale_as_a_default(self):
-        response = self.browser.get("/oauth/authorize/", {**self.authorize, "ui_locales": "fr-CA FA-IR en-US"})
-        self.assertEqual(response.status_code, 302, response.content)
-        self.assertEqual(response.cookies["teamboard-locale"].value, "fa")
-        self.assertEqual(int(response.cookies["teamboard-locale"]["max-age"]), 600)
-        self.assertEqual(response.cookies["teamboard-locale"]["samesite"], "Lax")
+        for hints, expected in (
+            ("fr-CA FA-IR en-US", "fa"),
+            ("  EN-gb  fa-IR ", "en"),
+            ("fa en", "fa"),
+            ("en" + " " * 254, "en"),
+        ):
+            with self.subTest(hints=hints):
+                self.browser.cookies["teamboard-locale"] = "unsupported"
+                response = self.browser.get("/oauth/authorize/", {**self.authorize, "ui_locales": hints})
+                self.assertEqual(response.status_code, 302, response.content)
+                cookie = response.cookies["teamboard-locale"]
+                self.assertEqual(cookie.value, expected)
+                self.assertEqual(int(cookie["max-age"]), 600)
+                self.assertEqual(cookie["samesite"], "Lax")
+                self.assertFalse(cookie["secure"])
+                self.assertFalse(cookie["httponly"])
 
-        response = self.browser.get("/oauth/authorize/", {**self.authorize, "ui_locales": "en-US"})
-        self.assertEqual(response.status_code, 302, response.content)
-        self.assertNotIn("teamboard-locale", response.cookies)
-        self.assertEqual(self.browser.cookies["teamboard-locale"].value, "fa")
+    def test_authorization_preserves_user_locale_and_ignores_unsupported_hints(self):
+        for selected, hints in (("fa", "en-US"), ("en", "fa-IR")):
+            with self.subTest(selected=selected):
+                self.browser.cookies["teamboard-locale"] = selected
+                response = self.browser.get("/oauth/authorize/", {**self.authorize, "ui_locales": hints})
+                self.assertEqual(response.status_code, 302, response.content)
+                self.assertNotIn("teamboard-locale", response.cookies)
+                self.assertEqual(self.browser.cookies["teamboard-locale"].value, selected)
 
         self.browser.cookies.clear()
-        response = self.browser.get("/oauth/authorize/", {**self.authorize, "ui_locales": "fr-CA zh-Hant-TW"})
-        self.assertEqual(response.status_code, 302, response.content)
-        self.assertNotIn("teamboard-locale", response.cookies)
+        for hints in ("fr-CA zh-Hant-TW", "english farsi", "x-en x-fa"):
+            with self.subTest(hints=hints):
+                response = self.browser.get("/oauth/authorize/", {**self.authorize, "ui_locales": hints})
+                self.assertEqual(response.status_code, 302, response.content)
+                self.assertNotIn("teamboard-locale", response.cookies)
 
     def test_authorization_rejects_malformed_or_repeated_ui_locales(self):
-        for value in ("", "  ", "fa_IR", "fa/en", "fa\ten", "fa\nen", "fa-%", "fa-" + "a" * 254, ["en", "fa"]):
+        for value in (
+            "", "  ", "fa_IR", "fa/en", "fa\ten", "fa\nen", "fa-%", "fa-" + "a" * 254,
+            "en" + " " * 255, "fa; Path=/", "en\r\nSet-Cookie: injected=1", "en bad=tag",
+            "fa%0d%0a", "en\x00", "فا", ["en", "fa"],
+        ):
             with self.subTest(value=value):
                 response = self.browser.get("/oauth/authorize/", {**self.authorize, "ui_locales": value})
                 self.assertEqual(response.status_code, 400)

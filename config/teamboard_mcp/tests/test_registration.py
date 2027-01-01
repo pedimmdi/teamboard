@@ -209,6 +209,9 @@ def test_https_oauth_registration_consent_exchange_and_revocation(callback, loca
     else:
         assert start.cookies["teamboard-locale"].value == "en"
         assert start.cookies["teamboard-locale"]["secure"]
+        assert start.cookies["teamboard-locale"]["samesite"] == "Lax"
+        assert int(start.cookies["teamboard-locale"]["max-age"]) == 600
+        assert not start.cookies["teamboard-locale"]["httponly"]
     assert not urlsplit(start.headers["Location"]).query
     interaction = parse_qs(urlsplit(start.headers["Location"]).fragment)["interaction"][0]
     jwt = json_post("/api/v1/accounts/login/", {"email": user.email, "password": PASSWORD}).json()["access"]

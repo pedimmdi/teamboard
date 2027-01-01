@@ -87,8 +87,10 @@ def preferred_ui_locale(value):
         raise ValueError("Invalid UI locale tag.")
     for tag in tags:
         language = tag.split("-", 1)[0].lower()
-        if language in SUPPORTED_UI_LOCALES:
-            return language
+        if language == "en":
+            return "en"
+        if language == "fa":
+            return "fa"
     return None
 
 
