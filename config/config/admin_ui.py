@@ -1,8 +1,11 @@
+from urllib.parse import parse_qsl, urlencode, urlsplit
+
 from django.conf import settings
 from django.contrib.admin import AdminSite
 from django.contrib.admin.forms import AdminAuthenticationForm
+from django.core.exceptions import ValidationError
 from django.http import HttpResponseBadRequest, HttpResponseRedirect
-from django.urls import path, reverse
+from django.urls import Resolver404, path, resolve, reverse
 from django.utils import translation
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.csrf import csrf_protect
@@ -59,21 +62,65 @@ class AdminLanguageMiddleware:
             return response
 
 
-@require_POST
-@csrf_protect
-def change_language(request):
-    language = request.POST.get("language")
-    if language not in ADMIN_LANGUAGES:
-        return HttpResponseBadRequest()
-    index = reverse("admin:index")
-    target = request.POST.get("next", "")
+def _admin_return_url(request, index):
+    targets = request.POST.getlist("next")
+    if len(targets) != 1:
+        return index
+    target = targets[0]
     if not target.startswith(index) or not url_has_allowed_host_and_scheme(
         target, allowed_hosts=set(), require_https=request.is_secure(),
     ):
-        target = index
-    response = HttpResponseRedirect(target)
+        return index
+    if target != target.strip() or any(ord(char) < 32 or ord(char) == 127 for char in target):
+        return index
+
+    parts = urlsplit(target)
+    if parts.fragment or any(segment in {".", ".."} for segment in parts.path.split("/")):
+        return index
+    if any(marker in parts.path for marker in ("//", "\\", "%")):
+        return index
+
+    try:
+        match = resolve(parts.path)
+    except Resolver404:
+        return index
+    # Only return to rendered pages, excluding catch-all, redirect and action endpoints.
+    if match.namespace != "admin" or not match.url_name:
+        return index
+    if match.url_name not in {
+        "index", "login", "app_list", "password_change", "password_change_done", "auth_user_password_change",
+    } and not match.url_name.endswith(("_changelist", "_add", "_change", "_history", "_delete")):
+        return index
+    if "object_id" in match.kwargs:
+        object_id = match.kwargs["object_id"]
+        if "/" in object_id:
+            return index
+        try:
+            match.func.model_admin.model._meta.pk.to_python(object_id)
+        except ValidationError:
+            return index
+
+    destination = reverse(match.view_name, kwargs=match.kwargs)
+    if destination != parts.path:
+        return index
+    try:
+        query = urlencode(parse_qsl(parts.query, keep_blank_values=True, errors="strict"))
+    except UnicodeError:
+        return index
+    return f"{destination}?{query}" if query else destination
+
+
+@require_POST
+@csrf_protect
+def change_language(request):
+    requested_language = request.POST.get("language")
+    if requested_language not in ADMIN_LANGUAGES:
+        return HttpResponseBadRequest()
+    index = reverse("admin:index")
+    response = HttpResponseRedirect(_admin_return_url(request, index))
     response.set_cookie(
-        ADMIN_LANGUAGE_COOKIE, language, path=index, max_age=365 * 86400,
+        ADMIN_LANGUAGE_COOKIE, "en" if requested_language == "en" else "fa",
+        path=index, max_age=365 * 86400,
         secure=request.is_secure() or settings.SESSION_COOKIE_SECURE,
         httponly=True, samesite="Lax",
     )
