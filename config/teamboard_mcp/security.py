@@ -71,14 +71,32 @@ def is_loopback_http_url(value, *, origin=False):
         return False
 
 
+def _is_public_hostname(hostname):
+    if not 1 <= len(hostname) <= 253 or not hostname.isascii():
+        return False
+
+    labels = hostname.split(".")
+    if len(labels) < 2:
+        return False
+    for label in labels:
+        if not 1 <= len(label) <= 63 or label.startswith("-") or label.endswith("-"):
+            return False
+        if not all(char.isalnum() or char == "-" for char in label):
+            return False
+
+    suffix = labels[-1]
+    return suffix[0].isalpha() and suffix not in {
+        "localhost", "local", "internal", "test", "example", "invalid", "onion",
+    }
+
+
 def is_public_https_url(value, *, origin=False):
     try:
         parsed = urlsplit(value)
         hostname = parsed.hostname or ""
         return (
             parsed.scheme == "https" and parsed.netloc == hostname
-            and re.fullmatch(r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,62}", hostname)
-            and hostname.rsplit(".", 1)[-1] not in {"localhost", "local", "internal", "test", "example", "invalid", "onion"}
+            and _is_public_hostname(hostname)
             and not parsed.fragment and not (origin and (parsed.path or parsed.query))
             and not any(ord(character) <= 32 or character == "\\" for character in value)
         )

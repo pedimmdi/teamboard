@@ -17,6 +17,7 @@ from channels.testing import WebsocketCommunicator
 from chats.models import Conversation
 from django.contrib.auth import get_user_model
 from django.db import connections
+from django.http import HttpResponse
 from django.test import Client, TransactionTestCase
 from django.utils import timezone
 from oauth2_provider.models import (
@@ -26,7 +27,9 @@ from oauth2_provider.models import (
 )
 from workspaces.models import Workspace, WorkspaceMembership
 
-from teamboard_mcp.oauth import BROWSER_COOKIE
+from teamboard_mcp.models import AuthorizationInteraction
+from teamboard_mcp.oauth import BROWSER_COOKIE, BROWSER_COOKIE_SALT, INTERACTION_TTL
+from teamboard_mcp.security import digest
 from teamboard_mcp.tests.http import mcp_test_client
 from config import mcp_local_asgi
 
@@ -89,8 +92,11 @@ class LocalMcpFlowTests(TransactionTestCase):
         response = self.browser.get("/oauth/authorize/", self.authorize)
         self.assertEqual(response.status_code, 302, response.content)
         self.assertEqual(urlsplit(response["Location"]).path, "/ai/authorize")
-        self.assertTrue(response.cookies[BROWSER_COOKIE]["httponly"])
-        self.assertEqual(response.cookies[BROWSER_COOKIE]["samesite"], "Lax")
+        cookie = response.cookies[BROWSER_COOKIE]
+        self.assertTrue(cookie["httponly"])
+        self.assertFalse(cookie["secure"])
+        self.assertEqual(cookie["samesite"], "Lax")
+        self.assertEqual(int(cookie["max-age"]), INTERACTION_TTL.total_seconds())
         return parse_qs(urlsplit(response["Location"]).fragment)["interaction"][0]
 
     def consent_headers(self, interaction, access):
@@ -133,6 +139,47 @@ class LocalMcpFlowTests(TransactionTestCase):
             "code_verifier": VERIFIER,
             "resource": settings.MCP_LOCAL_RESOURCE,
         }
+
+    def test_authorization_replaces_untrusted_browser_cookies(self):
+        chosen = "a" * 64
+        invalid = HttpResponse()
+        invalid.set_signed_cookie(BROWSER_COOKIE, "invalid", salt=BROWSER_COOKIE_SALT)
+        for value in (chosen, "bad-value", invalid.cookies[BROWSER_COOKIE].value):
+            with self.subTest(value=value):
+                self.browser.cookies[BROWSER_COOKIE] = value
+                interaction = AuthorizationInteraction.objects.get(pk=self.begin())
+                self.assertNotEqual(interaction.browser_digest, digest(chosen))
+                self.assertNotEqual(interaction.browser_digest, digest("invalid"))
+                self.assertNotEqual(self.browser.cookies[BROWSER_COOKIE].value, value)
+
+    def test_consent_rejects_unsigned_tampered_and_expired_browser_cookies(self):
+        access = self.login(self.actor)
+        interaction = self.begin()
+        headers = self.consent_headers(interaction, access)
+        signed = self.browser.cookies[BROWSER_COOKIE].value
+        nonce = signed.split(":", 1)[0]
+        self.assertRegex(nonce, r"^[0-9a-f]{64}$")
+        self.assertEqual(AuthorizationInteraction.objects.get(pk=interaction).browser_digest, digest(nonce))
+        expired = HttpResponse()
+        with patch("django.core.signing.time.time", return_value=1):
+            expired.set_signed_cookie(BROWSER_COOKIE, nonce, salt=BROWSER_COOKIE_SALT)
+        for value in (nonce, signed + "x", expired.cookies[BROWSER_COOKIE].value):
+            with self.subTest(value=value):
+                self.browser.cookies[BROWSER_COOKIE] = value
+                self.assertEqual(self.browser.get("/api/v1/ai/consent/", headers=headers).status_code, 404)
+                self.assertEqual(self.decision(headers).status_code, 404)
+        self.browser.cookies[BROWSER_COOKIE] = signed
+        self.assertEqual(self.browser.get("/api/v1/ai/consent/", headers=headers).status_code, 200)
+
+    def test_parallel_authorizations_keep_the_same_browser_binding(self):
+        access = self.login(self.actor)
+        first = self.begin()
+        second = self.begin()
+        self.assertNotEqual(first, second)
+        for interaction in (first, second):
+            headers = self.consent_headers(interaction, access)
+            self.assertEqual(self.browser.get("/api/v1/ai/consent/", headers=headers).status_code, 200)
+            self.assertEqual(self.decision(headers).status_code, 200)
 
     def test_consent_requires_original_browser_frontend_and_reviewing_account(self):
         interaction = self.begin()

@@ -12,6 +12,7 @@ from .mcp_oauth_settings import OAUTH_LOGGING, oauth_settings
 from .production_logging import PRODUCTION_LOGGING
 from .production_settings import *  # noqa: F403
 
+_PRODUCTION_ORIGIN = "https://teamboardapp.ir"
 MCP_LOCAL_ISSUER = base.env("TEAMBOARD_MCP_ISSUER", default=base.FRONTEND_URL)
 MCP_LOCAL_FRONTEND_ORIGIN = base.FRONTEND_URL
 if not all(is_public_https_url(url, origin=True) for url in (MCP_LOCAL_ISSUER, MCP_LOCAL_FRONTEND_ORIGIN)):
@@ -21,7 +22,7 @@ try:
     defaults = {
         "https://chatgpt.com/connector_platform_oauth_redirect": "ChatGPT",
         "https://claude.ai/api/mcp/auth_callback": "Claude",
-    } if MCP_LOCAL_ISSUER == "https://teamboardapp.ir" else {}
+    } if MCP_LOCAL_ISSUER == _PRODUCTION_ORIGIN else {}
     MCP_CLIENT_CALLBACKS = json.loads(base.env("TEAMBOARD_MCP_ALLOWED_CALLBACKS", default=json.dumps(defaults)))
 except ValueError as error:
     raise ImproperlyConfigured("TEAMBOARD_MCP_ALLOWED_CALLBACKS must be a JSON object.") from error
@@ -34,7 +35,7 @@ if not isinstance(MCP_CLIENT_CALLBACKS, dict) or not all(
 MCP_GEMINI_ENVIRONMENTS = frozenset(base.env.list("TEAMBOARD_MCP_GEMINI_ENVIRONMENTS", default=[]))
 if not MCP_GEMINI_ENVIRONMENTS.issubset(GEMINI_CALLBACK_HOSTS.values()):
     raise ImproperlyConfigured("TEAMBOARD_MCP_GEMINI_ENVIRONMENTS accepts production, test and sandbox.")
-if "https://teamboardapp.ir" in {MCP_LOCAL_ISSUER, MCP_LOCAL_FRONTEND_ORIGIN}:
+if MCP_LOCAL_ISSUER == _PRODUCTION_ORIGIN or MCP_LOCAL_FRONTEND_ORIGIN == _PRODUCTION_ORIGIN:
     MCP_GEMINI_ENVIRONMENTS &= {"production"}
 
 MCP_LOCAL_RESOURCE = MCP_LOCAL_ISSUER + "/mcp"

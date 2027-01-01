@@ -17,11 +17,13 @@ from config.mcp_oauth_settings import oauth_settings
 from django.contrib.auth import get_user_model
 from django.test import Client, override_settings
 from oauth2_provider.models import get_application_model
+from teamboard_mcp.security import is_public_https_url
 from teamboard_mcp.tests.http import mcp_test_client
 from workspaces.models import Workspace, WorkspaceMembership
 
 ISSUER = "https://api.teamboard-tests.com"
 FRONTEND = "https://app.teamboard-tests.com"
+OFFICIAL_ORIGIN = "https://teamboardapp.ir"
 CALLBACK = "https://client.teamboard-tests.com/return"
 CHATGPT_CALLBACK = "https://chatgpt.com/connector_platform_oauth_redirect"
 GEMINI_BASE = "https://oauth-redirect.googleusercontent.com"
@@ -35,20 +37,72 @@ GEMINI_HOSTS = (
 PASSWORD = "Test OAuth client registration only"
 
 
-@pytest.mark.parametrize("official", [True, False])
-def test_hosted_settings_gate_gemini_test_callbacks(official):
-    origin = "https://teamboardapp.ir" if official else FRONTEND
+@pytest.mark.parametrize("url", [
+    ISSUER, FRONTEND, CALLBACK, CHATGPT_CALLBACK, GEMINI_CALLBACK,
+    "https://1.a-b.xn--p1ai/return?state=ok",
+    f"https://{'a' * 63}.{'b' * 63}",
+    "https://" + ".".join(["a" * 63] * 3 + ["b" * 61]),
+])
+def test_public_https_url_accepts_valid_hosts_and_callbacks(url):
+    assert is_public_https_url(url)
+
+
+@pytest.mark.parametrize("host", [
+    "", "localhost", ".host.com", "host..com", "host.com.", "-host.com", "host-.com",
+    "host.-com", "host.com-", "host_name.com", "höst.com", "host.1com", "127.0.0.1",
+    "[::1]", "HOST.com", "user@host.com", "host.com:443", "host.com:bad",
+    "a" * 64 + ".com", "host." + "a" * 64,
+    ".".join(["a" * 63] * 3 + ["b" * 62]),
+    *(f"host.{suffix}" for suffix in ("localhost", "local", "internal", "test", "example", "invalid", "onion")),
+])
+def test_public_https_url_rejects_invalid_hosts(host):
+    assert not is_public_https_url(f"https://{host}")
+
+
+@pytest.mark.parametrize("host", [
+    pytest.param("a" * 100_000 + ".com", id="long-label"),
+    pytest.param("a." * 50_000 + "com", id="many-labels"),
+    pytest.param("a." * 50_000 + "!", id="invalid-tail"),
+])
+def test_public_https_url_rejects_oversized_hosts(host):
+    assert not is_public_https_url(f"https://{host}")
+
+
+def test_public_https_url_preserves_origin_and_callback_restrictions():
+    assert is_public_https_url(ISSUER, origin=True)
+    assert not is_public_https_url(CALLBACK, origin=True)
+    assert not is_public_https_url(ISSUER + "?state=ok", origin=True)
+    for url in ("http://host.com", CALLBACK + "#fragment", CALLBACK + "\n", CALLBACK + "\\path"):
+        assert not is_public_https_url(url)
+
+
+def hosted_settings_env(issuer, frontend):
     env = {
         **os.environ,
         "DJANGO_SETTINGS_MODULE": "config.mcp_settings",
-        "FRONTEND_URL": origin,
-        "ALLOWED_HOSTS": urlsplit(origin).hostname,
+        "FRONTEND_URL": frontend,
+        "ALLOWED_HOSTS": "api.teamboard-tests.com",
         "SECRET_KEY": "teamboard-test-fixture-not-a-production-key-" + "0123456789",
-        "TEAMBOARD_MCP_ISSUER": origin,
-        "TEAMBOARD_MCP_ALLOWED_CALLBACKS": json.dumps({CHATGPT_CALLBACK: "ChatGPT"}),
+        "TEAMBOARD_MCP_ISSUER": issuer,
         "TEAMBOARD_MCP_GEMINI_ENVIRONMENTS": "production,test,sandbox",
         "EMAIL_BACKEND": "django.core.mail.backends.locmem.EmailBackend",
     }
+    env.pop("TEAMBOARD_MCP_ALLOWED_CALLBACKS", None)
+    return env
+
+
+@pytest.mark.parametrize(("issuer", "frontend", "allow_test_environments"), [
+    (OFFICIAL_ORIGIN, OFFICIAL_ORIGIN, False),
+    (OFFICIAL_ORIGIN, FRONTEND, False),
+    (ISSUER, OFFICIAL_ORIGIN, False),
+    (ISSUER, FRONTEND, True),
+    (OFFICIAL_ORIGIN + ".evil.com", FRONTEND, True),
+    (ISSUER, OFFICIAL_ORIGIN + ".evil.com", True),
+    (ISSUER, "https://not-teamboardapp.ir", True),
+    ("https://api.teamboardapp.ir", FRONTEND, True),
+])
+def test_hosted_settings_gate_gemini_test_callbacks(issuer, frontend, allow_test_environments):
+    env = hosted_settings_env(issuer, frontend)
     runner = (
         "import json; from teamboard_mcp.security import allowed_callback; "
         "import sys; print(json.dumps([allowed_callback(url) for url in sys.argv[1:]]))"
@@ -56,7 +110,28 @@ def test_hosted_settings_gate_gemini_test_callbacks(official):
     callbacks = [CHATGPT_CALLBACK, *(host + "/r/test-fixture" for host in GEMINI_HOSTS)]
     result = subprocess.run([sys.executable, "-c", runner, *callbacks], env=env, check=True,
                             capture_output=True, text=True)
-    assert json.loads(result.stdout) == [True, True, not official, not official]
+    assert json.loads(result.stdout) == [
+        issuer == OFFICIAL_ORIGIN, True, allow_test_environments, allow_test_environments,
+    ]
+
+
+@pytest.mark.parametrize("invalid_origin", [
+    OFFICIAL_ORIGIN + "@evil.com", OFFICIAL_ORIGIN + ":443", OFFICIAL_ORIGIN + "/path",
+    OFFICIAL_ORIGIN + "?next=evil.com", OFFICIAL_ORIGIN + "#fragment", "http://teamboardapp.ir",
+])
+def test_hosted_settings_reject_invalid_origins(invalid_origin):
+    runner = "from django.conf import settings; print(settings.MCP_GEMINI_ENVIRONMENTS)"
+    for issuer, frontend, message in (
+        (invalid_origin, FRONTEND, "explicit HTTPS origins"),
+        (ISSUER, invalid_origin, "exact HTTPS frontend origin"),
+    ):
+        result = subprocess.run(
+            [sys.executable, "-c", runner], env=hosted_settings_env(issuer, frontend),
+            capture_output=True, text=True,
+        )
+        assert result.returncode != 0
+        assert "ImproperlyConfigured" in result.stderr
+        assert message in result.stderr
 
 
 @pytest.mark.django_db(transaction=True)
@@ -124,7 +199,11 @@ def test_https_oauth_registration_consent_exchange_and_revocation(callback, loca
         assert "Location" not in response.headers
     start = client.get("/oauth/authorize/", authorize, secure=True)
     assert start.status_code == 302, start.content
-    assert start.cookies["teamboard_local_mcp"]["secure"]
+    browser_cookie = start.cookies["teamboard_local_mcp"]
+    assert browser_cookie["secure"]
+    assert browser_cookie["httponly"]
+    assert browser_cookie["samesite"] == "Lax"
+    assert int(browser_cookie["max-age"]) == 600
     if locale_hint is None:
         assert "teamboard-locale" not in start.cookies
     else:

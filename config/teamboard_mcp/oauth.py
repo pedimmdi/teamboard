@@ -42,6 +42,7 @@ from .security import (
 )
 
 BROWSER_COOKIE = "teamboard_local_mcp"
+BROWSER_COOKIE_SALT = "teamboard_mcp.oauth.browser"
 BROWSER_NONCE = re.compile(r"^[0-9a-f]{64}$")
 INTERACTION_TTL = timedelta(minutes=10)
 UI_LOCALE_COOKIE = "teamboard-locale"
@@ -58,6 +59,16 @@ OAUTH_PARAMS = {
     "resource",
     "ui_locales",
 }
+
+
+def _browser_nonce(request):
+    nonce = request.get_signed_cookie(
+        BROWSER_COOKIE,
+        default="",
+        salt=BROWSER_COOKIE_SALT,
+        max_age=INTERACTION_TTL,
+    )
+    return nonce if BROWSER_NONCE.fullmatch(nonce) else None
 
 
 def oauth_error(error, status=400):
@@ -162,9 +173,7 @@ class LocalAuthorizeView(LocalOAuthEndpoint, OAuthLibMixin, View):
         if not allowed_scopes(scopes):
             return oauth_error("invalid_scope")
 
-        nonce = request.COOKIES.get(BROWSER_COOKIE, "")
-        if not BROWSER_NONCE.fullmatch(nonce):
-            nonce = secrets.token_hex(32)
+        nonce = _browser_nonce(request) or secrets.token_hex(32)
         now = timezone.now()
         expired = list(
             AuthorizationInteraction.objects.filter(expires_at__lte=now)
@@ -198,9 +207,10 @@ class LocalAuthorizeView(LocalOAuthEndpoint, OAuthLibMixin, View):
         response = HttpResponseRedirect(
             f"{settings.MCP_LOCAL_FRONTEND_ORIGIN}/ai/authorize#interaction={interaction.pk}"
         )
-        response.set_cookie(
+        response.set_signed_cookie(
             BROWSER_COOKIE,
             nonce,
+            salt=BROWSER_COOKIE_SALT,
             max_age=int(INTERACTION_TTL.total_seconds()),
             httponly=True,
             samesite="Lax",
@@ -305,8 +315,8 @@ class ConsentView(OAuthLibMixin, APIView):
             or not request.user.is_email_verified
         ):
             raise PermissionDenied()
-        nonce = request.COOKIES.get(BROWSER_COOKIE, "")
-        if not BROWSER_NONCE.fullmatch(nonce):
+        nonce = _browser_nonce(request)
+        if nonce is None:
             raise NotFound("This authorization request has expired.")
         try:
             interaction_id = uuid.UUID(
