@@ -183,9 +183,11 @@ for (const [path, prefix, alt] of [
   ["/about", "teamboard-about", { en: /Four teammates.*TeamBoard/, fa: /چهار هم‌تیمی.*تیم بورد/ }],
   ["/mcp", "teamboard-mcp", { en: /AI assistant.*TeamBoard/, fa: /دستیار هوش مصنوعی.*تیم بورد/ }],
 ]) {
-  test(`${path || "/"} downloads just its localized responsive WebP`, async ({ page }) => {
+  test(`${path || "/"} downloads just its localized responsive WebP`, async ({ context }) => {
     for (const locale of ["en", "fa"]) {
       for (const width of [390, 768, 1440]) {
+        // Resizing the previous page can fetch its other <picture> source before navigation.
+        const page = await context.newPage();
         await page.setViewportSize({ width, height: 900 });
         const downloads = [];
         const record = req => {
@@ -207,7 +209,7 @@ for (const [path, prefix, alt] of [
           expect(Math.abs(bounds.x + bounds.width / 2 - width / 2)).toBeLessThan(1);
           expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
         }
-        page.off("request", record);
+        await page.close();
       }
     }
   });

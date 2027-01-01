@@ -10,7 +10,7 @@ export function retentionSchedule(locale: WebsiteLocale, days: number | null) {
 
 export const websiteCopy = {
   en: {
-    tagline: "TeamBoard is a free, open-source platform for project management, task management, and team collaboration.",
+    tagline: "Free, open-source project and task management for teams.",
     skip: "Skip to content",
     nav: "Main navigation",
     footerNav: "Footer navigation",
